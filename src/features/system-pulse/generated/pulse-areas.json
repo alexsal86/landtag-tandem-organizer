@@ -2740,7 +2740,8 @@
             "Der Reader bietet für Akten ohne zentrale Fassung weiterhin den vorhandenen amtlichen Link",
             "Der Reader kennzeichnet die digitale Lesefassung ausdrücklich als nicht rechtsverbindlich gegenüber der amtlichen Verkündung",
             "Eine Textmarkierung wird mit Paragraph und Absatz verknüpft und als Ausschnitt mit begrenztem Kontext vorher und nachher übernommen",
-            "Die Aktionskarte erscheint nach der Markierung inline unter dem Normtext, nicht als schwebendes Popup, und öffnet den vorhandenen Fragedialog",
+            "Die Aktionskarte erscheint nach der Markierung direkt neben der Auswahl und bietet Frage und Aufgabe getrennt nach ihren Berechtigungen an",
+            "Die Aufgabenaktion hängt nur an tasks.create und bleibt damit unabhängig von knowledge.write verfügbar",
             "Ein Stichtag wählt ausschließlich eine veröffentlichte Fassung, deren Gültigkeitsintervall den Tag enthält; sonst bleibt der Reader leer statt eine Ersatzfassung zu zeigen",
             "Bereits verkündete zukünftige Fassungen werden mit Verkündungs- und Geltungsdatum ausgewiesen",
             "Der Vergleich ordnet Normen ausschließlich über die bestätigte provision_id zu und behandelt gleichlautende Nummern ohne Identitätsnachweis als entfernt und neu",
@@ -4446,6 +4447,7 @@
           "description": "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
           "checks": [
             "Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt",
+            "Fraktionsmandanten bleibt die Aufgabenfreigabe verwehrt; im Büro gilt die jeweilige Berechtigungsregel",
             "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten",
             "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt",
             "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS",

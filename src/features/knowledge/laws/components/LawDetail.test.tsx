@@ -5,6 +5,8 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 const state = vi.hoisted(() => ({
   navigate: vi.fn(),
   canWrite: true,
+  canCreateTask: true,
+  readerProps: null as unknown,
   act: null as unknown,
   params: new URLSearchParams(),
   setParams: vi.fn(),
@@ -46,8 +48,9 @@ vi.mock("../hooks", () => ({
 }));
 
 vi.mock("@/hooks/useActionPermission", () => ({
-  useActionPermission: () => ({
-    allowed: state.canWrite,
+  useActionPermission: (action: string) => ({
+    allowed:
+      action === "tasks.create" ? state.canCreateTask : state.canWrite,
     isLoading: false,
   }),
 }));
@@ -75,11 +78,20 @@ vi.mock("./LawKnowledgeOverview", () => ({
 }));
 
 vi.mock("./LawTextReader", () => ({
-  LawTextReader: ({ legalActId }: { legalActId: string }) => (
-    <div role="tabpanel" id="law-panel-gesetzestext">
-      Gesetzestext-Panel {legalActId}
-    </div>
-  ),
+  LawTextReader: ({
+    legalActId,
+    canCreateTask,
+  }: {
+    legalActId: string;
+    canCreateTask: boolean;
+  }) => {
+    state.readerProps = { legalActId, canCreateTask };
+    return (
+      <div role="tabpanel" id="law-panel-gesetzestext">
+        Gesetzestext-Panel {legalActId}
+      </div>
+    );
+  },
 }));
 
 vi.mock("./LawChronologyPanel", () => ({
@@ -158,6 +170,8 @@ const act = {
 beforeEach(() => {
   state.navigate.mockReset();
   state.canWrite = true;
+  state.canCreateTask = true;
+  state.readerProps = null;
   state.act = act;
   state.params = new URLSearchParams();
   state.setParams.mockReset();
@@ -188,6 +202,10 @@ it("zeigt die zentrale Vorschrift schreibgeschützt ohne lokale Akte", () => {
     screen.queryByRole("button", { name: "Bearbeiten" }),
   ).not.toBeInTheDocument();
   expect(screen.getByText("Gesetzestext-Panel legal-act-1")).toBeInTheDocument();
+  expect(state.readerProps).toEqual({
+    legalActId: "legal-act-1",
+    canCreateTask: true,
+  });
 });
 
 it("zeigt archivierte zentrale Akten lesbar, aber ohne Schreibaktionen", () => {
@@ -355,4 +373,19 @@ it("blendet Schreibaktionen ohne Berechtigung aus", () => {
     screen.queryByRole("button", { name: "Bestehendes Wissen zuordnen" }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Landesbauordnung" })).toBeInTheDocument();
+  expect(state.readerProps).toEqual({
+    legalActId: "legal-act-1",
+    canCreateTask: true,
+  });
+});
+
+it("übergibt tasks.create unabhängig von knowledge.write an den Reader", () => {
+  state.canWrite = false;
+  state.canCreateTask = false;
+  render(<LawDetail lawId="legal-act-1" />);
+
+  expect(state.readerProps).toEqual({
+    legalActId: "legal-act-1",
+    canCreateTask: false,
+  });
 });

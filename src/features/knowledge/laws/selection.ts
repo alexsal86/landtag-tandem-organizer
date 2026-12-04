@@ -1,5 +1,22 @@
 export const MAX_LAW_SELECTION_CONTEXT = 220;
 
+/**
+ * Das Markierungsmenü erscheint, sobald mindestens eine passende Aktion
+ * verfügbar ist. Die Aufgabenaktion hängt nur an `tasks.create` und damit
+ * nicht an der Wissensberechtigung.
+ */
+export function lawSelectionActionsAvailable({
+  canWrite,
+  canCreateTask,
+  knowledgeEnabled = true,
+}: {
+  canWrite: boolean;
+  canCreateTask: boolean;
+  knowledgeEnabled?: boolean;
+}): boolean {
+  return canCreateTask || (canWrite && knowledgeEnabled);
+}
+
 export interface LawTextSelectionExcerpt {
   text: string;
   excerpt: string;

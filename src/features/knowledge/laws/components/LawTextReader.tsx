@@ -75,6 +75,7 @@ import { LawProvisionKnowledge } from "./LawProvisionKnowledge";
 import { LawKnowledgeAssignDialog } from "./LawKnowledgeAssignDialog";
 import {
   buildLawSelectionExcerpt,
+  lawSelectionActionsAvailable,
   type LawTextSelectionExcerpt,
 } from "../selection";
 import { LawTextComparison as LawTextComparisonView } from "./LawTextComparison";
@@ -447,7 +448,15 @@ export function LawTextReader({
       | ReactMouseEvent<HTMLDivElement>
       | ReactKeyboardEvent<HTMLDivElement>,
   ) => {
-    if (!canCreateTask && (!canWrite || !knowledgeEnabled)) return;
+    if (
+      !lawSelectionActionsAvailable({
+        canWrite,
+        canCreateTask,
+        knowledgeEnabled,
+      })
+    ) {
+      return;
+    }
     if (!selectedProvision) return;
     const root = normTextRef.current;
     const browserSelection = window.getSelection();
@@ -505,7 +514,7 @@ export function LawTextReader({
     }
     setSelectionMenu({
       top: Math.max(8, Math.min(pointer.y + 10, window.innerHeight - 48)),
-      left: Math.max(8, Math.min(pointer.x + 10, window.innerWidth - 220)),
+      left: Math.max(8, Math.min(pointer.x + 10, window.innerWidth - 280)),
     });
   };
   const searchMatches = useMemo(
@@ -1337,7 +1346,7 @@ export function LawTextReader({
               }}
             >
               <ListTodo aria-hidden="true" className="h-4 w-4" />
-              Auftrag erteilen
+              Aufgabe erstellen
             </button>
           )}
         </div>

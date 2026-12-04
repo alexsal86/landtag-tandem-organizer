@@ -17,7 +17,7 @@ export const accessBoundariesScenario: TestScenario = {
   id: "access-boundaries", title: "Zugriffsschutz (Bürogrenzen und Entscheiderrolle)",
   description: "Prüft Schreibsperren mit der aktuellen Anmeldung und die Entscheidung einer Terminanfrage gemäß der tatsächlichen Rolle.",
   features: ["appointment-requests", "permissions", "admin.tenant-topology", "admin.fraktion-roles", "mywork.dashboard"], touches: ["appointment_requests", "fraktion_buero_links"],
-  checks: ["Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt", "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten", "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
+  checks: ["Fraktionsaktionen sind im Büro und bei unbekannter Regel gesperrt", "Fraktionsmandanten bleibt die Aufgabenfreigabe verwehrt; im Büro gilt die jeweilige Berechtigungsregel", "Fraktionszuordnungen sind typgerecht, zeitlich eindeutig und der Plattformverwaltung vorbehalten", "Fachdatenabfragen werden zentral auf das aktive Büro begrenzt", "Schreibversuch mit fremder Büro-ID scheitert am Client-Schutz oder an RLS", "Unberechtigte Rolle darf nicht entscheiden", "Berechtigte Rolle darf ablehnen", "Matrix-Zugangstoken ist nur für die eigene user_id lesbar", "Gelesene Matrix-Zugangsdaten liegen nur in Büros mit aktiver Mitgliedschaft", "Ausscheiden meldet den Matrix-Zugang am Homeserver ab, entfernt erst danach die Zeile und wiederholt fehlgeschlagene Sperrungen", "Von allen Geräten abmelden widerruft über das JWT und meldet Erfolg erst nach Bestätigung",         "Altbestand der Matrix-Tokens wird nicht mehr verwendet und kontrolliert widerrufen",         "Die Verwaltung zählt den Altbestand zuerst im Trockenlauf, widerruft erst nach Bestätigung und meldet widerrufene, fehlgeschlagene und verbliebene Zeilen", "Von allen abmelden widerruft serverseitig und beendet danach sofort die lokale Sitzung"],
   limitations: ["Getestet wird die aktuelle Rolle. Für die vollständige Rollenmatrix mit beiden Testkonten ausführen.", "Lesetrennung zweier existierender Büros erfordert eine separate Testumgebung mit zwei Konten."],
   steps: [
     {
@@ -41,7 +41,7 @@ export const accessBoundariesScenario: TestScenario = {
     {
       id: "fraktion-role-separation", label: "Fraktionsrollen geben keine Büroflags und keine Rechte in fremden Mandanten", kind: "workflow",
       run: async (ctx) => {
-        const [own, unknown, unknownOffice, officeGate] = await Promise.all([
+        const [own, unknown, unknownOffice, officeGate, taskCreate] = await Promise.all([
           supabase.rpc("get_current_tenant_role", { _tenant_id: ctx.tenantId }),
           supabase.rpc("is_tenant_action_allowed", {
             _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "fraktion.undefined",
@@ -52,15 +52,20 @@ export const accessBoundariesScenario: TestScenario = {
           supabase.rpc("is_tenant_action_allowed", {
             _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "fraktion.members.manage",
           }),
+          supabase.rpc("is_tenant_action_allowed", {
+            _user_id: ctx.userId, _tenant_id: ctx.tenantId, _action: "tasks.create",
+          }),
         ]);
-        if (own.error || unknown.error || unknownOffice.error || officeGate.error) {
-          return { ok: false, message: describeError(own.error ?? unknown.error ?? unknownOffice.error ?? officeGate.error) };
+        if (own.error || unknown.error || unknownOffice.error || officeGate.error || taskCreate.error) {
+          return { ok: false, message: describeError(own.error ?? unknown.error ?? unknownOffice.error ?? officeGate.error ?? taskCreate.error) };
         }
+        const officeRole = isOfficeRole(own.data);
         const checks = {
-          officeRole: isOfficeRole(own.data),
+          officeRole,
           unknownDenied: unknown.data === false,
           unknownOfficeDenied: unknownOffice.data === false,
           factionActionDeniedInOffice: officeGate.data === false,
+          taskCreateDeniedForFaction: officeRole || taskCreate.data === false,
           noOfficeFallback: FRAKTION_ROLES.every(({ value }) => !isOfficeRole(value))
             && Object.values(officeRoleFlags(null)).every(value => value === false),
         };

@@ -1405,6 +1405,8 @@
   position: fixed;
   z-index: 40;
   display: inline-flex;
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--knowledge-line);
