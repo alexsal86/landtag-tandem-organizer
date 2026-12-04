@@ -366,6 +366,8 @@ type EditorSourceChip = {
   lineId: string;
   text: string;
   top: number;
+  /** Abstand zur rechten Innenkante, damit der Chip am Textrand endet. */
+  right: number;
   source: DaySlipLineSource;
   color: WorkflowColor;
   status: DaySlipChipStatus;
@@ -376,7 +378,7 @@ function sameEditorSourceChips(current: EditorSourceChip[], next: EditorSourceCh
     const other = next[index];
     return !!other && chip.lineId === other.lineId && chip.text === other.text
       && chip.color === other.color && chip.status === other.status
-      && Math.abs(chip.top - other.top) < 1;
+      && Math.abs(chip.top - other.top) < 1 && Math.abs(chip.right - other.right) < 1;
   });
 }
 
@@ -525,6 +527,9 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         if (!source) return;
         const rect = item.getBoundingClientRect();
         const top = rect.top - area.top + rect.height / 2;
+        // Der Chip endet am rechten Rand des Textes, nicht am Rand des Containers
+        // (Innenabstand und Scrollbalken rücken den Text nach innen).
+        const right = Math.max(0, area.right - rect.right);
         // Nur sichtbare Zeilen als Button einhängen; der Inhalt bleibt unverändert.
         if (area.height > 0 && (top < -APPEND_ROW_HEIGHT || top > area.height + APPEND_ROW_HEIGHT)) return;
         const lineId = item.dataset.lineId ?? "";
@@ -532,6 +537,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
           lineId,
           text: (item.textContent ?? "").trim(),
           top,
+          right,
           source,
           color: workflowColors[source.type],
           status: chipStatuses?.[lineId] ?? null,
@@ -674,8 +680,8 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
             aria-label={`Vorschau: ${chip.text}${statusLabel ? ` – ${statusLabel}` : ""}`}
             aria-haspopup="dialog"
             title={`${label} öffnen${statusLabel ? ` · ${statusLabel}` : ""}`}
-            className="workflow-chip absolute right-0.5 z-20 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-md px-1.5 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ top: chip.top }}
+            className="workflow-chip absolute z-20 inline-flex h-6 -translate-y-1/2 items-center gap-1 rounded-md px-1.5 text-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ top: chip.top, right: chip.right }}
             onMouseDown={event => event.preventDefault()}
             onClick={event => {
               event.preventDefault();
