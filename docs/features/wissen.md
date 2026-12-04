@@ -815,7 +815,7 @@ Synchronisiert Wissensdokumente in Echtzeit über einen eigenen Kollaborationska
 - **Routen:** —
 - **Frontend-Komponenten:** —
 - **Services:** —
-- **Hooks:** `src/hooks/useYjsCollaboration.tsx`
+- **Hooks:** —
 - **Edge Functions:** `knowledge-collaboration`
 - **Datenbankfunktionen:** —
 - **Tabellen:** `knowledge_documents`, `knowledge_document_collaborators`
@@ -829,7 +829,6 @@ Synchronisiert Wissensdokumente in Echtzeit über einen eigenen Kollaborationska
 **Nachweise im Quellcode**
 
 - supabase/functions/knowledge-collaboration/index.ts
-- src/hooks/useYjsCollaboration.tsx
 
 **Bekannte Einschränkungen**
 

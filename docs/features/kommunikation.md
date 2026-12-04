@@ -476,7 +476,7 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 - **Routen:** `/chat`
 - **Frontend-Komponenten:** `src/components/chat/MatrixChatView.tsx`, `src/components/chat/ChatMessages.tsx`, `src/components/chat/RoomList.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useMatrixClient.tsx`, `src/hooks/useMessagesRealtime.tsx`
+- **Hooks:** —
 - **Edge Functions:** `revoke-matrix-access`, `revoke-matrix-session`
 - **Datenbankfunktionen:** `auto_archive_message`, `check_message_completion`, `enqueue_matrix_revocation_on_membership_end`, `resolve_matrix_revocation_outbox`, `reset_matrix_credential_legacy_exposure`, `mark_message_read`, `send_message`, `reset_matrix_credential_legacy_exposure`, `enqueue_matrix_revocation_on_membership_end`, `resolve_matrix_revocation_outbox`
 - **Tabellen:** `messages`, `message_recipients`, `message_confirmations`, `matrix_credentials`, `matrix_revocation_outbox`
@@ -490,7 +490,6 @@ Stellt Räume, Nachrichten, Reaktionen, Anhänge und Lesestatus über den Matrix
 **Nachweise im Quellcode**
 
 - src/components/chat/MatrixChatView.tsx
-- src/hooks/useMatrixClient.tsx
 - src/contexts/matrix/MatrixClientProvider.tsx
 - src/contexts/MatrixUnreadContext.tsx
 - src/components/chat/MatrixLoginForm.tsx

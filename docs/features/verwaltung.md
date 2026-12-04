@@ -471,7 +471,7 @@ Beschränkt Lese- und Schreibrechte auf einzelne Felder und erzwingt sie zusätz
 - **Routen:** —
 - **Frontend-Komponenten:** `src/components/administration/PermissionsManager.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useFieldPermission.ts`, `src/hooks/useActionPermission.ts`
+- **Hooks:** `src/hooks/useActionPermission.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `enforce_configured_field_writes`, `can_read_field`, `can_write_field`, `field_read_rule`, `field_row_visible`
 - **Tabellen:** `field_permissions`, `action_permissions`
@@ -485,7 +485,6 @@ Beschränkt Lese- und Schreibrechte auf einzelne Felder und erzwingt sie zusätz
 **Nachweise im Quellcode**
 
 - src/components/administration/PermissionsManager.tsx
-- src/hooks/useFieldPermission.ts
 
 **Bekannte Einschränkungen**
 
@@ -507,7 +506,7 @@ Schaltet Funktionen je Mandant oder global über Flags und macht die Entscheidun
 - **Routen:** —
 - **Frontend-Komponenten:** —
 - **Services:** —
-- **Hooks:** `src/hooks/useFeatureFlag.tsx`, `src/hooks/useTenantFeatureFlag.ts`
+- **Hooks:** `src/hooks/useTenantFeatureFlag.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `is_feature_enabled`, `explain_feature_flag`
 - **Tabellen:** `tenant_feature_flags`
@@ -520,7 +519,6 @@ Schaltet Funktionen je Mandant oder global über Flags und macht die Entscheidun
 
 **Nachweise im Quellcode**
 
-- src/hooks/useFeatureFlag.tsx
 - src/hooks/useTenantFeatureFlag.ts
 
 **Bekannte Einschränkungen**
@@ -1222,7 +1220,7 @@ Pflegt E-Mail-Vorlagen, Planungsvorlagen, Anlässe, Absenderinformationen und In
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `admin`, `bueroleitung`
 - **Routen:** `/administration?adminSection=templates&adminSubSection=sender-information`
-- **Frontend-Komponenten:** `src/components/administration/PlanningTemplateManager.tsx`, `src/components/administration/PressTemplateManager.tsx`, `src/components/administration/PressOccasionManager.tsx`, `src/components/administration/InformationBlockManager.tsx`
+- **Frontend-Komponenten:** `src/components/administration/PlanningTemplateManager.tsx`, `src/components/administration/PressTemplateManager.tsx`, `src/components/administration/PressOccasionManager.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —

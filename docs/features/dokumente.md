@@ -688,7 +688,7 @@ Verwaltet Briefvorlagen und Briefanlässe in zwei Reitern einer gemeinsamen Admi
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `admin`, `bueroleitung`, `abgeordneter`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/letters/components/LetterTemplateManager.tsx`, `src/components/letters/LetterTemplateIntegration.tsx`
+- **Frontend-Komponenten:** `src/features/letters/components/LetterTemplateManager.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —

@@ -93,7 +93,9 @@
       "unitTests": [
         "src/features/election-analysis/navigation.test.ts"
       ],
-      "dependsOn": ["election.analysis"]
+      "dependsOn": [
+        "election.analysis"
+      ]
     },
     {
       "id": "election.analysis-map",
@@ -134,7 +136,10 @@
       "docs": [
         "docs/wahlkreiskarte.md"
       ],
-      "dependsOn": ["election.analysis", "election.history.districts-geometry"]
+      "dependsOn": [
+        "election.analysis",
+        "election.history.districts-geometry"
+      ]
     },
     {
       "id": "election.turnout",
@@ -167,7 +172,9 @@
         "bueroleitung",
         "mitarbeiter"
       ],
-      "dependsOn": ["election.analysis"]
+      "dependsOn": [
+        "election.analysis"
+      ]
     },
     {
       "id": "election.seat-distribution",
@@ -205,7 +212,9 @@
       "reviewPoints": [
         "Für seatDistributionModel.ts ist keine dedizierte Testdatei vorhanden."
       ],
-      "dependsOn": ["election.analysis"]
+      "dependsOn": [
+        "election.analysis"
+      ]
     },
     {
       "id": "election.deputy-results",
@@ -249,7 +258,9 @@
       "scenarios": [
         "election-deputy-reader"
       ],
-      "dependsOn": ["election.analysis"]
+      "dependsOn": [
+        "election.analysis"
+      ]
     },
     {
       "id": "election.state-history",
@@ -284,7 +295,9 @@
       "unitTests": [
         "src/features/election-analysis/StateHistoryPanels.test.tsx"
       ],
-      "dependsOn": ["election.analysis"]
+      "dependsOn": [
+        "election.analysis"
+      ]
     },
     {
       "id": "election.research-workbench",
@@ -328,7 +341,9 @@
       "docs": [
         "docs/wahlanalyse.md"
       ],
-      "dependsOn": ["election.analysis"]
+      "dependsOn": [
+        "election.analysis"
+      ]
     },
     {
       "id": "election.map",
@@ -388,7 +403,9 @@
       "docs": [
         "docs/wahlkreiskarte.md"
       ],
-      "dependsOn": ["election.districts-import"]
+      "dependsOn": [
+        "election.districts-import"
+      ]
     },
     {
       "id": "election.districts-import",
@@ -469,8 +486,7 @@
       ],
       "components": [
         "src/features/election-history/ElectionHistoryAdmin.tsx",
-        "src/features/election-history/PeriodSeatSummary.tsx",
-        "src/features/election-history/ElectionPeriodPreview.tsx"
+        "src/features/election-history/PeriodSeatSummary.tsx"
       ],
       "hooks": [
         "src/features/election-history/useElectionHistory.ts"
@@ -537,7 +553,12 @@
       "scenarios": [
         "election-history-workbench"
       ],
-      "dependsOn": ["election.history.periods", "election.history.people", "election.history.districts-geometry", "election.history.factions"]
+      "dependsOn": [
+        "election.history.periods",
+        "election.history.people",
+        "election.history.districts-geometry",
+        "election.history.factions"
+      ]
     },
     {
       "id": "election.history.candidacies",
@@ -577,7 +598,10 @@
       "scenarios": [
         "election-history-workbench"
       ],
-      "dependsOn": ["election.history.periods", "election.history.people"]
+      "dependsOn": [
+        "election.history.periods",
+        "election.history.people"
+      ]
     },
     {
       "id": "election.history.people",
@@ -621,7 +645,9 @@
       "scenarios": [
         "election-deputy-reader"
       ],
-      "dependsOn": ["election.history.periods"]
+      "dependsOn": [
+        "election.history.periods"
+      ]
     },
     {
       "id": "election.history.state-lists",
@@ -658,7 +684,11 @@
         "superadmin",
         "abgeordneter"
       ],
-      "dependsOn": ["election.history.periods", "election.history.people", "election.history.factions"]
+      "dependsOn": [
+        "election.history.periods",
+        "election.history.people",
+        "election.history.factions"
+      ]
     },
     {
       "id": "election.history.factions",
@@ -736,7 +766,9 @@
       "scenarios": [
         "election-history-workbench"
       ],
-      "dependsOn": ["election.history.periods"]
+      "dependsOn": [
+        "election.history.periods"
+      ]
     },
     {
       "id": "election.history.audit",
@@ -744,16 +776,14 @@
       "name": "Wahlhistorien-Audit",
       "description": "Protokolliert Änderungen an historischen Daten und zeigt Audit-Einträge.",
       "category": "sicherheit",
-      "implementationStatus": "implementiert",
-      "integrationStatus": "rollenabhaengig",
+      "implementationStatus": "entfernt",
+      "integrationStatus": "ohne-einbindung",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/election-history/ElectionHistoryAudit.tsx"
+        "supabase/legacy/migrations/20261114090000_central_election_history.sql"
       ],
-      "components": [
-        "src/features/election-history/ElectionHistoryAudit.tsx"
-      ],
+      "components": [],
       "rpcs": [
         "audit_election_history"
       ],
@@ -763,7 +793,12 @@
       "roles": [
         "superadmin"
       ],
-      "dependsOn": ["election.history.quality"]
+      "dependsOn": [
+        "election.history.quality"
+      ],
+      "limitations": [
+        "UI (ElectionHistoryAudit) am 2026-12-04 entfernt, weil nie eingebunden; Tabelle election_history_audit und RPC audit_election_history bleiben bestehen."
+      ]
     },
     {
       "id": "election.history.assembly",
@@ -796,7 +831,10 @@
         "superadmin",
         "system"
       ],
-      "dependsOn": ["election.history.candidacies", "election.history.mandates"]
+      "dependsOn": [
+        "election.history.candidacies",
+        "election.history.mandates"
+      ]
     },
     {
       "id": "election.history.districts-geometry",
@@ -814,7 +852,6 @@
       ],
       "components": [
         "src/features/election-history/DistrictBoundaryMap.tsx",
-        "src/features/election-history/DistrictBoundarySection.tsx",
         "src/features/election-history/HistoricalGeometryNotice.tsx"
       ],
       "services": [
@@ -843,7 +880,9 @@
       "limitations": [
         "Rekonstruierte Grenzstände sind ausdrücklich nicht als verifizierte historische Identität behandelt."
       ],
-      "dependsOn": ["election.history.periods"]
+      "dependsOn": [
+        "election.history.periods"
+      ]
     },
     {
       "id": "election.parliament-protocols",
@@ -886,7 +925,9 @@
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
-      "scenarios": ["security-hardening"],
+      "scenarios": [
+        "security-hardening"
+      ],
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
         "src/features/election-history/DeputyPortraitEditor.tsx",
@@ -916,7 +957,9 @@
       "limitations": [
         "Ein Upload gilt erst nach Veröffentlichung des Repository-Commits durch den Hosting-Anbieter als sichtbar."
       ],
-      "dependsOn": ["election.history.people"]
+      "dependsOn": [
+        "election.history.people"
+      ]
     }
   ]
 }

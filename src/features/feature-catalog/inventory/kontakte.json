@@ -73,9 +73,7 @@
         "src/pages/EditContact.tsx",
         "src/features/contacts/components/ContactEditForm.tsx"
       ],
-      "hooks": [
-        "src/hooks/useFieldPermission.ts"
-      ],
+      "hooks": [],
       "rpcs": [
         "log_contact_edit_activity",
         "audit_contact_field_updates",
@@ -111,16 +109,13 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/pages/ContactDetail.tsx",
-        "src/features/contacts/components/ContactDetailPanel.tsx"
+        "src/pages/ContactDetail.tsx"
       ],
       "routes": [
         "/contacts/:id"
       ],
       "components": [
         "src/pages/ContactDetail.tsx",
-        "src/features/contacts/components/ContactDetailPanel.tsx",
-        "src/components/contacts/ContactInfoTab.tsx",
         "src/components/contacts/ActivityTimeline.tsx"
       ],
       "tables": [
@@ -291,7 +286,9 @@
         "src/features/contacts/components/ContactImport.tsx",
         "src/components/contacts/ContactImportDuplicateDialog.tsx"
       ],
-      "rpcs": ["insert_sample_contacts"],
+      "rpcs": [
+        "insert_sample_contacts"
+      ],
       "tables": [
         "contacts",
         "contact_activities"
@@ -416,16 +413,12 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/pages/CreateDistributionList.tsx",
-        "src/pages/EditDistributionList.tsx",
         "src/features/contacts/components/DistributionListForm.tsx"
       ],
       "routes": [
         "/contacts?tab=distributionlists"
       ],
       "components": [
-        "src/pages/CreateDistributionList.tsx",
-        "src/pages/EditDistributionList.tsx",
         "src/features/contacts/components/DistributionListForm.tsx",
         "src/components/contacts/DistributionListsTab.tsx"
       ],
@@ -473,8 +466,7 @@
       ],
       "hooks": [
         "src/hooks/useMapFlags.tsx",
-        "src/hooks/useMapLayers.ts",
-        "src/hooks/useMapFlagStakeholders.tsx"
+        "src/hooks/useMapLayers.ts"
       ],
       "tables": [
         "map_flags",
@@ -555,13 +547,10 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/features/contacts/privacy/ContactPrivacyCard.tsx",
         "src/features/contacts/privacy/retention.ts",
         "src/features/contacts/privacy/gdprApproval.ts"
       ],
-      "components": [
-        "src/features/contacts/privacy/ContactPrivacyCard.tsx"
-      ],
+      "components": [],
       "services": [
         "src/features/contacts/privacy/retention.ts",
         "src/features/contacts/privacy/gdprApproval.ts"
@@ -648,13 +637,10 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/components/contacts/ActivityTimeline.tsx",
-        "src/components/my-work/CallNoteQuickCapture.tsx"
+        "src/components/contacts/ActivityTimeline.tsx"
       ],
       "components": [
-        "src/components/contacts/ActivityTimeline.tsx",
-        "src/components/my-work/CallNoteQuickCapture.tsx",
-        "src/components/my-work/EmailQuickCapture.tsx"
+        "src/components/contacts/ActivityTimeline.tsx"
       ],
       "rpcs": [
         "log_contact_activity",
@@ -731,11 +717,9 @@
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "src/hooks/useContactFundings.tsx",
-        "src/components/contacts/FundingDialog.tsx"
+        "src/hooks/useContactFundings.tsx"
       ],
       "components": [
-        "src/components/contacts/FundingDialog.tsx",
         "src/components/contacts/ContactFundingsList.tsx"
       ],
       "hooks": [

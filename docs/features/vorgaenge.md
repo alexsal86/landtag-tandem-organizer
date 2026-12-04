@@ -327,7 +327,7 @@ Legt einen Vorgang mit Kategorie, Priorität, Anliegen, Kontaktbezug, zentralen 
 - **Routen:** `/vorgaenge/:caseItemId`
 - **Frontend-Komponenten:** `src/components/my-work/CaseItemCreateDialog.tsx`, `src/features/cases/items/pages/CaseItemDetail.tsx`, `src/components/my-work/MyWorkCasesWorkspace.tsx`
 - **Services:** —
-- **Hooks:** `src/features/cases/items/hooks/useCaseItems.tsx`, `src/hooks/useCaseItemCategories.tsx`, `src/features/topics/useTopicModuleSettings.ts`
+- **Hooks:** `src/features/cases/items/hooks/useCaseItems.tsx`, `src/features/topics/useTopicModuleSettings.ts`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** —
 - **Tabellen:** `case_items`, `case_item_categories`, `case_item_timeline`, `case_item_participants`, `case_item_topics`, `topic_module_settings`
@@ -470,7 +470,7 @@ Erfasst Gespräche, E-Mails und Notizen mit Sichtbarkeitsstufe und verlangt vor 
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/my-work/CaseItemInteractionQuickCapture.tsx`, `src/features/cases/files/components/CaseItemInteractionsTimeline.tsx`, `src/components/my-work/CaseItemDetailPanel.tsx`, `src/components/my-work/MyWorkCasesWorkspace.tsx`
+- **Frontend-Komponenten:** `src/features/cases/files/components/CaseItemInteractionsTimeline.tsx`, `src/components/my-work/CaseItemDetailPanel.tsx`, `src/components/my-work/MyWorkCasesWorkspace.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -485,7 +485,6 @@ Erfasst Gespräche, E-Mails und Notizen mit Sichtbarkeitsstufe und verlangt vor 
 
 **Nachweise im Quellcode**
 
-- src/components/my-work/CaseItemInteractionQuickCapture.tsx
 - src/features/cases/files/components/CaseItemInteractionsTimeline.tsx
 - supabase/legacy/migrations/20261128180000_case_interaction_mention_notifications.sql
 
@@ -725,7 +724,7 @@ Schließt Vorgänge nach dokumentierter Reaktion, erledigt offene Schritte und a
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/cases/items/components/CaseItemsArchiveSheet.tsx`
+- **Frontend-Komponenten:** —
 - **Services:** `src/features/cases/items/completion.ts`
 - **Hooks:** —
 - **Edge Functions:** —
@@ -741,7 +740,6 @@ Schließt Vorgänge nach dokumentierter Reaktion, erledigt offene Schritte und a
 **Nachweise im Quellcode**
 
 - src/features/cases/items/pages/CaseItemDetail.tsx
-- src/features/cases/items/components/CaseItemsArchiveSheet.tsx
 - src/features/cases/items/completion.ts
 - src/hooks/useDeadlineActions.ts
 

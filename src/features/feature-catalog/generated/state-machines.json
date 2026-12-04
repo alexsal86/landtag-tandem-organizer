@@ -178,10 +178,6 @@
         "clientValues": [
           {
             "value": "completed",
-            "source": "src/components/dashboard/DashboardAppointmentList.tsx"
-          },
-          {
-            "value": "completed",
             "source": "src/pages/BriefingLivePage.tsx"
           }
         ]
@@ -937,19 +933,7 @@
           ]
         }
       ],
-      "reconciliation": {
-        "source": null,
-        "label": null,
-        "valuesNotInDatabase": [],
-        "onlyInCode": [],
-        "onlyInArtifact": [],
-        "clientValues": [
-          {
-            "value": "completed",
-            "source": "src/components/widgets/CallLogWidget.tsx"
-          }
-        ]
-      },
+      "reconciliation": null,
       "limitations": [
         "Nur beobachtende oder synchronisierende Trigger, keine Guard-Funktion mit RAISE EXCEPTION.",
         "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
@@ -6365,19 +6349,7 @@
         }
       ],
       "guards": [],
-      "reconciliation": {
-        "source": null,
-        "label": null,
-        "valuesNotInDatabase": [],
-        "onlyInCode": [],
-        "onlyInArtifact": [],
-        "clientValues": [
-          {
-            "value": "uploaded",
-            "source": "src/components/drucksachen/ProtocolsList.tsx"
-          }
-        ]
-      },
+      "reconciliation": null,
       "limitations": [
         "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
       ],
@@ -8191,15 +8163,7 @@
         "clientValues": [
           {
             "value": "completed",
-            "source": "src/components/widgets/CallLogWidget.tsx"
-          },
-          {
-            "value": "completed",
             "source": "src/features/cases/files/hooks/useCaseFileDetails.tsx"
-          },
-          {
-            "value": "todo",
-            "source": "src/features/tasks/components/TaskArchiveModal.tsx"
           }
         ]
       },

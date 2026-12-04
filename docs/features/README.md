@@ -11,8 +11,8 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Erfasste Funktionen | 329 |
 | Funktionsbereiche | 16 |
 | Unterbereiche | 126 |
-| Implementiert | 321 |
-| Teilweise implementiert | 2 |
+| Implementiert | 320 |
+| Teilweise implementiert | 1 |
 | Deaktiviert | 1 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 59 |
@@ -23,9 +23,9 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen mit Security-Test | 1 |
 | Funktionen ohne zugeordneten Test | 82 |
 | Funktionen ohne Dokumentationsverweis | 180 |
-| Funktionen mit bekannten Einschränkungen | 153 |
-| Nicht nachweisbar eingebundene Funktionen | 1 |
-| Technische Zuordnungen | 2141 |
+| Funktionen mit bekannten Einschränkungen | 154 |
+| Nicht nachweisbar eingebundene Funktionen | 3 |
+| Technische Zuordnungen | 2100 |
 
 ## Funktionsbereiche
 
@@ -45,7 +45,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Termine, Anfragen & Briefings](./termine.md) | 8 | 21 | 21 | 4 | 15 |
 | [Veranstaltungen & Umfragen](./veranstaltungen.md) | 3 | 9 | 8 | 2 | 6 |
 | [Vorgänge & Fallakten](./vorgaenge.md) | 7 | 23 | 22 | 2 | 14 |
-| [Wahlanalyse & Wahlhistorie](./wahl.md) | 4 | 23 | 23 | 12 | 15 |
+| [Wahlanalyse & Wahlhistorie](./wahl.md) | 4 | 23 | 22 | 12 | 15 |
 | [Wissensbereich](./wissen.md) | 9 | 32 | 32 | 5 | 12 |
 
 ## Kategorien
@@ -63,23 +63,23 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 321 |
-| teilweise | 2 |
+| implementiert | 320 |
+| teilweise | 1 |
 | deaktiviert | 1 |
 | verwaist | 0 |
 | veraltet | 3 |
-| entfernt | 2 |
+| entfernt | 4 |
 | unklar | 0 |
 
 ## Einbindungsstatus
 
 | Einbindung | Funktionen |
 |---|---:|
-| UI | 170 |
+| UI | 169 |
 | systemseitig | 42 |
-| rollenabhängig | 111 |
+| rollenabhängig | 110 |
 | Feature Flag | 1 |
-| ohne Einbindung | 1 |
+| ohne Einbindung | 3 |
 | ungeprüft | 0 |
 | nicht anwendbar | 4 |
 

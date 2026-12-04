@@ -335,7 +335,7 @@ Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morge
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/tasks/components/TaskDetailSidebar.tsx`, `src/components/tasks/TaskDialogs.tsx`
+- **Frontend-Komponenten:** `src/features/tasks/components/TaskDetailSidebar.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -351,7 +351,6 @@ Ein Tippfeld über der Aufgabenliste erkennt beim Tippen die Kürzel heute/morge
 **Nachweise im Quellcode**
 
 - src/features/tasks/components/TaskDetailSidebar.tsx
-- src/features/tasks/components/TasksView.tsx
 
 **Bekannte Einschränkungen**
 
@@ -387,7 +386,6 @@ Setzt eine Aufgabe auf abgeschlossen, stempelt die Erledigung und stößt Folgep
 **Nachweise im Quellcode**
 
 - src/features/tasks/stafette.ts
-- src/features/tasks/components/TasksView.tsx
 
 **Bekannte Einschränkungen**
 
@@ -519,7 +517,7 @@ Setzt Fälligkeiten, hebt überfällige Aufgaben hervor und speist Fristen-Widge
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/dashboard/DeadlineReviewDialog.tsx`, `src/components/dashboard/TasksSummary.tsx`
+- **Frontend-Komponenten:** `src/components/dashboard/DeadlineReviewDialog.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useDeadlineActions.ts`
 - **Edge Functions:** —
@@ -536,7 +534,6 @@ Setzt Fälligkeiten, hebt überfällige Aufgaben hervor und speist Fristen-Widge
 
 - src/hooks/useDashboardDeadlines.ts
 - src/components/dashboard/DeadlineReviewDialog.tsx
-- src/components/dashboard/TasksSummary.tsx
 - src/utils/deadlineFormatting.ts
 - src/features/selftest/scenarios/task-lifecycle.ts
 
@@ -558,7 +555,7 @@ Verschiebt die Wiedervorlage einer Aufgabe, protokolliert den Zeitpunkt und blen
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/dashboard/DeadlineSnoozeButton.tsx`, `src/components/notifications/SnoozeManagementSidebar.tsx`
+- **Frontend-Komponenten:** `src/components/dashboard/DeadlineSnoozeButton.tsx`
 - **Services:** —
 - **Hooks:** `src/hooks/useSnoozeDeadline.ts`
 - **Edge Functions:** —
@@ -814,7 +811,7 @@ Verschiebt abgeschlossene Aufgaben ins Archiv, erlaubt Wiederherstellung und pro
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** `/tasks/archive`
-- **Frontend-Komponenten:** `src/features/tasks/components/TaskArchiveView.tsx`, `src/features/tasks/components/TaskArchiveModal.tsx`
+- **Frontend-Komponenten:** `src/features/tasks/components/TaskArchiveView.tsx`
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
@@ -830,7 +827,6 @@ Verschiebt abgeschlossene Aufgaben ins Archiv, erlaubt Wiederherstellung und pro
 **Nachweise im Quellcode**
 
 - src/features/tasks/components/TaskArchiveView.tsx
-- src/features/tasks/components/TaskArchiveModal.tsx
 - src/features/selftest/scenarios/task-stafette-lifecycle.ts
 
 **Bekannte Einschränkungen**
@@ -888,7 +884,7 @@ Filtert Aufgaben nach Status, Kategorie, Zuständigkeit, Frist und Text und sort
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/tasks/components/TasksView.tsx`
+- **Frontend-Komponenten:** —
 - **Services:** —
 - **Hooks:** `src/hooks/useMyWorkTasksData.ts`, `src/hooks/useTaskStatuses.ts`, `src/hooks/useTaskCategories.ts`
 - **Edge Functions:** —
@@ -903,7 +899,6 @@ Filtert Aufgaben nach Status, Kategorie, Zuständigkeit, Frist und Text und sort
 
 **Nachweise im Quellcode**
 
-- src/features/tasks/components/TasksView.tsx
 - src/hooks/useMyWorkTasksData.ts
 
 **Bekannte Einschränkungen**

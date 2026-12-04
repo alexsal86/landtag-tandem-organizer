@@ -643,8 +643,7 @@
         "src/components/administration/SenderInformationManager.tsx"
       ],
       "components": [
-        "src/features/letters/components/LetterTemplateManager.tsx",
-        "src/components/letters/LetterTemplateIntegration.tsx"
+        "src/features/letters/components/LetterTemplateManager.tsx"
       ],
       "tables": [
         "letter_templates",

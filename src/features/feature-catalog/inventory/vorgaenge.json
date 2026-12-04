@@ -15,14 +15,44 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/my-work/CaseItemCreateDialog.tsx", "src/features/cases/items/pages/CaseItemDetail.tsx", "src/features/selftest/scenarios/case-item-lifecycle.ts"],
-      "routes": ["/vorgaenge/:caseItemId"],
-      "components": ["src/components/my-work/CaseItemCreateDialog.tsx", "src/features/cases/items/pages/CaseItemDetail.tsx", "src/components/my-work/MyWorkCasesWorkspace.tsx"],
-      "hooks": ["src/features/cases/items/hooks/useCaseItems.tsx", "src/hooks/useCaseItemCategories.tsx", "src/features/topics/useTopicModuleSettings.ts"],
-      "tables": ["case_items", "case_item_categories", "case_item_timeline", "case_item_participants", "case_item_topics", "topic_module_settings"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"],
-      "scenarios": ["case-item-lifecycle"],
-      "docs": ["docs/case-items-intake-validation.md", "docs/my-work-architecture.md"]
+      "evidence": [
+        "src/components/my-work/CaseItemCreateDialog.tsx",
+        "src/features/cases/items/pages/CaseItemDetail.tsx",
+        "src/features/selftest/scenarios/case-item-lifecycle.ts"
+      ],
+      "routes": [
+        "/vorgaenge/:caseItemId"
+      ],
+      "components": [
+        "src/components/my-work/CaseItemCreateDialog.tsx",
+        "src/features/cases/items/pages/CaseItemDetail.tsx",
+        "src/components/my-work/MyWorkCasesWorkspace.tsx"
+      ],
+      "hooks": [
+        "src/features/cases/items/hooks/useCaseItems.tsx",
+        "src/features/topics/useTopicModuleSettings.ts"
+      ],
+      "tables": [
+        "case_items",
+        "case_item_categories",
+        "case_item_timeline",
+        "case_item_participants",
+        "case_item_topics",
+        "topic_module_settings"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "case-item-lifecycle"
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md",
+        "docs/my-work-architecture.md"
+      ]
     },
     {
       "id": "cases.triage",
@@ -34,14 +64,34 @@
       "integrationStatus": "ui",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/features/cases/items/ball.ts", "src/features/cases/items/ball.test.ts"],
-      "services": ["src/features/cases/items/ball.ts"],
-      "rpcs": ["validate_case_item_ball"],
-      "tables": ["case_items", "case_item_timeline"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "unitTests": ["src/features/cases/items/ball.test.ts"],
-      "docs": ["docs/case-items-intake-validation.md"],
-      "dependsOn": ["cases.create"]
+      "evidence": [
+        "src/features/cases/items/ball.ts",
+        "src/features/cases/items/ball.test.ts"
+      ],
+      "services": [
+        "src/features/cases/items/ball.ts"
+      ],
+      "rpcs": [
+        "validate_case_item_ball"
+      ],
+      "tables": [
+        "case_items",
+        "case_item_timeline"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "unitTests": [
+        "src/features/cases/items/ball.test.ts"
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md"
+      ],
+      "dependsOn": [
+        "cases.create"
+      ]
     },
     {
       "id": "cases.handover",
@@ -53,15 +103,42 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/selftest/scenarios/case-item-lifecycle.ts", "src/features/cases/items/timeline.ts"],
-      "services": ["src/features/cases/items/timeline.ts"],
-      "rpcs": ["handover_case_items", "log_case_item_handover", "assign_from_responsibility_matrix"],
-      "tables": ["case_items", "case_item_handover_log", "case_item_timeline"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "scenarios": ["case-item-lifecycle", "decision-lifecycle"],
-      "unitTests": ["src/features/cases/items/timeline.test.ts"],
-      "docs": ["docs/my-work-architecture.md"],
-      "dependsOn": ["cases.triage", "responsibilities.suggest"]
+      "evidence": [
+        "src/features/selftest/scenarios/case-item-lifecycle.ts",
+        "src/features/cases/items/timeline.ts"
+      ],
+      "services": [
+        "src/features/cases/items/timeline.ts"
+      ],
+      "rpcs": [
+        "handover_case_items",
+        "log_case_item_handover",
+        "assign_from_responsibility_matrix"
+      ],
+      "tables": [
+        "case_items",
+        "case_item_handover_log",
+        "case_item_timeline"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "case-item-lifecycle",
+        "decision-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/cases/items/timeline.test.ts"
+      ],
+      "docs": [
+        "docs/my-work-architecture.md"
+      ],
+      "dependsOn": [
+        "cases.triage",
+        "responsibilities.suggest"
+      ]
     },
     {
       "id": "cases.steps",
@@ -73,13 +150,38 @@
       "integrationStatus": "system",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/features/cases/items/workflow.ts", "src/features/cases/items/workflow.test.ts"],
-      "services": ["src/features/cases/items/workflow.ts"],
-      "rpcs": ["sync_case_office_step_task", "sync_case_step_from_task", "journal_case_step_task"],
-      "tables": ["case_items", "case_file_tasks", "tasks", "case_item_timeline"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter", "system"],
-      "unitTests": ["src/features/cases/items/workflow.test.ts"],
-      "dependsOn": ["tasks.link-case", "cases.create", "tasks.create"]
+      "evidence": [
+        "src/features/cases/items/workflow.ts",
+        "src/features/cases/items/workflow.test.ts"
+      ],
+      "services": [
+        "src/features/cases/items/workflow.ts"
+      ],
+      "rpcs": [
+        "sync_case_office_step_task",
+        "sync_case_step_from_task",
+        "journal_case_step_task"
+      ],
+      "tables": [
+        "case_items",
+        "case_file_tasks",
+        "tasks",
+        "case_item_timeline"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "system"
+      ],
+      "unitTests": [
+        "src/features/cases/items/workflow.test.ts"
+      ],
+      "dependsOn": [
+        "tasks.link-case",
+        "cases.create",
+        "tasks.create"
+      ]
     },
     {
       "id": "cases.interactions",
@@ -91,13 +193,38 @@
       "integrationStatus": "ui",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/my-work/CaseItemInteractionQuickCapture.tsx", "src/features/cases/files/components/CaseItemInteractionsTimeline.tsx", "supabase/legacy/migrations/20261128180000_case_interaction_mention_notifications.sql"],
-      "components": ["src/components/my-work/CaseItemInteractionQuickCapture.tsx", "src/features/cases/files/components/CaseItemInteractionsTimeline.tsx", "src/components/my-work/CaseItemDetailPanel.tsx", "src/components/my-work/MyWorkCasesWorkspace.tsx"],
-      "rpcs": ["require_resolution_interaction_on_case_close", "user_can_access_case_item_interaction", "case_interaction_mention_selftest"],
-      "tables": ["case_item_interactions", "case_items", "notifications", "notification_types"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "docs": ["docs/case-items-intake-validation.md"],
-      "dependsOn": ["cases.create", "contacts.create"],
+      "evidence": [
+        "src/features/cases/files/components/CaseItemInteractionsTimeline.tsx",
+        "supabase/legacy/migrations/20261128180000_case_interaction_mention_notifications.sql"
+      ],
+      "components": [
+        "src/features/cases/files/components/CaseItemInteractionsTimeline.tsx",
+        "src/components/my-work/CaseItemDetailPanel.tsx",
+        "src/components/my-work/MyWorkCasesWorkspace.tsx"
+      ],
+      "rpcs": [
+        "require_resolution_interaction_on_case_close",
+        "user_can_access_case_item_interaction",
+        "case_interaction_mention_selftest"
+      ],
+      "tables": [
+        "case_item_interactions",
+        "case_items",
+        "notifications",
+        "notification_types"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md"
+      ],
+      "dependsOn": [
+        "cases.create",
+        "contacts.create"
+      ],
       "scenarios": [
         "case-item-lifecycle"
       ]
@@ -112,15 +239,43 @@
       "integrationStatus": "ui",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/cases/items/timeline.ts", "src/features/cases/items/timeline.test.ts", "src/features/cases/items/timelineEvents.ts", "src/features/cases/items/timelineEvents.test.ts", "supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql"],
-      "services": ["src/features/cases/items/timeline.ts", "src/features/cases/items/timelineEvents.ts"],
-      "rpcs": ["audit_case_item_lifecycle_changes", "purge_case_item_timeline"],
-      "tables": ["case_item_timeline", "audit_log_entries"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "docs": ["docs/case-items-intake-validation.md"],
-      "unitTests": ["src/features/cases/items/timeline.test.ts", "src/features/cases/items/timelineEvents.test.ts"],
-      "scenarios": ["case-item-lifecycle"],
-      "dependsOn": ["cases.create"]
+      "evidence": [
+        "src/features/cases/items/timeline.ts",
+        "src/features/cases/items/timeline.test.ts",
+        "src/features/cases/items/timelineEvents.ts",
+        "src/features/cases/items/timelineEvents.test.ts",
+        "supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql"
+      ],
+      "services": [
+        "src/features/cases/items/timeline.ts",
+        "src/features/cases/items/timelineEvents.ts"
+      ],
+      "rpcs": [
+        "audit_case_item_lifecycle_changes",
+        "purge_case_item_timeline"
+      ],
+      "tables": [
+        "case_item_timeline",
+        "audit_log_entries"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md"
+      ],
+      "unitTests": [
+        "src/features/cases/items/timeline.test.ts",
+        "src/features/cases/items/timelineEvents.test.ts"
+      ],
+      "scenarios": [
+        "case-item-lifecycle"
+      ],
+      "dependsOn": [
+        "cases.create"
+      ]
     },
     {
       "id": "cases.confidentiality",
@@ -132,15 +287,41 @@
       "integrationStatus": "ui",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/cases/items/visibility.ts", "src/features/cases/items/visibility.test.ts", "supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql"],
-      "services": ["src/features/cases/items/visibility.ts"],
-      "rpcs": ["user_can_access_case_item", "can_manage_case_item_visibility", "case_item_access_selftest", "private.case_item_access_selftest"],
-      "tables": ["case_items", "case_item_participants"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "docs": ["docs/case-items-intake-validation.md"],
-      "unitTests": ["src/features/cases/items/visibility.test.ts"],
-      "scenarios": ["case-item-lifecycle"],
-      "dependsOn": ["cases.create"]
+      "evidence": [
+        "src/features/cases/items/visibility.ts",
+        "src/features/cases/items/visibility.test.ts",
+        "supabase/legacy/migrations/20261128290000_case_timeline_append_only_and_confidentiality.sql"
+      ],
+      "services": [
+        "src/features/cases/items/visibility.ts"
+      ],
+      "rpcs": [
+        "user_can_access_case_item",
+        "can_manage_case_item_visibility",
+        "case_item_access_selftest",
+        "private.case_item_access_selftest"
+      ],
+      "tables": [
+        "case_items",
+        "case_item_participants"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md"
+      ],
+      "unitTests": [
+        "src/features/cases/items/visibility.test.ts"
+      ],
+      "scenarios": [
+        "case-item-lifecycle"
+      ],
+      "dependsOn": [
+        "cases.create"
+      ]
     },
     {
       "id": "cases.link-appointment",
@@ -152,12 +333,30 @@
       "integrationStatus": "ui",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/features/cases/items/appointmentLink.ts", "src/features/cases/items/appointmentLink.test.ts"],
-      "services": ["src/features/cases/items/appointmentLink.ts"],
-      "tables": ["case_file_appointments", "appointments", "case_items"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "unitTests": ["src/features/cases/items/appointmentLink.test.ts"],
-      "dependsOn": ["cases.create", "calendar.create-appointment"]
+      "evidence": [
+        "src/features/cases/items/appointmentLink.ts",
+        "src/features/cases/items/appointmentLink.test.ts"
+      ],
+      "services": [
+        "src/features/cases/items/appointmentLink.ts"
+      ],
+      "tables": [
+        "case_file_appointments",
+        "appointments",
+        "case_items"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "unitTests": [
+        "src/features/cases/items/appointmentLink.test.ts"
+      ],
+      "dependsOn": [
+        "cases.create",
+        "calendar.create-appointment"
+      ]
     },
     {
       "id": "cases.link-letter",
@@ -169,12 +368,30 @@
       "integrationStatus": "ui",
       "coverage": "unit",
       "testResult": "unbekannt",
-      "evidence": ["src/features/cases/items/caseLetter.ts", "src/features/cases/items/caseLetter.test.ts"],
-      "services": ["src/features/cases/items/caseLetter.ts"],
-      "tables": ["case_file_letters", "letters", "case_items"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "unitTests": ["src/features/cases/items/caseLetter.test.ts"],
-      "dependsOn": ["letters.create", "cases.create"]
+      "evidence": [
+        "src/features/cases/items/caseLetter.ts",
+        "src/features/cases/items/caseLetter.test.ts"
+      ],
+      "services": [
+        "src/features/cases/items/caseLetter.ts"
+      ],
+      "tables": [
+        "case_file_letters",
+        "letters",
+        "case_items"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "unitTests": [
+        "src/features/cases/items/caseLetter.test.ts"
+      ],
+      "dependsOn": [
+        "letters.create",
+        "cases.create"
+      ]
     },
     {
       "id": "cases.link-decision",
@@ -186,12 +403,29 @@
       "integrationStatus": "system",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/cases/items/pages/CaseItemDetail.tsx"],
-      "rpcs": ["validate_decision_case_file"],
-      "tables": ["task_decisions", "case_file_tasks", "case_items"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "reviewPoints": ["Die Verknüpfung wird nur über eine Validierungsfunktion und nicht über einen eigenen UI-Nachweis belegt."],
-      "dependsOn": ["cases.create", "decisions.create"],
+      "evidence": [
+        "src/features/cases/items/pages/CaseItemDetail.tsx"
+      ],
+      "rpcs": [
+        "validate_decision_case_file"
+      ],
+      "tables": [
+        "task_decisions",
+        "case_file_tasks",
+        "case_items"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "reviewPoints": [
+        "Die Verknüpfung wird nur über eine Validierungsfunktion und nicht über einen eigenen UI-Nachweis belegt."
+      ],
+      "dependsOn": [
+        "cases.create",
+        "decisions.create"
+      ],
       "scenarios": [
         "case-item-lifecycle"
       ]
@@ -206,12 +440,26 @@
       "integrationStatus": "system",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["supabase/functions/suggest-case-escalations/index.ts"],
-      "edgeFunctions": ["suggest-case-escalations"],
-      "tables": ["case_item_escalation_suggestions", "case_items"],
-      "roles": ["system", "bueroleitung"],
-      "reviewPoints": ["Der Vorschlagsalgorithmus ist nicht durch einen Test abgedeckt."],
-      "dependsOn": ["cases.triage"]
+      "evidence": [
+        "supabase/functions/suggest-case-escalations/index.ts"
+      ],
+      "edgeFunctions": [
+        "suggest-case-escalations"
+      ],
+      "tables": [
+        "case_item_escalation_suggestions",
+        "case_items"
+      ],
+      "roles": [
+        "system",
+        "bueroleitung"
+      ],
+      "reviewPoints": [
+        "Der Vorschlagsalgorithmus ist nicht durch einen Test abgedeckt."
+      ],
+      "dependsOn": [
+        "cases.triage"
+      ]
     },
     {
       "id": "cases.close-archive",
@@ -223,17 +471,45 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/cases/items/pages/CaseItemDetail.tsx", "src/features/cases/items/components/CaseItemsArchiveSheet.tsx", "src/features/cases/items/completion.ts", "src/hooks/useDeadlineActions.ts"],
-      "components": ["src/features/cases/items/components/CaseItemsArchiveSheet.tsx"],
-      "services": ["src/features/cases/items/completion.ts"],
-      "rpcs": ["complete_case_step_on_archive", "require_resolution_interaction_on_case_close"],
-      "tables": ["case_items", "case_item_timeline", "tasks"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "scenarios": ["case-item-lifecycle"],
-      "unitTests": ["src/features/cases/items/completion.test.ts"],
-      "limitations": ["Der Abschluss aus der Fristenliste dokumentiert die Herkunft im Text der Abschlussnotiz; eine inhaltliche Würdigung des Falls ersetzt das nicht."],
-      "docs": ["docs/case-items-intake-validation.md"],
-      "dependsOn": ["cases.steps", "cases.interactions"]
+      "evidence": [
+        "src/features/cases/items/pages/CaseItemDetail.tsx",
+        "src/features/cases/items/completion.ts",
+        "src/hooks/useDeadlineActions.ts"
+      ],
+      "components": [],
+      "services": [
+        "src/features/cases/items/completion.ts"
+      ],
+      "rpcs": [
+        "complete_case_step_on_archive",
+        "require_resolution_interaction_on_case_close"
+      ],
+      "tables": [
+        "case_items",
+        "case_item_timeline",
+        "tasks"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "case-item-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/cases/items/completion.test.ts"
+      ],
+      "limitations": [
+        "Der Abschluss aus der Fristenliste dokumentiert die Herkunft im Text der Abschlussnotiz; eine inhaltliche Würdigung des Falls ersetzt das nicht."
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md"
+      ],
+      "dependsOn": [
+        "cases.steps",
+        "cases.interactions"
+      ]
     },
     {
       "id": "cases.delete",
@@ -245,15 +521,40 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "unit",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/components/my-work/MyWorkCasesWorkspace.tsx", "src/features/cases/items/deletion.ts", "src/features/cases/items/deletion.test.ts"],
-      "components": ["src/components/my-work/MyWorkCasesWorkspace.tsx"],
-      "services": ["src/features/cases/items/deletion.ts"],
-      "unitTests": ["src/features/cases/items/deletion.test.ts"],
-      "tables": ["case_items", "case_item_interactions", "case_item_timeline", "case_item_participants"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "limitations": ["Harte Löschung: Interaktionen, Verlauf und Beteiligte folgen per ON DELETE CASCADE; für abgeschlossene Fälle ist Archivieren der vorgesehene Weg."],
-      "docs": ["docs/case-items-intake-validation.md"],
-      "dependsOn": ["cases.create"]
+      "evidence": [
+        "src/components/my-work/MyWorkCasesWorkspace.tsx",
+        "src/features/cases/items/deletion.ts",
+        "src/features/cases/items/deletion.test.ts"
+      ],
+      "components": [
+        "src/components/my-work/MyWorkCasesWorkspace.tsx"
+      ],
+      "services": [
+        "src/features/cases/items/deletion.ts"
+      ],
+      "unitTests": [
+        "src/features/cases/items/deletion.test.ts"
+      ],
+      "tables": [
+        "case_items",
+        "case_item_interactions",
+        "case_item_timeline",
+        "case_item_participants"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "limitations": [
+        "Harte Löschung: Interaktionen, Verlauf und Beteiligte folgen per ON DELETE CASCADE; für abgeschlossene Fälle ist Archivieren der vorgesehene Weg."
+      ],
+      "docs": [
+        "docs/case-items-intake-validation.md"
+      ],
+      "dependsOn": [
+        "cases.create"
+      ]
     },
     {
       "id": "cases.legacy-routes",
@@ -265,13 +566,29 @@
       "integrationStatus": "ui",
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/router/routes.tsx"],
-      "routes": ["/cases", "/cases/:caseItemId", "/vorgaenge"],
-      "components": ["src/router/routes.tsx"],
+      "evidence": [
+        "src/router/routes.tsx"
+      ],
+      "routes": [
+        "/cases",
+        "/cases/:caseItemId",
+        "/vorgaenge"
+      ],
+      "components": [
+        "src/router/routes.tsx"
+      ],
       "tables": [],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "limitations": ["Reine Kompatibilitätsweiterleitung ohne eigenen Fachumfang."],
-      "reviewPoints": ["Offen: Altlinks zählen, bevor die Routen entfernt werden."]
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "limitations": [
+        "Reine Kompatibilitätsweiterleitung ohne eigenen Fachumfang."
+      ],
+      "reviewPoints": [
+        "Offen: Altlinks zählen, bevor die Routen entfernt werden."
+      ]
     },
     {
       "id": "casefiles.manage",
@@ -282,17 +599,51 @@
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
-      "scenarios": ["case-file-lifecycle"],
+      "scenarios": [
+        "case-file-lifecycle"
+      ],
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/casefiles/components/CaseFilesView.tsx", "src/features/cases/files/components/CaseFileDetail.tsx", "src/features/selftest/scenarios/case-file-lifecycle.ts"],
-      "routes": ["/casefiles"],
-      "components": ["src/features/casefiles/components/CaseFilesView.tsx", "src/features/cases/files/components/CaseFileDetail.tsx", "src/features/cases/files/components/CaseFileCreateDialog.tsx", "src/components/topics/TopicPicker.tsx"],
-      "hooks": ["src/features/cases/files/hooks/useCaseFiles.tsx", "src/features/topics/useEntityTopics.ts"],
-      "rpcs": ["get_case_files_with_counts"],
-      "tables": ["case_files", "case_file_types", "case_file_participants", "case_file_status_history", "case_file_timeline", "case_file_topics", "topics"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "docs": ["docs/my-work-architecture.md"],
-      "reviewPoints": ["Die Akte bleibt der Container: kein Ball und kein nächster Schritt wie beim Vorgang, dafür Typ, Sichtbarkeit und Bearbeitungsstatus."]
+      "evidence": [
+        "src/features/casefiles/components/CaseFilesView.tsx",
+        "src/features/cases/files/components/CaseFileDetail.tsx",
+        "src/features/selftest/scenarios/case-file-lifecycle.ts"
+      ],
+      "routes": [
+        "/casefiles"
+      ],
+      "components": [
+        "src/features/casefiles/components/CaseFilesView.tsx",
+        "src/features/cases/files/components/CaseFileDetail.tsx",
+        "src/features/cases/files/components/CaseFileCreateDialog.tsx",
+        "src/components/topics/TopicPicker.tsx"
+      ],
+      "hooks": [
+        "src/features/cases/files/hooks/useCaseFiles.tsx",
+        "src/features/topics/useEntityTopics.ts"
+      ],
+      "rpcs": [
+        "get_case_files_with_counts"
+      ],
+      "tables": [
+        "case_files",
+        "case_file_types",
+        "case_file_participants",
+        "case_file_status_history",
+        "case_file_timeline",
+        "case_file_topics",
+        "topics"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "docs": [
+        "docs/my-work-architecture.md"
+      ],
+      "reviewPoints": [
+        "Die Akte bleibt der Container: kein Ball und kein nächster Schritt wie beim Vorgang, dafür Typ, Sichtbarkeit und Bearbeitungsstatus."
+      ]
     },
     {
       "id": "casefiles.status-workflow",
@@ -303,14 +654,34 @@
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
       "coverage": "selftest",
-      "scenarios": ["case-file-lifecycle"],
+      "scenarios": [
+        "case-file-lifecycle"
+      ],
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/cases/files/components/CaseFileCurrentStatus.tsx", "src/hooks/useCaseFileProcessingStatuses.tsx"],
-      "components": ["src/features/cases/files/components/CaseFileCurrentStatus.tsx", "src/features/cases/files/components/CaseFileNextSteps.tsx"],
-      "hooks": ["src/hooks/useCaseFileProcessingStatuses.tsx"],
-      "tables": ["case_files", "case_file_processing_statuses", "case_file_status_history"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "dependsOn": ["casefiles.manage"]
+      "evidence": [
+        "src/features/cases/files/components/CaseFileCurrentStatus.tsx",
+        "src/hooks/useCaseFileProcessingStatuses.tsx"
+      ],
+      "components": [
+        "src/features/cases/files/components/CaseFileCurrentStatus.tsx",
+        "src/features/cases/files/components/CaseFileNextSteps.tsx"
+      ],
+      "hooks": [
+        "src/hooks/useCaseFileProcessingStatuses.tsx"
+      ],
+      "tables": [
+        "case_files",
+        "case_file_processing_statuses",
+        "case_file_status_history"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "dependsOn": [
+        "casefiles.manage"
+      ]
     },
     {
       "id": "casefiles.links",
@@ -321,14 +692,37 @@
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
       "coverage": "selftest",
-      "scenarios": ["case-file-lifecycle"],
+      "scenarios": [
+        "case-file-lifecycle"
+      ],
       "testResult": "nicht-ausgefuehrt",
-      "limitations": ["Die Themenverknüpfung prüft kein Szenario, weil der Themenkatalog einem eigenen Szenario gehört."],
-      "evidence": ["src/features/cases/files/components/CaseFileDocumentsCard.tsx", "src/features/cases/files/components/CaseFileUnifiedTimeline.tsx"],
-      "components": ["src/features/cases/files/components/CaseFileDocumentsCard.tsx", "src/features/cases/files/components/CaseFileUnifiedTimeline.tsx"],
-      "tables": ["case_file_documents", "case_file_contacts", "case_file_topics", "case_file_notes"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "dependsOn": ["casefiles.manage", "documents.upload-version", "contacts.create"]
+      "limitations": [
+        "Die Themenverknüpfung prüft kein Szenario, weil der Themenkatalog einem eigenen Szenario gehört."
+      ],
+      "evidence": [
+        "src/features/cases/files/components/CaseFileDocumentsCard.tsx",
+        "src/features/cases/files/components/CaseFileUnifiedTimeline.tsx"
+      ],
+      "components": [
+        "src/features/cases/files/components/CaseFileDocumentsCard.tsx",
+        "src/features/cases/files/components/CaseFileUnifiedTimeline.tsx"
+      ],
+      "tables": [
+        "case_file_documents",
+        "case_file_contacts",
+        "case_file_topics",
+        "case_file_notes"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "dependsOn": [
+        "casefiles.manage",
+        "documents.upload-version",
+        "contacts.create"
+      ]
     },
     {
       "id": "casefiles.document-upload",
@@ -385,13 +779,28 @@
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
       "coverage": "selftest",
-      "scenarios": ["case-file-lifecycle"],
+      "scenarios": [
+        "case-file-lifecycle"
+      ],
       "testResult": "nicht-ausgefuehrt",
-      "evidence": ["src/features/cases/files/components/CaseFileRightSidebar.tsx"],
-      "components": ["src/features/cases/files/components/CaseFileRightSidebar.tsx"],
-      "tables": ["case_file_notes", "case_files"],
-      "roles": ["abgeordneter", "bueroleitung", "mitarbeiter"],
-      "dependsOn": ["casefiles.manage"]
+      "evidence": [
+        "src/features/cases/files/components/CaseFileRightSidebar.tsx"
+      ],
+      "components": [
+        "src/features/cases/files/components/CaseFileRightSidebar.tsx"
+      ],
+      "tables": [
+        "case_file_notes",
+        "case_files"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "dependsOn": [
+        "casefiles.manage"
+      ]
     },
     {
       "id": "parlis.ministry-topics",
@@ -403,13 +812,37 @@
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "routes": ["/administration", "/daten"],
-      "components": ["src/features/parlis/MinistryAdmin.tsx", "src/features/parlis/ParlisView.tsx"],
-      "evidence": ["supabase/legacy/migrations/20261128000000_parlis_ministry_topics.sql", "src/features/parlis/ministryAdminModel.ts", "src/features/selftest/scenarios/parlis.ts"],
-      "rpcs": ["get_parlis_ministry_sources", "move_parlis_ministry_topics_after_merge"],
-      "tables": ["parlis_ministry_lines", "parlis_ministry_suggestions", "parlis_ministry_assignments", "parlis_ministry_topics", "topics"],
-      "roles": ["abgeordneter", "bueroleitung"],
-      "scenarios": ["parlis"]
+      "routes": [
+        "/administration",
+        "/daten"
+      ],
+      "components": [
+        "src/features/parlis/MinistryAdmin.tsx",
+        "src/features/parlis/ParlisView.tsx"
+      ],
+      "evidence": [
+        "supabase/legacy/migrations/20261128000000_parlis_ministry_topics.sql",
+        "src/features/parlis/ministryAdminModel.ts",
+        "src/features/selftest/scenarios/parlis.ts"
+      ],
+      "rpcs": [
+        "get_parlis_ministry_sources",
+        "move_parlis_ministry_topics_after_merge"
+      ],
+      "tables": [
+        "parlis_ministry_lines",
+        "parlis_ministry_suggestions",
+        "parlis_ministry_assignments",
+        "parlis_ministry_topics",
+        "topics"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung"
+      ],
+      "scenarios": [
+        "parlis"
+      ]
     },
     {
       "id": "parlis.ministry-history",
@@ -421,16 +854,47 @@
       "integrationStatus": "ui",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "routes": ["/administration?adminSection=superadmin&adminSubSection=ministry-history"],
-      "components": ["src/features/ministries-history/MinistryHistoryView.tsx", "src/features/ministries-history/HistoryEntryDialog.tsx", "src/features/ministries-history/HistoryLineDialog.tsx", "src/pages/Administration.tsx", "src/components/administration/AdminSidebar.tsx"],
-      "evidence": ["supabase/legacy/migrations/20261128130000_ministry_history_workspace.sql", "src/features/ministries-history/data.ts", "src/features/selftest/scenarios/parlis.ts"],
-      "services": ["src/features/ministries-history/historyApi.ts", "src/features/ministries-history/historyModel.ts"],
-      "tables": ["ministry_history_lines", "ministry_history_entries", "ministry_history_links", "ministry_history_changes"],
-      "rpcs": ["confirm_ministry_history_assignments"],
-      "roles": ["superadmin"],
-      "scenarios": ["parlis"],
-      "unitTests": ["src/features/ministries-history/data.test.ts"],
-      "limitations": ["Korrekturen an Personennamen gelten für die ausgewählte Amtszeit. Die importierten Amtszeiten besitzen keine übergreifend geprüften Personen-IDs.", "Der Selbsttest deckt die Quelldaten und Zeitabschnitte ab. Die Speicherung und das Rollenverhalten der Arbeitsansicht wurden hier nicht ausgeführt."]
+      "routes": [
+        "/administration?adminSection=superadmin&adminSubSection=ministry-history"
+      ],
+      "components": [
+        "src/features/ministries-history/MinistryHistoryView.tsx",
+        "src/features/ministries-history/HistoryEntryDialog.tsx",
+        "src/features/ministries-history/HistoryLineDialog.tsx",
+        "src/pages/Administration.tsx",
+        "src/components/administration/AdminSidebar.tsx"
+      ],
+      "evidence": [
+        "supabase/legacy/migrations/20261128130000_ministry_history_workspace.sql",
+        "src/features/ministries-history/data.ts",
+        "src/features/selftest/scenarios/parlis.ts"
+      ],
+      "services": [
+        "src/features/ministries-history/historyApi.ts",
+        "src/features/ministries-history/historyModel.ts"
+      ],
+      "tables": [
+        "ministry_history_lines",
+        "ministry_history_entries",
+        "ministry_history_links",
+        "ministry_history_changes"
+      ],
+      "rpcs": [
+        "confirm_ministry_history_assignments"
+      ],
+      "roles": [
+        "superadmin"
+      ],
+      "scenarios": [
+        "parlis"
+      ],
+      "unitTests": [
+        "src/features/ministries-history/data.test.ts"
+      ],
+      "limitations": [
+        "Korrekturen an Personennamen gelten für die ausgewählte Amtszeit. Die importierten Amtszeiten besitzen keine übergreifend geprüften Personen-IDs.",
+        "Der Selbsttest deckt die Quelldaten und Zeitabschnitte ab. Die Speicherung und das Rollenverhalten der Arbeitsansicht wurden hier nicht ausgeführt."
+      ]
     },
     {
       "id": "parlis.initiative-rankings",
@@ -442,12 +906,27 @@
       "integrationStatus": "ui",
       "coverage": "selftest",
       "testResult": "nicht-ausgefuehrt",
-      "routes": ["/daten"],
-      "components": ["src/features/parlis/InitiativeRankings.tsx", "src/features/parlis/ParlisView.tsx"],
-      "evidence": ["supabase/legacy/migrations/20261128010000_snapshot_parlis_initiative_rankings.sql", "src/features/selftest/scenarios/parlis.ts"],
-      "rpcs": ["get_parlis_initiative_rankings"],
-      "tables": ["parlis_proceedings", "parlis_deputy_mandates"],
-      "scenarios": ["parlis"]
+      "routes": [
+        "/daten"
+      ],
+      "components": [
+        "src/features/parlis/InitiativeRankings.tsx",
+        "src/features/parlis/ParlisView.tsx"
+      ],
+      "evidence": [
+        "supabase/legacy/migrations/20261128010000_snapshot_parlis_initiative_rankings.sql",
+        "src/features/selftest/scenarios/parlis.ts"
+      ],
+      "rpcs": [
+        "get_parlis_initiative_rankings"
+      ],
+      "tables": [
+        "parlis_proceedings",
+        "parlis_deputy_mandates"
+      ],
+      "scenarios": [
+        "parlis"
+      ]
     },
     {
       "id": "parlis.proceedings",
@@ -477,7 +956,17 @@
         "src/features/knowledge/laws/components/LawProceedingRemoveDialog.tsx",
         "src/features/knowledge/laws/components/LawProceedingLawAssignDialog.tsx"
       ],
-      "rpcs": ["parlis_page", "parlis_filter_options", "parlis_topic_suggestions", "get_parlis_deputy_motions", "get_parlis_wp17_deputy_activity", "law_proceeding_targets", "law_proceeding_link_create", "law_proceeding_link_update", "law_proceeding_link_remove"],
+      "rpcs": [
+        "parlis_page",
+        "parlis_filter_options",
+        "parlis_topic_suggestions",
+        "get_parlis_deputy_motions",
+        "get_parlis_wp17_deputy_activity",
+        "law_proceeding_targets",
+        "law_proceeding_link_create",
+        "law_proceeding_link_update",
+        "law_proceeding_link_remove"
+      ],
       "tables": [
         "parlis_proceedings",
         "parlis_deputy_mandates",
@@ -508,12 +997,12 @@
         "supabase/legacy/migrations/20261127144000_import_parlis_wp17.sql",
         "supabase/legacy/migrations/20261127151000_page_parlis_proceedings.sql",
         "supabase/legacy/migrations/20261127161000_search_parlis_topics.sql",
-      "supabase/legacy/migrations/20261128031000_import_parlis_wp9.sql",
-      "supabase/legacy/migrations/20261128031100_import_parlis_wp10.sql",
-      "supabase/legacy/migrations/20261128031500_import_parlis_wp14.sql",
-      "supabase/legacy/migrations/20261128031900_import_parlis_wp18.sql",
-      "scripts/fetch_parlis_vorgaenge.py",
-      "scripts/generate_parlis_import_sql.py",
+        "supabase/legacy/migrations/20261128031000_import_parlis_wp9.sql",
+        "supabase/legacy/migrations/20261128031100_import_parlis_wp10.sql",
+        "supabase/legacy/migrations/20261128031500_import_parlis_wp14.sql",
+        "supabase/legacy/migrations/20261128031900_import_parlis_wp18.sql",
+        "scripts/fetch_parlis_vorgaenge.py",
+        "scripts/generate_parlis_import_sql.py",
         "supabase/legacy/migrations/20261128021000_link_reviewed_parlis_wp17_author_aliases.sql",
         "supabase/legacy/migrations/20261127211000_get_parlis_deputy_motions.sql",
         "supabase/legacy/migrations/20261127212000_snapshot_parlis_wp17_activity.sql",

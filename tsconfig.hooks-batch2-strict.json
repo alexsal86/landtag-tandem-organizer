@@ -14,7 +14,6 @@
     "src/hooks/useContactDocuments.tsx",
     "src/hooks/useContactDocumentCounts.tsx",
     "src/hooks/useContactFundings.tsx",
-    "src/hooks/useContactTopics.tsx",
     "src/hooks/useAppointmentTopics.tsx",
     "src/hooks/useDecisionTopics.tsx",
     "src/hooks/useTaskTopics.tsx",
@@ -24,14 +23,12 @@
     "src/hooks/useDecisionAttachmentUpload.ts",
     "src/hooks/useAllPersonContacts.tsx",
     "src/hooks/useMapFlags.tsx",
-    "src/hooks/useMapFlagStakeholders.tsx",
     "src/hooks/useMapFlagTopics.tsx",
     "src/hooks/useMapFlagTypes.tsx",
     "src/hooks/useStakeholderPreload.tsx",
     "src/hooks/useCaseFileProcessingStatuses.tsx",
     "src/hooks/useDocumentCategories.tsx",
     "src/hooks/useDocumentContacts.tsx",
-    "src/hooks/useMeetingParticipants.tsx",
     "src/hooks/useInfiniteContacts.tsx",
     "src/hooks/useYearlyBalance.ts",
     "src/hooks/usePlanningPreferences.tsx",
@@ -48,6 +45,5 @@
     "src/hooks/useKarlsruheDistricts.tsx",
     "src/hooks/use-mobile.tsx",
     "src/hooks/use-toast.ts",
-    "src/hooks/useYjsCollaboration.tsx"
   ]
 }

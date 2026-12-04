@@ -563,15 +563,12 @@
       "coverage": "keine",
       "testResult": "nicht-ausgefuehrt",
       "evidence": [
-        "supabase/functions/knowledge-collaboration/index.ts",
-        "src/hooks/useYjsCollaboration.tsx"
+        "supabase/functions/knowledge-collaboration/index.ts"
       ],
       "edgeFunctions": [
         "knowledge-collaboration"
       ],
-      "hooks": [
-        "src/hooks/useYjsCollaboration.tsx"
-      ],
+      "hooks": [],
       "tables": [
         "knowledge_documents",
         "knowledge_document_collaborators"
