@@ -9,8 +9,8 @@ import styles from "./LawCatalog.module.css";
 
 /**
  * Aufklappbare Fragen und Antworten eines Katalogeintrags. Die RPC liefert die
- * sichtbaren Wissenseinträge bereits nach der letzten Frage- oder
- * Antwortänderung absteigend; hier wird diese Reihenfolge nur dargestellt.
+ * sichtbaren Wissenseinträge bereits nach der neuesten Frage bzw. Antwort
+ * absteigend; hier wird diese Reihenfolge nur dargestellt.
  */
 export function LawCatalogKnowledge({
   lawId,

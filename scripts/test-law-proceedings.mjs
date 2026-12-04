@@ -244,6 +244,47 @@ try {
   );
   assert.ok(afterOtherAct.items.every(item => item.title !== 'Andere Frage'));
 
+  // Mehrdeutige Bezüge: Das Ereignis nennt keine Norm, statt die falsche zu zeigen.
+  const ambiguousRevision = (await read(
+    'SELECT revision FROM public.knowledge_questions WHERE id=$1',
+    [otherQuestion.id],
+  ))[0].revision;
+  await read(
+    'SELECT * FROM public.knowledge_law_link_create($1,$2,$3,$4,$5)',
+    [otherQuestion.id, otherAct.id, ambiguousRevision, 'Art. 10', null],
+  );
+  const revisionAfterSecond = (await read(
+    'SELECT revision FROM public.knowledge_questions WHERE id=$1',
+    [otherQuestion.id],
+  ))[0].revision;
+  await read(
+    'SELECT public.knowledge_law_link_update($1,$2,$3,$4,$5)',
+    [otherLink.id, revisionAfterSecond, otherAct.id, 'Art. 11', '2026-03-20'],
+  );
+  const ambiguous = await chronology(officeA, otherAct);
+  const ambiguousEvents = ambiguous.items.filter(
+    item => item.event_type === 'law_link_updated',
+  );
+  assert.equal(ambiguousEvents.length, 2);
+  const ambiguousWithoutNorm = ambiguousEvents.filter(
+    item => item.provision_reference === null,
+  );
+  assert.equal(
+    ambiguousWithoutNorm.length,
+    1,
+    'Mehrdeutige Bezüge nennen keine womöglich falsche Norm',
+  );
+  assert.equal(ambiguousWithoutNorm[0].legal_as_of, null);
+  assert.ok(
+    ambiguousEvents.every(item => item.provision_reference !== 'Art. 10'),
+    'Kein Ereignis gibt den unveränderten zweiten Bezug als geänderte Norm aus',
+  );
+  const ambiguousKnowledge = ambiguous.items
+    .filter(item => item.kind === 'knowledge')
+    .map(item => item.provision_reference)
+    .sort();
+  assert.deepEqual(ambiguousKnowledge, ['Art. 10', 'Art. 11']);
+
   // 6. Mandantengrenzen für Lesen und Schreiben.
   await actor(bob);
   await rejectsWith(listPage(officeA, act), '42501', 'Fremdes Büro liest keine Vorgänge');
