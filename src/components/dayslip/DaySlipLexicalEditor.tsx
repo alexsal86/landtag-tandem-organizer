@@ -18,6 +18,7 @@ import {
   $isRangeSelection,
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
   type EditorState,
   type LexicalEditor,
@@ -25,6 +26,7 @@ import {
   KEY_ARROW_UP_COMMAND,
   KEY_ENTER_COMMAND,
   KEY_TAB_COMMAND,
+  SELECTION_CHANGE_COMMAND,
 } from "lexical";
 import { $createHorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { BLUR_COMMAND, FOCUS_COMMAND } from "lexical";
@@ -112,6 +114,35 @@ function LinePriorityPlugin() {
     const priority = daySlipLinePriority(node.getTextContent());
     if (node.getPriority() !== priority) node.setPriority(priority);
   }), [editor]);
+  return null;
+}
+
+/** Hält die aktive Editorzeile markiert, damit ihr X auch per Tastatur sichtbar wird. */
+function ActiveLinePlugin() {
+  const [editor] = useLexicalComposerContext();
+
+  useEffect(() => {
+    const root = editor.getRootElement();
+    if (!root) return;
+    const apply = () => {
+      const selection = $getSelection();
+      let activeLineId: string | null = null;
+      if ($isRangeSelection(selection)) {
+        const topLevel = selection.anchor.getNode().getTopLevelElement();
+        if (topLevel instanceof DaySlipLineNode) activeLineId = topLevel.getLineId();
+      }
+      root.querySelectorAll<HTMLElement>(".day-slip-item[data-line-id]").forEach(item => {
+        if (item.dataset.lineId === activeLineId) item.dataset.active = "true";
+        else delete item.dataset.active;
+      });
+    };
+    editor.getEditorState().read(apply);
+    return editor.registerCommand(SELECTION_CHANGE_COMMAND, () => {
+      editor.getEditorState().read(apply);
+      return false;
+    }, COMMAND_PRIORITY_LOW);
+  }, [editor]);
+
   return null;
 }
 
@@ -331,6 +362,7 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <InitialContentPlugin initialHtml={initialHtml} initialNodes={initialNodes} dayKey={dayKey} forceReloadToken={forceReloadToken} />
         <DoneSeedPlugin dayKey={dayKey} doneLineIds={doneLineIds} />
         <LinePriorityPlugin />
+        <ActiveLinePlugin />
         <DaySlipOutlinePlugin />
       </LexicalComposer>
     </div>

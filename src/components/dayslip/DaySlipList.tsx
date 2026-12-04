@@ -97,7 +97,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
           : "";
         return (
         <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
-          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="pointer-events-none absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100" onClick={() => onToggleDone(id)}>
+          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="day-slip-toggle absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
             {done ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
           </button>}
           <button type="button" data-day-slip-list-line="true" data-line-id={id} className={cn("min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere] transition-[padding] duration-150", !readOnly && "group-hover:pl-7 group-focus-within:pl-7")} onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>

@@ -60,7 +60,7 @@ describe("Tageszettel-Liste", () => {
     // Die Zeile beginnt links mit kleinem Abstand; das X erscheint nur bei Hover
     // oder Tastaturfokus und schiebt ausschließlich den Titel etwas nach innen.
     expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-11");
-    expect(check).toHaveClass("size-7", "opacity-0", "group-hover:opacity-100");
+    expect(check).toHaveClass("day-slip-toggle", "size-7");
     expect(preview).toHaveClass("size-10");
     expect(line).toHaveClass("group-hover:pl-7");
     expect(check).not.toHaveClass("before:absolute");
@@ -90,7 +90,7 @@ describe("Tageszettel-Liste", () => {
     const check = screen.getByRole("button", { name: `Abhaken: ${text}` });
     const row = check.closest("li");
     expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-1");
-    expect(check).toHaveClass("size-7", "opacity-0");
+    expect(check).toHaveClass("day-slip-toggle", "size-7");
     expect(check).not.toHaveClass("before:absolute");
     expect(screen.queryByRole("button", { name: `Vorschau: ${text}` })).not.toBeInTheDocument();
   });
