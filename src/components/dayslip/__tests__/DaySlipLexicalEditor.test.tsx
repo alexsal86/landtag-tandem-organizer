@@ -81,6 +81,7 @@ describe("Tageszettel editor", () => {
     const button = await view.findByRole("button", { name: "Abhaken: Hello world" });
     expect(button).toHaveAttribute("data-day-slip-toggle-button", "true");
     expect(button).toHaveClass("size-7");
+    expect(button.querySelector("svg")).toHaveClass("rotate-45");
     button.focus();
     expect(button).toHaveFocus();
     fireEvent.click(button);

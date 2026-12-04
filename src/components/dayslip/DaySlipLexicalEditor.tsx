@@ -1,6 +1,6 @@
 import '@/styles/lexical-editor.css';
 import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { debugConsole } from "@/utils/debugConsole";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
@@ -328,6 +328,7 @@ export interface DaySlipEditorProps {
 type EditorToggleButton = {
   lineId: string;
   text: string;
+  empty: boolean;
   done: boolean;
   top: number;
   left: number;
@@ -360,9 +361,11 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
     const measure = () => {
       const area = container.getBoundingClientRect();
       const line = item.getBoundingClientRect();
+      const text = item.textContent?.trim() ?? toggleTarget;
       setToggleButton({
         lineId: toggleTarget,
-        text: item.textContent?.trim() ?? toggleTarget,
+        text,
+        empty: !text,
         done: item.dataset.done === "true",
         top: line.top - area.top + line.height / 2,
         left: line.left - area.left,
@@ -372,10 +375,14 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
     const resize = new ResizeObserver(measure);
     resize.observe(container);
     resize.observe(item);
+    // Beim Tippen dreht sich das Plus zum X, sobald die Zeile Inhalt bekommt.
+    const mutation = new MutationObserver(measure);
+    mutation.observe(item, { childList: true, subtree: true, characterData: true });
     container.addEventListener("scroll", measure, true);
     window.addEventListener("resize", measure);
     return () => {
       resize.disconnect();
+      mutation.disconnect();
       container.removeEventListener("scroll", measure, true);
       window.removeEventListener("resize", measure);
     };
@@ -430,16 +437,22 @@ export const DaySlipLexicalEditor = memo(function DaySlipLexicalEditor(props: Da
         <button
           type="button"
           data-day-slip-toggle-button="true"
-          aria-label={`${toggleButton.done ? "Erneut öffnen" : "Abhaken"}: ${toggleButton.text}`}
+          aria-label={toggleButton.empty ? "Neue Zeile schreiben" : `${toggleButton.done ? "Erneut öffnen" : "Abhaken"}: ${toggleButton.text}`}
           className="absolute z-20 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           style={{ top: toggleButton.top, left: toggleButton.left }}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
+            if (toggleButton.empty) {
+              editorAreaRef.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+              return;
+            }
             onToggleLine?.(toggleButton.lineId);
           }}
         >
-          {toggleButton.done ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
+          {toggleButton.done
+            ? <Check className="size-[18px]" aria-hidden="true" />
+            : <Plus className={cn("size-[18px] transition-transform duration-200", !toggleButton.empty && "rotate-45")} aria-hidden="true" />}
         </button>
       )}
     </div>

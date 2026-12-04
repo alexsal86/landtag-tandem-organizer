@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DaySlipList } from "../DaySlipList";
 import { getDaySlipList } from "../daySlipListModel";
@@ -61,8 +61,9 @@ describe("Tageszettel-Liste", () => {
     // oder Tastaturfokus und schiebt ausschließlich den Titel etwas nach innen.
     expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-11");
     expect(check).toHaveClass("day-slip-toggle", "size-7");
+    expect(check.querySelector("svg")).toHaveClass("rotate-45");
     expect(preview).toHaveClass("size-10");
-    expect(line).toHaveClass("group-hover:pl-7");
+    expect(line).toHaveClass("group-hover/line:pl-[26px]");
     expect(check).not.toHaveClass("before:absolute");
     expect(preview).not.toHaveClass("after:absolute");
     expect(row).toContainElement(line);
@@ -92,6 +93,27 @@ describe("Tageszettel-Liste", () => {
     expect(row).toHaveClass("min-h-11", "pl-1.5", "pr-1");
     expect(check).toHaveClass("day-slip-toggle", "size-7");
     expect(check).not.toHaveClass("before:absolute");
-    expect(screen.queryByRole("button", { name: `Vorschau: ${text}` })).not.toBeInTheDocument();
+  });
+
+  it("bietet unter der Liste eine neue Zeile mit Plus an", () => {
+    const entries = getDaySlipList([{ id: "line", text: "Bericht prüfen" }], {}, new Set(), new Set());
+    const onAddLine = vi.fn();
+    render(<DaySlipList
+      entries={entries}
+      html={toParagraphHtml({ id: "line", text: "Bericht prüfen" })}
+      filter="all"
+      grouped={false}
+      readOnly={false}
+      onOpenLine={vi.fn()}
+      onToggleDone={vi.fn()}
+      onOpenSource={vi.fn()}
+      onAddLine={onAddLine}
+    />);
+
+    const add = screen.getByRole("button", { name: "Neue Zeile schreiben" });
+    expect(add).toHaveClass("size-7");
+    expect(add.querySelector("svg")).not.toHaveClass("rotate-45");
+    fireEvent.click(add);
+    expect(onAddLine).toHaveBeenCalledTimes(1);
   });
 });

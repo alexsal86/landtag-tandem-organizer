@@ -132,7 +132,8 @@ export function DaySlipPanelHeader({
       </div>
       <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <div className="flex min-w-0 items-center gap-1">
-          <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoPrevious} onClick={() => { if (dayView.previousKey) onSelectDay(dayView.previousKey); }} aria-label="Vorheriger Tageszettel" title="Vorheriger gespeicherter Tag"><ChevronLeft className="size-4" aria-hidden="true" /></button>
+          {/* Die Chevrons beginnen auf derselben Vertikalen wie das Tageszettel-Icon im Titel. */}
+          <button type="button" className={cn(iconButtonClass, "-ml-1 size-6")} disabled={!dayView.canGoPrevious} onClick={() => { if (dayView.previousKey) onSelectDay(dayView.previousKey); }} aria-label="Vorheriger Tageszettel" title="Vorheriger gespeicherter Tag"><ChevronLeft className="size-4" aria-hidden="true" /></button>
           <button type="button" className={cn(iconButtonClass, "size-6")} disabled={!dayView.canGoNext} onClick={() => { if (dayView.nextKey) onSelectDay(dayView.nextKey); }} aria-label="Nächster Tageszettel" title="Nächster gespeicherter Tag"><ChevronRight className="size-4" aria-hidden="true" /></button>
           <time dateTime={dayView.key} className="text-xs text-muted-foreground">{formatDate(dayView.key)}</time>
           <span className="ml-1 inline-flex shrink-0 items-center" role={dayView.isToday ? "status" : undefined} title={statusLabel}>

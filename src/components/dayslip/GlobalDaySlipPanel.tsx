@@ -716,6 +716,7 @@ function DaySlipPanel({ userId, tenantId }: { userId: string; tenantId: string }
                 onOpenLine={id => { rememberLine(ds.todayKey, id); openFlatEditor(); jumpToLine(ds.todayKey, id, canDropToDaySlip); }}
                 onToggleDone={ds.toggleStrike}
                 onOpenSource={setSourcePreview}
+                onAddLine={canDropToDaySlip ? addEditorLine : undefined}
               />}
 
               {ds.resolveMode && (ds.triageEntries.length > 0 || closeOverview.requiresAcknowledgement) && <DaySlipTriagePanel

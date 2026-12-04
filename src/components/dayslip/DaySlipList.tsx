@@ -1,5 +1,5 @@
 import { createElement, useMemo, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, List, ListTree, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DAY_SLIP_FILTERS, DAY_SLIP_GROUPS, matchesDaySlipFilter, type DaySlipFilter, type DaySlipListEntry } from "./daySlipListModel";
 import type { DaySlipPreviewTarget } from "./DaySlipSourcePreview";
@@ -38,6 +38,13 @@ export function DaySlipListToolbar({ entries, filter, grouped, onFilter, onToggl
   );
 }
 
+// Die Zeilenmarke ist zugleich Neu-Zeile und Abhaken: leer ein Plus, beim
+// Schreiben dreht es sich zum X. Erledigte Zeilen zeigen weiterhin den Haken.
+function DaySlipToggleIcon({ done, empty }: { done: boolean; empty: boolean }) {
+  if (done) return <Check className="size-[18px]" aria-hidden="true" />;
+  return <Plus className={cn("size-[18px] transition-transform duration-200", !empty && "rotate-45")} aria-hidden="true" />;
+}
+
 // Render the editor's inline text formats without carrying over stored DOM attributes.
 function renderLineContent(nodes: NodeListOf<ChildNode>): ReactNode {
   return Array.from(nodes, (node, key) => {
@@ -68,7 +75,7 @@ function renderLineContent(nodes: NodeListOf<ChildNode>): ReactNode {
   });
 }
 
-export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, onOpenLine, onToggleDone, onOpenSource }: {
+export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAges, onOpenLine, onToggleDone, onOpenSource, onAddLine }: {
   entries: DaySlipListEntry[];
   filter: DaySlipFilter;
   grouped: boolean;
@@ -79,6 +86,7 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
   onOpenLine: (id: string) => void;
   onToggleDone: (id: string) => void;
   onOpenSource: (target: DaySlipPreviewTarget) => void;
+  onAddLine?: () => void;
 }) {
   const contentById = useMemo(() => {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -95,12 +103,13 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
         const derivedNote = carryAge?.derived && carryAge.sinceDayKey
           ? ` · aus Vortagen abgeleitet (seit ${formatDate(carryAge.sinceDayKey)})`
           : "";
+        const empty = !text.trim();
         return (
-        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
-          {!readOnly && <button type="button" aria-label={`${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="day-slip-toggle absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => onToggleDone(id)}>
-            {done ? <Check className="size-4" aria-hidden="true" /> : <X className="size-4" aria-hidden="true" />}
+        <li key={id} data-done={done} data-priority={priority} className={cn("day-slip-item group/line relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5", source ? "pr-11" : "pr-1")}>
+          {!readOnly && <button type="button" aria-label={empty ? "Neue Zeile schreiben" : `${done ? "Erneut öffnen" : "Abhaken"}: ${text}`} className="day-slip-toggle absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={() => empty ? onOpenLine(id) : onToggleDone(id)}>
+            <DaySlipToggleIcon done={done} empty={empty} />
           </button>}
-          <button type="button" data-day-slip-list-line="true" data-line-id={id} className={cn("min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere] transition-[padding] duration-150", !readOnly && "group-hover:pl-7 group-focus-within:pl-7")} onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
+          <button type="button" data-day-slip-list-line="true" data-line-id={id} className={cn("min-w-0 flex-1 text-left whitespace-pre-wrap [overflow-wrap:anywhere] transition-[padding] duration-150", !readOnly && "group-hover/line:pl-[26px] group-focus-within/line:pl-[26px]")} onClick={() => onOpenLine(id)}>{contentById.get(id) ?? text}</button>
           {carried >= STALE_CARRY_THRESHOLD && (
             <span
               className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded border border-border/60 px-1 py-0.5 text-[10px] text-muted-foreground"
@@ -134,6 +143,16 @@ export function DaySlipList({ entries, html, filter, grouped, readOnly, carryAge
             </details>
           );
         }) : renderEntries(visible)}
+        {!readOnly && onAddLine && (
+          <ul>
+            <li className="day-slip-item group/line relative mb-1.5 flex min-h-11 items-center gap-1 pl-1.5 pr-1">
+              <button type="button" aria-label="Neue Zeile schreiben" title="Neue Zeile" className="absolute left-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted" onClick={onAddLine}>
+                <Plus className="size-[18px]" aria-hidden="true" />
+              </button>
+              <button type="button" className="min-w-0 flex-1 text-left text-sm italic text-muted-foreground transition-[padding] duration-150 group-hover/line:pl-[26px] group-focus-within/line:pl-[26px]" onClick={onAddLine}>Neue Zeile</button>
+            </li>
+          </ul>
+        )}
       </div>
     </DaySlipPages>
   );

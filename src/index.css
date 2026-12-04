@@ -1184,11 +1184,16 @@ html [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast].toast-large 
 .day-slip-item:hover .day-slip-toggle,
 .day-slip-item:focus-within .day-slip-toggle,
 .day-slip-toggle:focus-visible { opacity: 1; pointer-events: auto; }
-.day-slip-item[data-active] { padding-left: 1.75rem; }
+.day-slip-item[data-active] { padding-left: 1.625rem; }
+
+/* In der gruppierten Ansicht bleibt nur die Zeile unter dem Zeiger bedienbar. */
+@media (hover: hover) and (pointer: fine) {
+  .day-slip-list-content details:hover .day-slip-item:not(:hover):not(:focus-within) .day-slip-toggle { opacity: 0; pointer-events: none; }
+}
 
 @media (hover: none), (pointer: coarse) {
   .day-slip-toggle { opacity: 1; pointer-events: auto; }
-  .day-slip-list-content .day-slip-item > button[data-day-slip-list-line] { padding-left: 1.75rem; }
+  .day-slip-list-content .day-slip-item > button[data-day-slip-list-line] { padding-left: 1.625rem; }
 }
 
 /* Tageszettel: verknüpfte Zeilen zeigen rechts ein Sprung-Symbol zum Objekt */
