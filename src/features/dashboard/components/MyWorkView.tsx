@@ -111,10 +111,12 @@ export function MyWorkView() {
     ? "mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8"
     : undefined;
 
-  // Der Tageslicht-Effekt liegt wie im Dashboard auch hinter Notizen, Vorgängen,
-  // Aufgaben und Entscheidungen.
+  // Der Tageslicht-Effekt liegt hinter allen sichtbaren Reitern von „Meine Arbeit“
+  // – Dashboard, Notizen, Vorgänge, Aufgaben, Entscheidungen, Jour fixe & Planungen
+  // und Redaktion. Nur der veraltete Rückmeldungen-Einstieg (kein Reiter) bleibt außen vor.
   const showDaylight = activeTab === "dashboard" || activeTab === "capture"
-    || activeTab === "cases" || activeTab === "tasks" || activeTab === "decisions";
+    || activeTab === "cases" || activeTab === "tasks" || activeTab === "decisions"
+    || activeTab === "jourFixe" || activeTab === "redaktion";
 
   return (
     <div className={`min-h-[calc(100vh-8rem)] w-full ${showDaylight ? "relative isolate" : ""}`}>
