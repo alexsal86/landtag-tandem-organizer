@@ -857,7 +857,7 @@ Zeigt persönliche Favoriten und optional zuletzt besuchte Ziele vor der Workspa
 - Keine.
 
 ### `mywork.personal-sidebar` — Persönliche Sidebar und Focus Mode
-Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe und den nächsten Termin unter Mein Tag. Die Freigabeanzeige öffnet einen Dialog, in dem offene Einträge der Unterschriftenmappe direkt angesehen und freigegeben werden können. Unterstützt die normale, kompakte und überlagernde Sidebar mit gespeicherter Breite und Moduswahl. Die Mappe blendet Filter ohne offene Vorgänge aus.
+Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe und den nächsten Termin unter Mein Tag. Die Freigabeanzeige öffnet einen Dialog, in dem offene Einträge der Unterschriftenmappe direkt angesehen und freigegeben werden können. Unterstützt die normale, kompakte und überlagernde Sidebar mit gespeicherter Breite und Moduswahl. Die Mappe blendet Filter ohne offene Vorgänge aus. Der Navigationseintrag „Zeiterfassung“ erscheint nur für Mitarbeiterrollen und bleibt in der Abgeordnetenansicht ausgeblendet.
 
 - **Kategorie:** technisch
 - **Implementierung:** implementiert

@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { MODULE_ROUTES } from "@/lib/tenant-modules";
 import type { ResolvedUserRole } from "@/hooks/useResolvedUserRole";
+import { officeRoleFlags } from "../../../supabase/functions/_shared/tenant-roles";
 
 export interface NavigationAccess {
   role: ResolvedUserRole;
@@ -18,7 +19,7 @@ export interface NavigationDestination {
   iconName: string;
   route: string;
   keywords?: string;
-  permission?: "team" | "admin";
+  permission?: "team" | "admin" | "employee";
   preview?: "calendar" | "tasks" | "files" | "communication" | "people";
   create?: { label: string; route: string; keywords?: string };
 }
@@ -55,7 +56,7 @@ export const navigationSections: {
     { id: "eventplanning", label: "Planungen", route: "/eventplanning", icon: CalendarPlus, iconName: "CalendarPlus", keywords: "Veranstaltung Termin Event",
       create: { label: "Neue Planung", route: "/eventplanning?action=create-eventplanning", keywords: "Veranstaltung Termin" } },
     { id: "employee", label: "Team", route: "/employee", icon: Users, iconName: "Users", keywords: "Personal Mitarbeitende", permission: "team" },
-    { id: "time", label: "Zeiterfassung", route: "/time", icon: Clock, iconName: "Clock", keywords: "Arbeitszeit Stempeln Urlaub Überstunden Meine Zeit" },
+    { id: "time", label: "Zeiterfassung", route: "/time", icon: Clock, iconName: "Clock", keywords: "Arbeitszeit Stempeln Urlaub Überstunden Meine Zeit", permission: "employee" },
   ] },
   { id: "research", label: "Recherche", items: [
     { id: "news", label: "News", route: "/news", icon: Newspaper, iconName: "Newspaper", keywords: "Nachrichten Meldungen RSS" },
@@ -80,6 +81,7 @@ export const lettersDestination: NavigationDestination = {
 export function isDestinationAllowed(item: NavigationDestination, access: NavigationAccess) {
   if (item.permission === "team") return access.role === "abgeordneter" || access.role === "bueroleitung";
   if (item.permission === "admin") return access.hasAdminAccess;
+  if (item.permission === "employee") return officeRoleFlags(access.role).isEmployee;
   return true;
 }
 

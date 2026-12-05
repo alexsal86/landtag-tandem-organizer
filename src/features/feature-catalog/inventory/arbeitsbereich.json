@@ -317,7 +317,7 @@
       "id": "mywork.personal-sidebar",
       "subarea": "Navigation",
       "name": "Persönliche Sidebar und Focus Mode",
-      "description": "Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe und den nächsten Termin unter Mein Tag. Die Freigabeanzeige öffnet einen Dialog, in dem offene Einträge der Unterschriftenmappe direkt angesehen und freigegeben werden können. Unterstützt die normale, kompakte und überlagernde Sidebar mit gespeicherter Breite und Moduswahl. Die Mappe blendet Filter ohne offene Vorgänge aus.",
+      "description": "Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe und den nächsten Termin unter Mein Tag. Die Freigabeanzeige öffnet einen Dialog, in dem offene Einträge der Unterschriftenmappe direkt angesehen und freigegeben werden können. Unterstützt die normale, kompakte und überlagernde Sidebar mit gespeicherter Breite und Moduswahl. Die Mappe blendet Filter ohne offene Vorgänge aus. Der Navigationseintrag „Zeiterfassung“ erscheint nur für Mitarbeiterrollen und bleibt in der Abgeordnetenansicht ausgeblendet.",
       "category": "technisch",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
