@@ -242,9 +242,11 @@ export function lawFullTextActLabel(
 /** Direktsprung in dieselbe Fassung und dieselbe Norm. */
 export function lawFullTextHitPath(
   hit: Pick<LawFullTextHit, "actId" | "versionId" | "canonicalKey">,
+  query?: string,
 ): string {
-  return lawTextPath(hit.actId, {
-    versionId: hit.versionId,
-    normKey: hit.canonicalKey,
-  });
+  return lawTextPath(
+    hit.actId,
+    { versionId: hit.versionId, normKey: hit.canonicalKey },
+    { searchQuery: query },
+  );
 }

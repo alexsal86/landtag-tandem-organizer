@@ -18,7 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/components/ui/use-toast";
-import { Building2, Plus, Edit, Trash2, Users, UserPlus, RefreshCw, Copy, Check, MapPin, ChevronDown, Sparkles } from "lucide-react";
+import { Building2, Plus, Edit, Trash2, Users, UserPlus, RefreshCw, Copy, Check, MapPin, KeyRound, Mail, ChevronDown, Sparkles } from "lucide-react";
 import { LoadingState } from "@/components/ui-patterns";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
@@ -317,6 +317,37 @@ export function SuperadminTenantManagement(): React.JSX.Element {
     } catch (error: unknown) {
       notify.error("Fehler", { description: error instanceof Error ? error.message : "Löschen fehlgeschlagen"
 });
+    }
+  };
+
+  const handleSendPasswordReset = async (target: UserWithTenants): Promise<void> => {
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-tenant-user', {
+        body: { action: 'sendPasswordReset', userId: target.id, redirectTo: `${window.location.origin}/reset-password` },
+      });
+      if (error) throw error;
+      if (!data.success) throw new Error(data.error);
+      notify.success("E-Mail gesendet", { description: `${target.email} erhält einen Link zum Zurücksetzen` });
+    } catch (error: unknown) {
+      notify.error("Fehler", { description: error instanceof Error ? error.message : "Versand fehlgeschlagen" });
+    }
+  };
+
+  const handleSetPassword = async (target: UserWithTenants): Promise<void> => {
+    const generated = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!$%"[b % 59]).join("");
+    const password = window.prompt(`Neues Passwort für ${target.email} (mind. 8 Zeichen). Vorschlag:`, generated);
+    if (!password) return;
+    try {
+      const { data, error } = await supabase.functions.invoke('manage-tenant-user', {
+        body: { action: 'setUserPassword', userId: target.id, password },
+      });
+      if (error) throw error;
+      if (!data.success) throw new Error(data.error);
+      setCreatedUserPassword(null);
+      navigator.clipboard?.writeText(password).catch(() => undefined);
+      notify.success("Passwort gesetzt", { description: "Das neue Passwort wurde in die Zwischenablage kopiert." });
+    } catch (error: unknown) {
+      notify.error("Fehler", { description: error instanceof Error ? error.message : "Passwort setzen fehlgeschlagen" });
     }
   };
 
@@ -689,6 +720,12 @@ export function SuperadminTenantManagement(): React.JSX.Element {
                           >
                             <UserPlus className="h-4 w-4 mr-1" />
                             Zuweisen
+                          </Button>
+                          <Button variant="ghost" size="sm" title="Passwort setzen" aria-label="Passwort setzen" onClick={() => handleSetPassword(u)}>
+                            <KeyRound className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="sm" title="Link zum Zurücksetzen senden" aria-label="Link zum Zurücksetzen senden" onClick={() => handleSendPasswordReset(u)}>
+                            <Mail className="h-4 w-4" />
                           </Button>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>

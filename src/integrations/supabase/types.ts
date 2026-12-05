@@ -10159,6 +10159,844 @@ export type Database = {
           },
         ]
       }
+      fraktion_arbeitskreis_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          arbeitskreis_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          arbeitskreis_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          tenant_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          arbeitskreis_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_audit_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_fristen: {
+        Row: {
+          arbeitskreis_id: string
+          bezeichnung: string
+          created_at: string
+          created_by: string
+          erledigt_am: string | null
+          faellig_am: string
+          frist_art: string
+          id: string
+          notiz: string | null
+          tenant_id: string
+          thema_id: string | null
+          updated_at: string
+          verantwortlich_user_id: string | null
+          verknuepfung_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          bezeichnung: string
+          created_at?: string
+          created_by: string
+          erledigt_am?: string | null
+          faellig_am: string
+          frist_art: string
+          id?: string
+          notiz?: string | null
+          tenant_id: string
+          thema_id?: string | null
+          updated_at?: string
+          verantwortlich_user_id?: string | null
+          verknuepfung_id?: string | null
+        }
+        Update: {
+          arbeitskreis_id?: string
+          bezeichnung?: string
+          created_at?: string
+          created_by?: string
+          erledigt_am?: string | null
+          faellig_am?: string
+          frist_art?: string
+          id?: string
+          notiz?: string | null
+          tenant_id?: string
+          thema_id?: string | null
+          updated_at?: string
+          verantwortlich_user_id?: string | null
+          verknuepfung_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_frist_circle_fkey"
+            columns: ["tenant_id", "arbeitskreis_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreise"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_frist_link_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "verknuepfung_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_verknuepfungen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_frist_thema_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_themen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_fristen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_mitglieder: {
+        Row: {
+          arbeitskreis_id: string
+          created_at: string
+          created_by: string
+          id: string
+          rolle: string
+          tenant_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          rolle: string
+          tenant_id: string
+          user_id: string
+        }
+        Update: {
+          arbeitskreis_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          rolle?: string
+          tenant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_mitglied_circle_fkey"
+            columns: ["tenant_id", "arbeitskreis_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreise"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_mitglieder_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_sprecher: {
+        Row: {
+          arbeitskreis_id: string
+          created_at: string
+          created_by: string
+          id: string
+          tenant_id: string
+          thema_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          tenant_id: string
+          thema_id: string
+          user_id: string
+        }
+        Update: {
+          arbeitskreis_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          tenant_id?: string
+          thema_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_sprecher_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_sprecher_topic_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_themen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_themen: {
+        Row: {
+          arbeitskreis_id: string
+          beschreibung: string | null
+          bezeichnung: string
+          created_at: string
+          created_by: string
+          id: string
+          sort_order: number
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          beschreibung?: string | null
+          bezeichnung: string
+          created_at?: string
+          created_by: string
+          id?: string
+          sort_order?: number
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          arbeitskreis_id?: string
+          beschreibung?: string | null
+          bezeichnung?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          sort_order?: number
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_thema_circle_fkey"
+            columns: ["tenant_id", "arbeitskreis_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreise"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_themen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_verknuepfungen: {
+        Row: {
+          arbeitskreis_id: string
+          bezeichnung: string
+          created_at: string
+          created_by: string
+          id: string
+          notiz: string | null
+          tenant_id: string
+          updated_at: string
+          ziel_art: string
+          ziel_id: string | null
+          ziel_key: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          bezeichnung: string
+          created_at?: string
+          created_by: string
+          id?: string
+          notiz?: string | null
+          tenant_id: string
+          updated_at?: string
+          ziel_art: string
+          ziel_id?: string | null
+          ziel_key?: string | null
+        }
+        Update: {
+          arbeitskreis_id?: string
+          bezeichnung?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          notiz?: string | null
+          tenant_id?: string
+          updated_at?: string
+          ziel_art?: string
+          ziel_id?: string | null
+          ziel_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_verknuepfung_circle_fkey"
+            columns: ["tenant_id", "arbeitskreis_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreise"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_verknuepfungen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_wiedervorlagen: {
+        Row: {
+          arbeitskreis_id: string
+          created_at: string
+          erledigt_am: string | null
+          faellig_am: string
+          id: string
+          notiz: string | null
+          tenant_id: string
+          thema_id: string | null
+          updated_at: string
+          user_id: string
+          verknuepfung_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          created_at?: string
+          erledigt_am?: string | null
+          faellig_am: string
+          id?: string
+          notiz?: string | null
+          tenant_id: string
+          thema_id?: string | null
+          updated_at?: string
+          user_id: string
+          verknuepfung_id?: string | null
+        }
+        Update: {
+          arbeitskreis_id?: string
+          created_at?: string
+          erledigt_am?: string | null
+          faellig_am?: string
+          id?: string
+          notiz?: string | null
+          tenant_id?: string
+          thema_id?: string | null
+          updated_at?: string
+          user_id?: string
+          verknuepfung_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_wiedervorlage_circle_fkey"
+            columns: ["tenant_id", "arbeitskreis_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreise"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_wiedervorlage_link_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "verknuepfung_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_verknuepfungen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_wiedervorlage_thema_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_themen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_wiedervorlagen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreis_zustaendigkeiten: {
+        Row: {
+          arbeitskreis_id: string
+          created_at: string
+          created_by: string
+          id: string
+          rolle: string
+          tenant_id: string
+          thema_id: string | null
+          user_id: string
+          verknuepfung_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arbeitskreis_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          rolle: string
+          tenant_id: string
+          thema_id?: string | null
+          user_id: string
+          verknuepfung_id?: string | null
+        }
+        Update: {
+          arbeitskreis_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          rolle?: string
+          tenant_id?: string
+          thema_id?: string | null
+          user_id?: string
+          verknuepfung_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeit_circle_fkey"
+            columns: ["tenant_id", "arbeitskreis_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreise"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeit_link_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "verknuepfung_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_verknuepfungen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeit_thema_fkey"
+            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_arbeitskreis_themen"
+            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeiten_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_arbeitskreise: {
+        Row: {
+          beschreibung: string | null
+          created_at: string
+          created_by: string
+          id: string
+          is_active: boolean
+          name: string
+          tenant_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          beschreibung?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          is_active?: boolean
+          name: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          beschreibung?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_arbeitskreise_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_berater_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          tenant_id: string
+          vorgang_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          tenant_id: string
+          vorgang_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          tenant_id?: string
+          vorgang_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_berater_audit_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_berater_entwuerfe: {
+        Row: {
+          content_hash: string
+          created_at: string
+          created_by: string
+          id: string
+          status: string
+          tenant_id: string
+          text: string
+          version: number
+          vorgang_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash: string
+          created_at?: string
+          created_by: string
+          id?: string
+          status?: string
+          tenant_id: string
+          text: string
+          version: number
+          vorgang_id: string
+        }
+        Update: {
+          content_hash?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          status?: string
+          tenant_id?: string
+          text?: string
+          version?: number
+          vorgang_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_berater_entwuerfe_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_entwurf_vorgang_fkey"
+            columns: ["tenant_id", "vorgang_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_berater_vorgaenge"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
+      fraktion_berater_runden: {
+        Row: {
+          created_at: string
+          created_by: string
+          decided_at: string | null
+          decision_id: string
+          decision_result: Json | null
+          ebene: string | null
+          entscheidung: string
+          entwurf_hash: string
+          entwurf_id: string
+          entwurf_version: number
+          id: string
+          runde: number
+          tenant_id: string
+          updated_at: string
+          verfahrensart: string
+          vorgang_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          decided_at?: string | null
+          decision_id: string
+          decision_result?: Json | null
+          ebene?: never
+          entscheidung?: string
+          entwurf_hash: string
+          entwurf_id: string
+          entwurf_version: number
+          id?: string
+          runde: number
+          tenant_id: string
+          updated_at?: string
+          verfahrensart: string
+          vorgang_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          decided_at?: string | null
+          decision_id?: string
+          decision_result?: Json | null
+          ebene?: never
+          entscheidung?: string
+          entwurf_hash?: string
+          entwurf_id?: string
+          entwurf_version?: number
+          id?: string
+          runde?: number
+          tenant_id?: string
+          updated_at?: string
+          verfahrensart?: string
+          vorgang_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_berater_runde_entwurf_fkey"
+            columns: ["tenant_id", "entwurf_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_berater_entwuerfe"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_runde_vorgang_fkey"
+            columns: ["tenant_id", "vorgang_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_berater_vorgaenge"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_runden_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_runden_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_berater_veroeffentlichungen: {
+        Row: {
+          content_hash: string
+          created_at: string
+          created_by: string
+          decision_id: string
+          id: string
+          package_id: string
+          recipient_tenant_id: string
+          runde_id: string
+          tenant_id: string
+          vorgang_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash: string
+          created_at?: string
+          created_by: string
+          decision_id: string
+          id?: string
+          package_id: string
+          recipient_tenant_id: string
+          runde_id: string
+          tenant_id: string
+          vorgang_id: string
+        }
+        Update: {
+          content_hash?: string
+          created_at?: string
+          created_by?: string
+          decision_id?: string
+          id?: string
+          package_id?: string
+          recipient_tenant_id?: string
+          runde_id?: string
+          tenant_id?: string
+          vorgang_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_berater_veroeffentlichung_vorgang_fkey"
+            columns: ["tenant_id", "vorgang_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_berater_vorgaenge"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_veroeffentlichungen_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_veroeffentlichungen_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: true
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_veroeffentlichungen_recipient_tenant_id_fkey"
+            columns: ["recipient_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_veroeffentlichungen_runde_id_fkey"
+            columns: ["runde_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_berater_runden"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_veroeffentlichungen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_berater_vorgaenge: {
+        Row: {
+          created_at: string
+          created_by: string
+          decision_id: string | null
+          dossier_id: string
+          id: string
+          package_id: string | null
+          parlis_referenz: string | null
+          rechtsakt_id: string | null
+          tenant_id: string
+          titel: string
+          updated_at: string
+          verfahrensart: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          decision_id?: string | null
+          dossier_id: string
+          id?: string
+          package_id?: string | null
+          parlis_referenz?: string | null
+          rechtsakt_id?: string | null
+          tenant_id: string
+          titel: string
+          updated_at?: string
+          verfahrensart?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          decision_id?: string | null
+          dossier_id?: string
+          id?: string
+          package_id?: string | null
+          parlis_referenz?: string | null
+          rechtsakt_id?: string | null
+          tenant_id?: string
+          titel?: string
+          updated_at?: string
+          verfahrensart?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_berater_vorgaenge_dossier_id_fkey"
+            columns: ["dossier_id"]
+            isOneToOne: false
+            referencedRelation: "dossiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_vorgaenge_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_vorgaenge_rechtsakt_id_fkey"
+            columns: ["rechtsakt_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_berater_vorgaenge_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fraktion_buero_links: {
         Row: {
           buero_tenant_id: string
@@ -10196,6 +11034,702 @@ export type Database = {
           {
             foreignKeyName: "fraktion_buero_links_fraktion_tenant_id_fkey"
             columns: ["fraktion_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_decision_task_adoptions: {
+        Row: {
+          adopted_at: string
+          adopted_by: string
+          decision_id: string
+          decision_tenant_id: string
+          id: string
+          idempotency_key: string
+          package_id: string
+          task_id: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          adopted_at?: string
+          adopted_by: string
+          decision_id: string
+          decision_tenant_id: string
+          id?: string
+          idempotency_key: string
+          package_id: string
+          task_id: string
+          tenant_id: string
+        }
+        Update: {
+          adopted_at?: string
+          adopted_by?: string
+          decision_id?: string
+          decision_tenant_id?: string
+          id?: string
+          idempotency_key?: string
+          package_id?: string
+          task_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_decision_tenant_id_fkey"
+            columns: ["decision_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_decision_umsetzung: {
+        Row: {
+          bezeichnung: string
+          created_at: string
+          created_by: string
+          decision_id: string
+          erledigt_am: string | null
+          faellig_am: string | null
+          id: string
+          notiz: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+          verantwortlich_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bezeichnung: string
+          created_at?: string
+          created_by: string
+          decision_id: string
+          erledigt_am?: string | null
+          faellig_am?: string | null
+          id?: string
+          notiz?: string | null
+          status?: string
+          tenant_id: string
+          updated_at?: string
+          verantwortlich_user_id?: string | null
+        }
+        Update: {
+          bezeichnung?: string
+          created_at?: string
+          created_by?: string
+          decision_id?: string
+          erledigt_am?: string | null
+          faellig_am?: string | null
+          id?: string
+          notiz?: string | null
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+          verantwortlich_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_decision_umsetzung_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_umsetzung_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_exchange_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          id: string
+          occurred_at: string
+          outcome: string
+          package_id: string | null
+          reason: string
+          recipient_tenant_id: string
+          source_tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          id?: string
+          occurred_at?: string
+          outcome: string
+          package_id?: string | null
+          reason: string
+          recipient_tenant_id: string
+          source_tenant_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          id?: string
+          occurred_at?: string
+          outcome?: string
+          package_id?: string | null
+          reason?: string
+          recipient_tenant_id?: string
+          source_tenant_id?: string
+        }
+        Relationships: []
+      }
+      fraktion_exchange_deliveries: {
+        Row: {
+          created_at: string
+          notification_id: string | null
+          package_id: string
+          recipient_user_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          notification_id?: string | null
+          package_id: string
+          recipient_user_id: string
+          status: string
+        }
+        Update: {
+          created_at?: string
+          notification_id?: string | null
+          package_id?: string
+          recipient_user_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_exchange_deliveries_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_exchange_deliveries_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_exchange_packages: {
+        Row: {
+          body: string
+          content_hash: string
+          created_at: string
+          decision_date: string | null
+          decision_outcome: string | null
+          id: string
+          idempotency_key: string
+          metadata: NonNullable<Json>
+          package_type: string
+          published_at: string
+          published_by: string
+          recipient_tenant_id: string
+          reply_to_package_id: string | null
+          response_deadline: string | null
+          revocation_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          root_package_id: string
+          source_tenant_id: string
+          status: string
+          supersedes_id: string | null
+          title: string
+          updated_at: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          content_hash: string
+          created_at?: string
+          decision_date?: string | null
+          decision_outcome?: string | null
+          id: string
+          idempotency_key: string
+          metadata?: NonNullable<Json>
+          package_type: string
+          published_at?: string
+          published_by: string
+          recipient_tenant_id: string
+          reply_to_package_id?: string | null
+          response_deadline?: string | null
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          root_package_id: string
+          source_tenant_id: string
+          status?: string
+          supersedes_id?: string | null
+          title: string
+          updated_at?: string
+          version: number
+        }
+        Update: {
+          body?: string
+          content_hash?: string
+          created_at?: string
+          decision_date?: string | null
+          decision_outcome?: string | null
+          id?: string
+          idempotency_key?: string
+          metadata?: NonNullable<Json>
+          package_type?: string
+          published_at?: string
+          published_by?: string
+          recipient_tenant_id?: string
+          reply_to_package_id?: string | null
+          response_deadline?: string | null
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          root_package_id?: string
+          source_tenant_id?: string
+          status?: string
+          supersedes_id?: string | null
+          title?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_exchange_packages_recipient_tenant_id_fkey"
+            columns: ["recipient_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_exchange_packages_reply_to_package_id_fkey"
+            columns: ["reply_to_package_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_exchange_packages_root_package_id_fkey"
+            columns: ["root_package_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_exchange_packages_source_tenant_id_fkey"
+            columns: ["source_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_exchange_packages_supersedes_id_fkey"
+            columns: ["supersedes_id"]
+            isOneToOne: true
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_fachvermerk_freigaben: {
+        Row: {
+          empfaenger_tenant_id: string
+          freigegeben_am: string
+          freigegeben_von: string
+          id: string
+          notiz: string | null
+          tenant_id: string
+          vermerk_id: string
+          version_id: string
+          widerrufen_am: string | null
+          widerrufen_von: string | null
+          widerrufsgrund: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          empfaenger_tenant_id: string
+          freigegeben_am?: string
+          freigegeben_von: string
+          id?: string
+          notiz?: string | null
+          tenant_id: string
+          vermerk_id: string
+          version_id: string
+          widerrufen_am?: string | null
+          widerrufen_von?: string | null
+          widerrufsgrund?: string | null
+        }
+        Update: {
+          empfaenger_tenant_id?: string
+          freigegeben_am?: string
+          freigegeben_von?: string
+          id?: string
+          notiz?: string | null
+          tenant_id?: string
+          vermerk_id?: string
+          version_id?: string
+          widerrufen_am?: string | null
+          widerrufen_von?: string | null
+          widerrufsgrund?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_fachvermerk_freigabe_version_fkey"
+            columns: ["tenant_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_fachvermerk_versionen"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_freigaben_empfaenger_tenant_id_fkey"
+            columns: ["empfaenger_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_freigaben_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_fachvermerk_pruefungen: {
+        Row: {
+          created_at: string
+          ergebnis: string
+          geprueft_von: string
+          hinweis: string | null
+          id: string
+          tenant_id: string
+          vermerk_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ergebnis: string
+          geprueft_von: string
+          hinweis?: string | null
+          id?: string
+          tenant_id: string
+          vermerk_id: string
+          version_id: string
+        }
+        Update: {
+          created_at?: string
+          ergebnis?: string
+          geprueft_von?: string
+          hinweis?: string | null
+          id?: string
+          tenant_id?: string
+          vermerk_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_fachvermerk_pruefung_version_fkey"
+            columns: ["tenant_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_fachvermerk_versionen"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_pruefungen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_fachvermerk_quellen: {
+        Row: {
+          art: string
+          created_at: string
+          created_by: string
+          extern_url: string | null
+          id: string
+          label: string
+          locator: string | null
+          ref_id: string | null
+          tenant_id: string
+          vermerk_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          art: string
+          created_at?: string
+          created_by: string
+          extern_url?: string | null
+          id?: string
+          label: string
+          locator?: string | null
+          ref_id?: string | null
+          tenant_id: string
+          vermerk_id: string
+          version_id: string
+        }
+        Update: {
+          art?: string
+          created_at?: string
+          created_by?: string
+          extern_url?: string | null
+          id?: string
+          label?: string
+          locator?: string | null
+          ref_id?: string | null
+          tenant_id?: string
+          vermerk_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_fachvermerk_quelle_version_fkey"
+            columns: ["tenant_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_fachvermerk_versionen"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_quellen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_fachvermerk_uebernahmen: {
+        Row: {
+          buero_tenant_id: string
+          fraktion_tenant_id: string
+          freigabe_id: string
+          herkunft: NonNullable<Json>
+          id: string
+          uebernommen_am: string
+          uebernommen_von: string
+          vermerk_id: string
+          version_id: string
+          ziel_art: string
+          ziel_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          buero_tenant_id: string
+          fraktion_tenant_id: string
+          freigabe_id: string
+          herkunft: NonNullable<Json>
+          id?: string
+          uebernommen_am?: string
+          uebernommen_von: string
+          vermerk_id: string
+          version_id: string
+          ziel_art: string
+          ziel_id: string
+        }
+        Update: {
+          buero_tenant_id?: string
+          fraktion_tenant_id?: string
+          freigabe_id?: string
+          herkunft?: NonNullable<Json>
+          id?: string
+          uebernommen_am?: string
+          uebernommen_von?: string
+          vermerk_id?: string
+          version_id?: string
+          ziel_art?: string
+          ziel_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_fachvermerk_uebernahmen_buero_tenant_id_fkey"
+            columns: ["buero_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_uebernahmen_fraktion_tenant_id_fkey"
+            columns: ["fraktion_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_uebernahmen_freigabe_id_fkey"
+            columns: ["freigabe_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_fachvermerk_freigaben"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_fachvermerk_versionen: {
+        Row: {
+          aenderung: string | null
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          tenant_id: string
+          titel: string
+          vermerk_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          aenderung?: string | null
+          body: string
+          created_at?: string
+          created_by: string
+          id?: string
+          tenant_id: string
+          titel: string
+          vermerk_id: string
+          version: number
+        }
+        Update: {
+          aenderung?: string | null
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          tenant_id?: string
+          titel?: string
+          vermerk_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_fachvermerk_version_vermerk_fkey"
+            columns: ["tenant_id", "vermerk_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_fachvermerke"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerk_versionen_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_fachvermerke: {
+        Row: {
+          act_id: string | null
+          aktuelle_version: number
+          art: string
+          created_at: string
+          created_by: string
+          dossier_id: string | null
+          id: string
+          provision_id: string | null
+          status: string
+          tenant_id: string
+          titel: string
+          updated_at: string
+          zusammenfassung: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id?: string | null
+          aktuelle_version?: number
+          art: string
+          created_at?: string
+          created_by: string
+          dossier_id?: string | null
+          id?: string
+          provision_id?: string | null
+          status?: string
+          tenant_id: string
+          titel: string
+          updated_at?: string
+          zusammenfassung?: string | null
+        }
+        Update: {
+          act_id?: string | null
+          aktuelle_version?: number
+          art?: string
+          created_at?: string
+          created_by?: string
+          dossier_id?: string | null
+          id?: string
+          provision_id?: string | null
+          status?: string
+          tenant_id?: string
+          titel?: string
+          updated_at?: string
+          zusammenfassung?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_fachvermerk_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerke_act_id_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerke_dossier_id_fkey"
+            columns: ["dossier_id"]
+            isOneToOne: false
+            referencedRelation: "dossiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_fachvermerke_tenant_id_fkey"
+            columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
@@ -11697,18 +13231,100 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "law_fraktion_notes_fraktion_tenant_id_fkey"
+            columns: ["fraktion_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "law_fraktion_notes_provision_fkey"
             columns: ["act_id", "provision_id"]
             isOneToOne: false
             referencedRelation: "legal_provisions"
             referencedColumns: ["act_id", "id"]
           },
+        ]
+      }
+      law_private_notes: {
+        Row: {
+          act_id: string
+          body: string
+          created_at: string
+          highlight_id: string | null
+          id: string
+          paragraph_label: string | null
+          provision_id: string
+          revision: number
+          tenant_id: string
+          updated_at: string
+          user_id: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          body: string
+          created_at?: string
+          highlight_id?: string | null
+          id?: string
+          paragraph_label?: string | null
+          provision_id: string
+          revision?: number
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+          version_id?: string | null
+        }
+        Update: {
+          act_id?: string
+          body?: string
+          created_at?: string
+          highlight_id?: string | null
+          id?: string
+          paragraph_label?: string | null
+          provision_id?: string
+          revision?: number
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+          version_id?: string | null
+        }
+        Relationships: [
           {
-            foreignKeyName: "law_fraktion_notes_fraktion_tenant_id_fkey"
-            columns: ["fraktion_tenant_id"]
+            foreignKeyName: "law_private_notes_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_private_notes_highlight_id_fkey"
+            columns: ["highlight_id"]
+            isOneToOne: false
+            referencedRelation: "law_text_highlights"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_private_notes_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "law_private_notes_tenant_id_fkey"
+            columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_private_notes_version_fkey"
+            columns: ["act_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
           },
         ]
       }
@@ -11837,6 +13453,99 @@ export type Database = {
           },
         ]
       }
+      law_provision_note_events: {
+        Row: {
+          act_id: string
+          actor_id: string | null
+          body: string
+          created_at: string
+          event: string
+          id: string
+          note_id: string
+          paragraph_label: string | null
+          provision_id: string
+          revision: number
+          tenant_id: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          actor_id?: string | null
+          body: string
+          created_at?: string
+          event: string
+          id?: string
+          note_id: string
+          paragraph_label?: string | null
+          provision_id: string
+          revision?: number
+          tenant_id: string
+          version_id?: string | null
+        }
+        Update: {
+          act_id?: string
+          actor_id?: string | null
+          body?: string
+          created_at?: string
+          event?: string
+          id?: string
+          note_id?: string
+          paragraph_label?: string | null
+          provision_id?: string
+          revision?: number
+          tenant_id?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_provision_note_events_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      law_provision_note_mentions: {
+        Row: {
+          act_id: string
+          created_at: string
+          id: string
+          mentioned_user_id: string
+          note_id: string
+          provision_id: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          created_at?: string
+          id?: string
+          mentioned_user_id: string
+          note_id: string
+          provision_id: string
+          tenant_id: string
+        }
+        Update: {
+          act_id?: string
+          created_at?: string
+          id?: string
+          mentioned_user_id?: string
+          note_id?: string
+          provision_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_provision_note_mentions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       law_provision_notes: {
         Row: {
           act_id: string
@@ -11929,6 +13638,154 @@ export type Database = {
           },
           {
             foreignKeyName: "law_provision_notes_version_fkey"
+            columns: ["act_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
+          },
+        ]
+      }
+      law_task_links: {
+        Row: {
+          act_id: string
+          created_at: string
+          created_by: string
+          id: string
+          paragraph_label: string | null
+          provision_id: string
+          task_id: string
+          tenant_id: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          paragraph_label?: string | null
+          provision_id: string
+          task_id: string
+          tenant_id: string
+          version_id?: string | null
+        }
+        Update: {
+          act_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          paragraph_label?: string | null
+          provision_id?: string
+          task_id?: string
+          tenant_id?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_task_links_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_task_links_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "law_task_links_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_task_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_task_links_version_fkey"
+            columns: ["act_id", "version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
+          },
+        ]
+      }
+      law_text_highlights: {
+        Row: {
+          act_id: string
+          context_after: string
+          context_before: string
+          created_at: string
+          id: string
+          paragraph_label: string | null
+          provision_id: string
+          quote: string
+          tenant_id: string
+          updated_at: string
+          user_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          context_after?: string
+          context_before?: string
+          created_at?: string
+          id?: string
+          paragraph_label?: string | null
+          provision_id: string
+          quote: string
+          tenant_id: string
+          updated_at?: string
+          user_id: string
+          version_id: string
+        }
+        Update: {
+          act_id?: string
+          context_after?: string
+          context_before?: string
+          created_at?: string
+          id?: string
+          paragraph_label?: string | null
+          provision_id?: string
+          quote?: string
+          tenant_id?: string
+          updated_at?: string
+          user_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "law_text_highlights_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_text_highlights_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "law_text_highlights_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "law_text_highlights_version_fkey"
             columns: ["act_id", "version_id"]
             isOneToOne: false
             referencedRelation: "legal_act_versions"
@@ -12035,6 +13892,47 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tasks"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_act_topics: {
+        Row: {
+          legal_act_id: string
+          tenant_id: string
+          topic_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          legal_act_id: string
+          tenant_id: string
+          topic_id: string
+        }
+        Update: {
+          legal_act_id?: string
+          tenant_id?: string
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_act_topics_legal_act_id_fkey"
+            columns: ["legal_act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_act_topics_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_act_topics_tenant_id_topic_id_fkey"
+            columns: ["tenant_id", "topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["tenant_id", "id"]
           },
         ]
       }
@@ -12155,46 +14053,6 @@ export type Database = {
           },
         ]
       }
-      legal_act_topics: {
-        Row: {
-          legal_act_id: string
-          tenant_id: string
-          topic_id: string
-        }
-        Insert: {
-          legal_act_id: string
-          tenant_id: string
-          topic_id: string
-        }
-        Update: {
-          legal_act_id?: string
-          tenant_id?: string
-          topic_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "legal_act_topics_legal_act_id_fkey"
-            columns: ["legal_act_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "legal_act_topics_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "legal_act_topics_tenant_id_topic_id_fkey"
-            columns: ["tenant_id", "topic_id"]
-            isOneToOne: false
-            referencedRelation: "topics"
-            referencedColumns: ["tenant_id", "id"]
-          },
-        ]
-      }
       legal_acts: {
         Row: {
           act_type: string | null
@@ -12204,6 +14062,9 @@ export type Database = {
           canonical_key: string
           created_at: string
           created_by: string | null
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           ever_published: boolean
           external_identifiers: NonNullable<Json>
@@ -12229,6 +14090,9 @@ export type Database = {
           canonical_key: string
           created_at?: string
           created_by?: string | null
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           ever_published?: boolean
           external_identifiers?: NonNullable<Json>
@@ -12253,6 +14117,9 @@ export type Database = {
           canonical_key?: string
           created_at?: string
           created_by?: string | null
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           ever_published?: boolean
           external_identifiers?: NonNullable<Json>
@@ -12270,48 +14137,6 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
-      }
-      legal_import_findings: {
-        Row: {
-          code: string
-          created_at: string
-          details: NonNullable<Json>
-          id: string
-          message: string
-          path: string | null
-          run_id: string
-          severity: string
-        }
-        ComputedFields: never
-        Insert: {
-          code: string
-          created_at?: string
-          details?: NonNullable<Json>
-          id?: string
-          message: string
-          path?: string | null
-          run_id: string
-          severity: string
-        }
-        Update: {
-          code?: string
-          created_at?: string
-          details?: NonNullable<Json>
-          id?: string
-          message?: string
-          path?: string | null
-          run_id?: string
-          severity?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "legal_import_findings_run_id_fkey"
-            columns: ["run_id"]
-            isOneToOne: false
-            referencedRelation: "legal_import_runs"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       legal_import_conflict_events: {
         Row: {
@@ -12451,29 +14276,44 @@ export type Database = {
           },
         ]
       }
-      legal_norm_daily_views: {
+      legal_import_findings: {
         Row: {
-          provision_id: string
-          view_count: number
-          view_date: string
+          code: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          message: string
+          path: string | null
+          run_id: string
+          severity: string
         }
         ComputedFields: never
         Insert: {
-          provision_id: string
-          view_count?: number
-          view_date?: string
+          code: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          message: string
+          path?: string | null
+          run_id: string
+          severity: string
         }
         Update: {
-          provision_id?: string
-          view_count?: number
-          view_date?: string
+          code?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          message?: string
+          path?: string | null
+          run_id?: string
+          severity?: string
         }
         Relationships: [
           {
-            foreignKeyName: "legal_norm_daily_views_provision_id_fkey"
-            columns: ["provision_id"]
+            foreignKeyName: "legal_import_findings_run_id_fkey"
+            columns: ["run_id"]
             isOneToOne: false
-            referencedRelation: "legal_provisions"
+            referencedRelation: "legal_import_runs"
             referencedColumns: ["id"]
           },
         ]
@@ -12556,6 +14396,206 @@ export type Database = {
             columns: ["act_version_id"]
             isOneToOne: false
             referencedRelation: "legal_act_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_norm_daily_views: {
+        Row: {
+          provision_id: string
+          view_count: number
+          view_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          provision_id: string
+          view_count?: number
+          view_date?: string
+        }
+        Update: {
+          provision_id?: string
+          view_count?: number
+          view_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_norm_daily_views_provision_id_fkey"
+            columns: ["provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      legal_provision_versions: {
+        Row: {
+          act_id: string
+          act_version_id: string
+          change_type: string
+          completeness: string
+          content_hash: string
+          created_at: string
+          heading: string | null
+          id: string
+          import_run_id: string | null
+          imported_at: string
+          imported_by: string | null
+          label: string
+          paragraphs: NonNullable<Json>
+          parent_provision_id: string | null
+          provenance: NonNullable<Json>
+          provision_id: string
+          revision: number
+          search_text: string | null
+          search_vector: unknown
+          sort_order: number
+          source_document_id: string | null
+          source_key: string
+          source_retrieved_at: string | null
+          source_url: string | null
+          status: string
+          text_content: string
+          text_format: string
+          updated_at: string
+          valid_from: string
+          valid_to: string | null
+          validity: unknown
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          act_version_id: string
+          change_type?: string
+          completeness?: string
+          content_hash: string
+          created_at?: string
+          heading?: string | null
+          id?: string
+          import_run_id?: string | null
+          imported_at?: string
+          imported_by?: string | null
+          label: string
+          paragraphs?: NonNullable<Json>
+          parent_provision_id?: string | null
+          provenance?: NonNullable<Json>
+          provision_id: string
+          revision?: number
+          search_text?: never
+          search_vector?: never
+          sort_order?: number
+          source_document_id?: string | null
+          source_key: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          text_content?: string
+          text_format?: string
+          updated_at?: string
+          valid_from: string
+          valid_to?: string | null
+          validity?: never
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          act_id?: string
+          act_version_id?: string
+          change_type?: string
+          completeness?: string
+          content_hash?: string
+          created_at?: string
+          heading?: string | null
+          id?: string
+          import_run_id?: string | null
+          imported_at?: string
+          imported_by?: string | null
+          label?: string
+          paragraphs?: NonNullable<Json>
+          parent_provision_id?: string | null
+          provenance?: NonNullable<Json>
+          provision_id?: string
+          revision?: number
+          search_text?: never
+          search_vector?: never
+          sort_order?: number
+          source_document_id?: string | null
+          source_key?: string
+          source_retrieved_at?: string | null
+          source_url?: string | null
+          status?: string
+          text_content?: string
+          text_format?: string
+          updated_at?: string
+          valid_from?: string
+          valid_to?: string | null
+          validity?: never
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_provision_versions_act_version_fkey"
+            columns: ["act_id", "act_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "legal_provision_versions_parent_fkey"
+            columns: ["act_id", "parent_provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+          {
+            foreignKeyName: "legal_provision_versions_provision_fkey"
+            columns: ["act_id", "provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["act_id", "id"]
+          },
+        ]
+      }
+      legal_provisions: {
+        Row: {
+          act_id: string
+          canonical_key: string
+          created_at: string
+          created_by: string | null
+          external_identifiers: NonNullable<Json>
+          id: string
+          provision_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          canonical_key: string
+          created_at?: string
+          created_by?: string | null
+          external_identifiers?: NonNullable<Json>
+          id?: string
+          provision_type: string
+        }
+        Update: {
+          act_id?: string
+          canonical_key?: string
+          created_at?: string
+          created_by?: string | null
+          external_identifiers?: NonNullable<Json>
+          id?: string
+          provision_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_provisions_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
             referencedColumns: ["id"]
           },
         ]
@@ -12663,175 +14703,6 @@ export type Database = {
           term?: string
         }
         Relationships: []
-      }
-      legal_provision_versions: {
-        Row: {
-          act_id: string
-          act_version_id: string
-          change_type: string
-          completeness: string
-          content_hash: string
-          created_at: string
-          heading: string | null
-          id: string
-          import_run_id: string | null
-          imported_at: string
-          imported_by: string | null
-          label: string
-          paragraphs: NonNullable<Json>
-          parent_provision_id: string | null
-          provenance: NonNullable<Json>
-          provision_id: string
-          revision: number
-          search_text: string
-          search_vector: unknown
-          sort_order: number
-          source_document_id: string | null
-          source_key: string
-          source_retrieved_at: string | null
-          source_url: string | null
-          status: string
-          text_content: string
-          text_format: string
-          updated_at: string
-          valid_from: string
-          valid_to: string | null
-          validity: unknown
-          verification_status: string
-          verified_at: string | null
-          verified_by: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          act_id: string
-          act_version_id: string
-          change_type?: string
-          completeness?: string
-          content_hash: string
-          created_at?: string
-          heading?: string | null
-          id?: string
-          import_run_id?: string | null
-          imported_at?: string
-          imported_by?: string | null
-          label: string
-          paragraphs?: NonNullable<Json>
-          parent_provision_id?: string | null
-          provenance?: NonNullable<Json>
-          provision_id: string
-          revision?: number
-          sort_order?: number
-          source_document_id?: string | null
-          source_key: string
-          source_retrieved_at?: string | null
-          source_url?: string | null
-          status?: string
-          text_content?: string
-          text_format?: string
-          updated_at?: string
-          valid_from: string
-          valid_to?: string | null
-          validity?: never
-          verification_status?: string
-          verified_at?: string | null
-          verified_by?: string | null
-        }
-        Update: {
-          act_id?: string
-          act_version_id?: string
-          change_type?: string
-          completeness?: string
-          content_hash?: string
-          created_at?: string
-          heading?: string | null
-          id?: string
-          import_run_id?: string | null
-          imported_at?: string
-          imported_by?: string | null
-          label?: string
-          paragraphs?: NonNullable<Json>
-          parent_provision_id?: string | null
-          provenance?: NonNullable<Json>
-          provision_id?: string
-          revision?: number
-          sort_order?: number
-          source_document_id?: string | null
-          source_key?: string
-          source_retrieved_at?: string | null
-          source_url?: string | null
-          status?: string
-          text_content?: string
-          text_format?: string
-          updated_at?: string
-          valid_from?: string
-          valid_to?: string | null
-          validity?: never
-          verification_status?: string
-          verified_at?: string | null
-          verified_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "legal_provision_versions_act_version_fkey"
-            columns: ["act_id", "act_version_id"]
-            isOneToOne: false
-            referencedRelation: "legal_act_versions"
-            referencedColumns: ["act_id", "id"]
-          },
-          {
-            foreignKeyName: "legal_provision_versions_parent_fkey"
-            columns: ["act_id", "parent_provision_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provisions"
-            referencedColumns: ["act_id", "id"]
-          },
-          {
-            foreignKeyName: "legal_provision_versions_provision_fkey"
-            columns: ["act_id", "provision_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provisions"
-            referencedColumns: ["act_id", "id"]
-          },
-        ]
-      }
-      legal_provisions: {
-        Row: {
-          act_id: string
-          canonical_key: string
-          created_at: string
-          created_by: string | null
-          external_identifiers: NonNullable<Json>
-          id: string
-          provision_type: string
-        }
-        ComputedFields: never
-        Insert: {
-          act_id: string
-          canonical_key: string
-          created_at?: string
-          created_by?: string | null
-          external_identifiers?: NonNullable<Json>
-          id?: string
-          provision_type: string
-        }
-        Update: {
-          act_id?: string
-          canonical_key?: string
-          created_at?: string
-          created_by?: string | null
-          external_identifiers?: NonNullable<Json>
-          id?: string
-          provision_type?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "legal_provisions_act_fkey"
-            columns: ["act_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       legal_source_documents: {
         Row: {
@@ -13009,6 +14880,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "tenants"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_watchlist_topic_fkey"
+            columns: ["tenant_id", "topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["tenant_id", "id"]
           },
         ]
       }
@@ -20362,1356 +22240,6 @@ export type Database = {
           },
         ]
       }
-      fraktion_arbeitskreis_audit: {
-        Row: {
-          action: string
-          actor_id: string
-          arbeitskreis_id: string | null
-          created_at: string
-          details: Json
-          id: string
-          tenant_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_id: string
-          arbeitskreis_id?: string | null
-          created_at?: string
-          details?: Json
-          id?: string
-          tenant_id: string
-        }
-        Update: {
-          action?: string
-          actor_id?: string
-          arbeitskreis_id?: string | null
-          created_at?: string
-          details?: Json
-          id?: string
-          tenant_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_audit_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreis_mitglieder: {
-        Row: {
-          arbeitskreis_id: string
-          created_at: string
-          created_by: string
-          id: string
-          rolle: string
-          tenant_id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          created_at?: string
-          created_by: string
-          id?: string
-          rolle: string
-          tenant_id: string
-          user_id: string
-        }
-        Update: {
-          arbeitskreis_id?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          rolle?: string
-          tenant_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_mitglied_circle_fkey"
-            columns: ["tenant_id", "arbeitskreis_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreise"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_mitglieder_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_mitglieder_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_fachvermerke: {
-        Row: {
-          act_id: string | null
-          aktuelle_version: number
-          art: string
-          created_at: string
-          created_by: string
-          dossier_id: string | null
-          id: string
-          provision_id: string | null
-          status: string
-          tenant_id: string
-          titel: string
-          updated_at: string
-          zusammenfassung: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          act_id?: string | null
-          aktuelle_version?: number
-          art: string
-          created_at?: string
-          created_by: string
-          dossier_id?: string | null
-          id?: string
-          provision_id?: string | null
-          status?: string
-          tenant_id: string
-          titel: string
-          updated_at?: string
-          zusammenfassung?: string | null
-        }
-        Update: {
-          act_id?: string | null
-          aktuelle_version?: number
-          art?: string
-          created_at?: string
-          created_by?: string
-          dossier_id?: string | null
-          id?: string
-          provision_id?: string | null
-          status?: string
-          tenant_id?: string
-          titel?: string
-          updated_at?: string
-          zusammenfassung?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_fachvermerke_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_fachvermerk_freigaben: {
-        Row: {
-          empfaenger_tenant_id: string
-          freigegeben_am: string
-          freigegeben_von: string
-          id: string
-          notiz: string | null
-          tenant_id: string
-          vermerk_id: string
-          version_id: string
-          widerrufen_am: string | null
-          widerrufen_von: string | null
-          widerrufsgrund: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          empfaenger_tenant_id: string
-          freigegeben_am?: string
-          freigegeben_von: string
-          id?: string
-          notiz?: string | null
-          tenant_id: string
-          vermerk_id: string
-          version_id: string
-          widerrufen_am?: string | null
-          widerrufen_von?: string | null
-          widerrufsgrund?: string | null
-        }
-        Update: {
-          empfaenger_tenant_id?: string
-          freigegeben_am?: string
-          freigegeben_von?: string
-          id?: string
-          notiz?: string | null
-          tenant_id?: string
-          vermerk_id?: string
-          version_id?: string
-          widerrufen_am?: string | null
-          widerrufen_von?: string | null
-          widerrufsgrund?: string | null
-        }
-        Relationships: []
-      }
-      fraktion_fachvermerk_pruefungen: {
-        Row: {
-          created_at: string
-          ergebnis: string
-          geprueft_von: string
-          hinweis: string | null
-          id: string
-          tenant_id: string
-          vermerk_id: string
-          version_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          ergebnis: string
-          geprueft_von: string
-          hinweis?: string | null
-          id?: string
-          tenant_id: string
-          vermerk_id: string
-          version_id: string
-        }
-        Update: {
-          created_at?: string
-          ergebnis?: string
-          geprueft_von?: string
-          hinweis?: string | null
-          id?: string
-          tenant_id?: string
-          vermerk_id?: string
-          version_id?: string
-        }
-        Relationships: []
-      }
-      fraktion_fachvermerk_quellen: {
-        Row: {
-          art: string
-          created_at: string
-          created_by: string
-          extern_url: string | null
-          id: string
-          label: string
-          locator: string | null
-          ref_id: string | null
-          tenant_id: string
-          vermerk_id: string
-          version_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          art: string
-          created_at?: string
-          created_by: string
-          extern_url?: string | null
-          id?: string
-          label: string
-          locator?: string | null
-          ref_id?: string | null
-          tenant_id: string
-          vermerk_id: string
-          version_id: string
-        }
-        Update: {
-          art?: string
-          created_at?: string
-          created_by?: string
-          extern_url?: string | null
-          id?: string
-          label?: string
-          locator?: string | null
-          ref_id?: string | null
-          tenant_id?: string
-          vermerk_id?: string
-          version_id?: string
-        }
-        Relationships: []
-      }
-      fraktion_fachvermerk_uebernahmen: {
-        Row: {
-          buero_tenant_id: string
-          fraktion_tenant_id: string
-          freigabe_id: string
-          herkunft: Json
-          id: string
-          uebernommen_am: string
-          uebernommen_von: string
-          vermerk_id: string
-          version_id: string
-          ziel_art: string
-          ziel_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          buero_tenant_id: string
-          fraktion_tenant_id: string
-          freigabe_id: string
-          herkunft: Json
-          id?: string
-          uebernommen_am?: string
-          uebernommen_von: string
-          vermerk_id: string
-          version_id: string
-          ziel_art: string
-          ziel_id: string
-        }
-        Update: {
-          buero_tenant_id?: string
-          fraktion_tenant_id?: string
-          freigabe_id?: string
-          herkunft?: Json
-          id?: string
-          uebernommen_am?: string
-          uebernommen_von?: string
-          vermerk_id?: string
-          version_id?: string
-          ziel_art?: string
-          ziel_id?: string
-        }
-        Relationships: []
-      }
-      fraktion_fachvermerk_versionen: {
-        Row: {
-          aenderung: string | null
-          body: string
-          created_at: string
-          created_by: string
-          id: string
-          tenant_id: string
-          titel: string
-          vermerk_id: string
-          version: number
-        }
-        ComputedFields: never
-        Insert: {
-          aenderung?: string | null
-          body: string
-          created_at?: string
-          created_by: string
-          id?: string
-          tenant_id: string
-          titel: string
-          vermerk_id: string
-          version: number
-        }
-        Update: {
-          aenderung?: string | null
-          body?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          tenant_id?: string
-          titel?: string
-          vermerk_id?: string
-          version?: number
-        }
-        Relationships: []
-      }
-      fraktion_arbeitskreis_fristen: {
-        Row: {
-          arbeitskreis_id: string
-          bezeichnung: string
-          created_at: string
-          created_by: string
-          erledigt_am: string | null
-          faellig_am: string
-          frist_art: string
-          id: string
-          notiz: string | null
-          tenant_id: string
-          thema_id: string | null
-          updated_at: string
-          verantwortlich_user_id: string | null
-          verknuepfung_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          bezeichnung: string
-          created_at?: string
-          created_by: string
-          erledigt_am?: string | null
-          faellig_am: string
-          frist_art: string
-          id?: string
-          notiz?: string | null
-          tenant_id: string
-          thema_id?: string | null
-          updated_at?: string
-          verantwortlich_user_id?: string | null
-          verknuepfung_id?: string | null
-        }
-        Update: {
-          arbeitskreis_id?: string
-          bezeichnung?: string
-          created_at?: string
-          created_by?: string
-          erledigt_am?: string | null
-          faellig_am?: string
-          frist_art?: string
-          id?: string
-          notiz?: string | null
-          tenant_id?: string
-          thema_id?: string | null
-          updated_at?: string
-          verantwortlich_user_id?: string | null
-          verknuepfung_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_frist_circle_fkey"
-            columns: ["tenant_id", "arbeitskreis_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreise"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_frist_link_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "verknuepfung_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_verknuepfungen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_frist_thema_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_themen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreis_verknuepfungen: {
-        Row: {
-          arbeitskreis_id: string
-          bezeichnung: string
-          created_at: string
-          created_by: string
-          id: string
-          notiz: string | null
-          tenant_id: string
-          updated_at: string
-          ziel_art: string
-          ziel_id: string | null
-          ziel_key: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          bezeichnung: string
-          created_at?: string
-          created_by: string
-          id?: string
-          notiz?: string | null
-          tenant_id: string
-          updated_at?: string
-          ziel_art: string
-          ziel_id?: string | null
-          ziel_key?: string | null
-        }
-        Update: {
-          arbeitskreis_id?: string
-          bezeichnung?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          notiz?: string | null
-          tenant_id?: string
-          updated_at?: string
-          ziel_art?: string
-          ziel_id?: string | null
-          ziel_key?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_verknuepfung_circle_fkey"
-            columns: ["tenant_id", "arbeitskreis_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreise"
-            referencedColumns: ["tenant_id", "id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreis_wiedervorlagen: {
-        Row: {
-          arbeitskreis_id: string
-          created_at: string
-          erledigt_am: string | null
-          faellig_am: string
-          id: string
-          notiz: string | null
-          tenant_id: string
-          thema_id: string | null
-          updated_at: string
-          user_id: string
-          verknuepfung_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          created_at?: string
-          erledigt_am?: string | null
-          faellig_am: string
-          id?: string
-          notiz?: string | null
-          tenant_id: string
-          thema_id?: string | null
-          updated_at?: string
-          user_id: string
-          verknuepfung_id?: string | null
-        }
-        Update: {
-          arbeitskreis_id?: string
-          created_at?: string
-          erledigt_am?: string | null
-          faellig_am?: string
-          id?: string
-          notiz?: string | null
-          tenant_id?: string
-          thema_id?: string | null
-          updated_at?: string
-          user_id?: string
-          verknuepfung_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_wiedervorlage_circle_fkey"
-            columns: ["tenant_id", "arbeitskreis_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreise"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_wiedervorlage_link_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "verknuepfung_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_verknuepfungen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_wiedervorlage_thema_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_themen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreis_zustaendigkeiten: {
-        Row: {
-          arbeitskreis_id: string
-          created_at: string
-          created_by: string
-          id: string
-          rolle: string
-          tenant_id: string
-          thema_id: string | null
-          user_id: string
-          verknuepfung_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          created_at?: string
-          created_by: string
-          id?: string
-          rolle: string
-          tenant_id: string
-          thema_id?: string | null
-          user_id: string
-          verknuepfung_id?: string | null
-        }
-        Update: {
-          arbeitskreis_id?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          rolle?: string
-          tenant_id?: string
-          thema_id?: string | null
-          user_id?: string
-          verknuepfung_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeit_circle_fkey"
-            columns: ["tenant_id", "arbeitskreis_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreise"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeit_link_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "verknuepfung_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_verknuepfungen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_zustaendigkeit_thema_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_themen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreis_sprecher: {
-        Row: {
-          arbeitskreis_id: string
-          created_at: string
-          created_by: string
-          id: string
-          tenant_id: string
-          thema_id: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          created_at?: string
-          created_by: string
-          id?: string
-          tenant_id: string
-          thema_id: string
-          user_id: string
-        }
-        Update: {
-          arbeitskreis_id?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          tenant_id?: string
-          thema_id?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_sprecher_topic_fkey"
-            columns: ["tenant_id", "arbeitskreis_id", "thema_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreis_themen"
-            referencedColumns: ["tenant_id", "arbeitskreis_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_sprecher_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_sprecher_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreis_themen: {
-        Row: {
-          arbeitskreis_id: string
-          beschreibung: string | null
-          bezeichnung: string
-          created_at: string
-          created_by: string
-          id: string
-          sort_order: number
-          tenant_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          arbeitskreis_id: string
-          beschreibung?: string | null
-          bezeichnung: string
-          created_at?: string
-          created_by: string
-          id?: string
-          sort_order?: number
-          tenant_id: string
-          updated_at?: string
-        }
-        Update: {
-          arbeitskreis_id?: string
-          beschreibung?: string | null
-          bezeichnung?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          sort_order?: number
-          tenant_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreis_thema_circle_fkey"
-            columns: ["tenant_id", "arbeitskreis_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_arbeitskreise"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_arbeitskreis_themen_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_arbeitskreise: {
-        Row: {
-          beschreibung: string | null
-          created_at: string
-          created_by: string
-          id: string
-          is_active: boolean
-          name: string
-          tenant_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          beschreibung?: string | null
-          created_at?: string
-          created_by: string
-          id?: string
-          is_active?: boolean
-          name: string
-          tenant_id: string
-          updated_at?: string
-        }
-        Update: {
-          beschreibung?: string | null
-          created_at?: string
-          created_by?: string
-          id?: string
-          is_active?: boolean
-          name?: string
-          tenant_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_arbeitskreise_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_berater_audit: {
-        Row: {
-          action: string
-          actor_id: string
-          created_at: string
-          details: Json
-          id: string
-          tenant_id: string
-          vorgang_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_id: string
-          created_at?: string
-          details?: Json
-          id?: string
-          tenant_id: string
-          vorgang_id?: string | null
-        }
-        Update: {
-          action?: string
-          actor_id?: string
-          created_at?: string
-          details?: Json
-          id?: string
-          tenant_id?: string
-          vorgang_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_berater_audit_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_berater_entwuerfe: {
-        Row: {
-          content_hash: string
-          created_at: string
-          created_by: string
-          id: string
-          status: string
-          tenant_id: string
-          text: string
-          version: number
-          vorgang_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          content_hash: string
-          created_at?: string
-          created_by: string
-          id?: string
-          status?: string
-          tenant_id: string
-          text: string
-          version: number
-          vorgang_id: string
-        }
-        Update: {
-          content_hash?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          status?: string
-          tenant_id?: string
-          text?: string
-          version?: number
-          vorgang_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_berater_entwurf_vorgang_fkey"
-            columns: ["tenant_id", "vorgang_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_berater_vorgaenge"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_entwuerfe_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_berater_runden: {
-        Row: {
-          created_at: string
-          created_by: string
-          decided_at: string | null
-          decision_id: string
-          decision_result: Json | null
-          ebene: string | null
-          entscheidung: string
-          entwurf_hash: string
-          entwurf_id: string
-          entwurf_version: number
-          id: string
-          runde: number
-          tenant_id: string
-          updated_at: string
-          verfahrensart: string
-          vorgang_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by: string
-          decided_at?: string | null
-          decision_id: string
-          decision_result?: Json | null
-          entscheidung?: string
-          entwurf_hash: string
-          entwurf_id: string
-          entwurf_version: number
-          id?: string
-          runde: number
-          tenant_id: string
-          updated_at?: string
-          verfahrensart: string
-          vorgang_id: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          decided_at?: string | null
-          decision_id?: string
-          decision_result?: Json | null
-          entscheidung?: string
-          entwurf_hash?: string
-          entwurf_id?: string
-          entwurf_version?: number
-          id?: string
-          runde?: number
-          tenant_id?: string
-          updated_at?: string
-          verfahrensart?: string
-          vorgang_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_berater_runde_decision_key"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_runde_entwurf_fkey"
-            columns: ["tenant_id", "entwurf_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_berater_entwuerfe"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_runde_vorgang_fkey"
-            columns: ["tenant_id", "vorgang_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_berater_vorgaenge"
-            referencedColumns: ["tenant_id", "id"]
-          },
-        ]
-      }
-      fraktion_berater_veroeffentlichungen: {
-        Row: {
-          content_hash: string
-          created_at: string
-          created_by: string
-          decision_id: string
-          id: string
-          package_id: string
-          recipient_tenant_id: string
-          runde_id: string
-          tenant_id: string
-          vorgang_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          content_hash: string
-          created_at?: string
-          created_by: string
-          decision_id: string
-          id?: string
-          package_id: string
-          recipient_tenant_id: string
-          runde_id: string
-          tenant_id: string
-          vorgang_id: string
-        }
-        Update: {
-          content_hash?: string
-          created_at?: string
-          created_by?: string
-          decision_id?: string
-          id?: string
-          package_id?: string
-          recipient_tenant_id?: string
-          runde_id?: string
-          tenant_id?: string
-          vorgang_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_berater_veroeffentlichung_package_key"
-            columns: ["package_id"]
-            isOneToOne: true
-            referencedRelation: "fraktion_exchange_packages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_veroeffentlichung_vorgang_fkey"
-            columns: ["tenant_id", "vorgang_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_berater_vorgaenge"
-            referencedColumns: ["tenant_id", "id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_veroeffentlichungen_decision_id_fkey"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_veroeffentlichungen_recipient_tenant_id_fkey"
-            columns: ["recipient_tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_veroeffentlichungen_runde_id_fkey"
-            columns: ["runde_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_berater_runden"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_veroeffentlichungen_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_berater_vorgaenge: {
-        Row: {
-          created_at: string
-          created_by: string
-          decision_id: string | null
-          dossier_id: string
-          id: string
-          package_id: string | null
-          parlis_referenz: string | null
-          rechtsakt_id: string | null
-          tenant_id: string
-          titel: string
-          updated_at: string
-          verfahrensart: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by: string
-          decision_id?: string | null
-          dossier_id: string
-          id?: string
-          package_id?: string | null
-          parlis_referenz?: string | null
-          rechtsakt_id?: string | null
-          tenant_id: string
-          titel: string
-          updated_at?: string
-          verfahrensart?: string | null
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          decision_id?: string | null
-          dossier_id?: string
-          id?: string
-          package_id?: string | null
-          parlis_referenz?: string | null
-          rechtsakt_id?: string | null
-          tenant_id?: string
-          titel?: string
-          updated_at?: string
-          verfahrensart?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_berater_vorgaenge_dossier_id_fkey"
-            columns: ["dossier_id"]
-            isOneToOne: false
-            referencedRelation: "dossiers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_vorgaenge_package_id_fkey"
-            columns: ["package_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_exchange_packages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_vorgaenge_rechtsakt_id_fkey"
-            columns: ["rechtsakt_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_berater_vorgaenge_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_decision_task_adoptions: {
-        Row: {
-          adopted_at: string
-          adopted_by: string
-          decision_id: string
-          decision_tenant_id: string
-          id: string
-          idempotency_key: string
-          package_id: string
-          task_id: string
-          tenant_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          adopted_at?: string
-          adopted_by: string
-          decision_id: string
-          decision_tenant_id: string
-          id?: string
-          idempotency_key: string
-          package_id: string
-          task_id: string
-          tenant_id: string
-        }
-        Update: {
-          adopted_at?: string
-          adopted_by?: string
-          decision_id?: string
-          decision_tenant_id?: string
-          id?: string
-          idempotency_key?: string
-          package_id?: string
-          task_id?: string
-          tenant_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_decision_task_adoptions_decision_id_fkey"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_decision_task_adoptions_decision_tenant_id_fkey"
-            columns: ["decision_tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_decision_task_adoptions_package_id_fkey"
-            columns: ["package_id"]
-            isOneToOne: false
-            referencedRelation: "fraktion_exchange_packages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_decision_task_adoptions_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: true
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_decision_task_adoptions_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_decision_umsetzung: {
-        Row: {
-          bezeichnung: string
-          created_at: string
-          created_by: string
-          decision_id: string
-          erledigt_am: string | null
-          faellig_am: string | null
-          id: string
-          notiz: string | null
-          status: string
-          tenant_id: string
-          updated_at: string
-          verantwortlich_user_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          bezeichnung: string
-          created_at?: string
-          created_by: string
-          decision_id: string
-          erledigt_am?: string | null
-          faellig_am?: string | null
-          id?: string
-          notiz?: string | null
-          status?: string
-          tenant_id: string
-          updated_at?: string
-          verantwortlich_user_id?: string | null
-        }
-        Update: {
-          bezeichnung?: string
-          created_at?: string
-          created_by?: string
-          decision_id?: string
-          erledigt_am?: string | null
-          faellig_am?: string | null
-          id?: string
-          notiz?: string | null
-          status?: string
-          tenant_id?: string
-          updated_at?: string
-          verantwortlich_user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fraktion_decision_umsetzung_decision_id_fkey"
-            columns: ["decision_id"]
-            isOneToOne: false
-            referencedRelation: "task_decisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "fraktion_decision_umsetzung_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      fraktion_exchange_audit: {
-        Row: {
-          action: string
-          actor_id: string
-          id: string
-          occurred_at: string
-          outcome: string
-          package_id: string | null
-          reason: string
-          recipient_tenant_id: string
-          source_tenant_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_id: string
-          id?: string
-          occurred_at?: string
-          outcome: string
-          package_id?: string | null
-          reason: string
-          recipient_tenant_id: string
-          source_tenant_id: string
-        }
-        Update: {
-          action?: string
-          actor_id?: string
-          id?: string
-          occurred_at?: string
-          outcome?: string
-          package_id?: string | null
-          reason?: string
-          recipient_tenant_id?: string
-          source_tenant_id?: string
-        }
-        Relationships: []
-      }
-      fraktion_exchange_deliveries: {
-        Row: {
-          created_at: string
-          notification_id: string | null
-          package_id: string
-          recipient_user_id: string
-          status: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          notification_id?: string | null
-          package_id: string
-          recipient_user_id: string
-          status: string
-        }
-        Update: {
-          created_at?: string
-          notification_id?: string | null
-          package_id?: string
-          recipient_user_id?: string
-          status?: string
-        }
-        Relationships: []
-      }
-      fraktion_exchange_packages: {
-        Row: {
-          body: string
-          content_hash: string
-          created_at: string
-          decision_date: string | null
-          decision_outcome: string | null
-          id: string
-          idempotency_key: string
-          metadata: Json
-          package_type: string
-          published_at: string
-          published_by: string
-          recipient_tenant_id: string
-          reply_to_package_id: string | null
-          response_deadline: string | null
-          revocation_reason: string | null
-          revoked_at: string | null
-          revoked_by: string | null
-          root_package_id: string
-          source_tenant_id: string
-          status: string
-          supersedes_id: string | null
-          title: string
-          updated_at: string
-          version: number
-        }
-        ComputedFields: never
-        Insert: {
-          body: string
-          content_hash: string
-          created_at?: string
-          decision_date?: string | null
-          decision_outcome?: string | null
-          id: string
-          idempotency_key: string
-          metadata?: Json
-          package_type: string
-          published_at?: string
-          published_by: string
-          recipient_tenant_id: string
-          reply_to_package_id?: string | null
-          response_deadline?: string | null
-          revocation_reason?: string | null
-          revoked_at?: string | null
-          revoked_by?: string | null
-          root_package_id: string
-          source_tenant_id: string
-          status?: string
-          supersedes_id?: string | null
-          title: string
-          updated_at?: string
-          version: number
-        }
-        Update: {
-          body?: string
-          content_hash?: string
-          created_at?: string
-          decision_date?: string | null
-          decision_outcome?: string | null
-          id?: string
-          idempotency_key?: string
-          metadata?: Json
-          package_type?: string
-          published_at?: string
-          published_by?: string
-          recipient_tenant_id?: string
-          reply_to_package_id?: string | null
-          response_deadline?: string | null
-          revocation_reason?: string | null
-          revoked_at?: string | null
-          revoked_by?: string | null
-          root_package_id?: string
-          source_tenant_id?: string
-          status?: string
-          supersedes_id?: string | null
-          title?: string
-          updated_at?: string
-          version?: number
-        }
-        Relationships: []
-      }
       tenant_collaborations: {
         Row: {
           approved_by_a: string | null
@@ -23268,317 +23796,6 @@ export type Database = {
           },
         ]
       }
-      law_private_notes: {
-        Row: {
-          act_id: string
-          body: string
-          created_at: string
-          highlight_id: string | null
-          id: string
-          paragraph_label: string | null
-          provision_id: string
-          revision: number
-          tenant_id: string
-          updated_at: string
-          user_id: string
-          version_id: string | null
-        }
-        Insert: {
-          act_id: string
-          body: string
-          created_at?: string
-          highlight_id?: string | null
-          id?: string
-          paragraph_label?: string | null
-          provision_id: string
-          revision?: number
-          tenant_id: string
-          updated_at?: string
-          user_id: string
-          version_id?: string | null
-        }
-        Update: {
-          act_id?: string
-          body?: string
-          created_at?: string
-          highlight_id?: string | null
-          id?: string
-          paragraph_label?: string | null
-          provision_id?: string
-          revision?: number
-          tenant_id?: string
-          updated_at?: string
-          user_id?: string
-          version_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "law_private_notes_act_fkey"
-            columns: ["act_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_private_notes_highlight_id_fkey"
-            columns: ["highlight_id"]
-            isOneToOne: false
-            referencedRelation: "law_text_highlights"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_private_notes_provision_fkey"
-            columns: ["act_id", "provision_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provisions"
-            referencedColumns: ["act_id", "id"]
-          },
-          {
-            foreignKeyName: "law_private_notes_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_private_notes_version_fkey"
-            columns: ["act_id", "version_id"]
-            isOneToOne: false
-            referencedRelation: "legal_act_versions"
-            referencedColumns: ["act_id", "id"]
-          },
-        ]
-      }
-      law_provision_note_events: {
-        Row: {
-          act_id: string
-          actor_id: string | null
-          body: string
-          created_at: string
-          event: string
-          id: string
-          note_id: string
-          paragraph_label: string | null
-          provision_id: string
-          revision: number
-          tenant_id: string
-          version_id: string | null
-        }
-        Insert: {
-          act_id: string
-          actor_id?: string | null
-          body: string
-          created_at?: string
-          event: string
-          id?: string
-          note_id: string
-          paragraph_label?: string | null
-          provision_id: string
-          revision?: number
-          tenant_id: string
-          version_id?: string | null
-        }
-        Update: {
-          act_id?: string
-          actor_id?: string | null
-          body?: string
-          created_at?: string
-          event?: string
-          id?: string
-          note_id?: string
-          paragraph_label?: string | null
-          provision_id?: string
-          revision?: number
-          tenant_id?: string
-          version_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "law_provision_note_events_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      law_provision_note_mentions: {
-        Row: {
-          act_id: string
-          created_at: string
-          id: string
-          mentioned_user_id: string
-          note_id: string
-          provision_id: string
-          tenant_id: string
-        }
-        Insert: {
-          act_id: string
-          created_at?: string
-          id?: string
-          mentioned_user_id: string
-          note_id: string
-          provision_id: string
-          tenant_id: string
-        }
-        Update: {
-          act_id?: string
-          created_at?: string
-          id?: string
-          mentioned_user_id?: string
-          note_id?: string
-          provision_id?: string
-          tenant_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "law_provision_note_mentions_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      law_task_links: {
-        Row: {
-          act_id: string
-          created_at: string
-          created_by: string
-          id: string
-          paragraph_label: string | null
-          provision_id: string
-          task_id: string
-          tenant_id: string
-          version_id: string | null
-        }
-        Insert: {
-          act_id: string
-          created_at?: string
-          created_by: string
-          id?: string
-          paragraph_label?: string | null
-          provision_id: string
-          task_id: string
-          tenant_id: string
-          version_id?: string | null
-        }
-        Update: {
-          act_id?: string
-          created_at?: string
-          created_by?: string
-          id?: string
-          paragraph_label?: string | null
-          provision_id?: string
-          task_id?: string
-          tenant_id?: string
-          version_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "law_task_links_act_fkey"
-            columns: ["act_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_task_links_provision_fkey"
-            columns: ["act_id", "provision_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provisions"
-            referencedColumns: ["act_id", "id"]
-          },
-          {
-            foreignKeyName: "law_task_links_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: true
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_task_links_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      law_text_highlights: {
-        Row: {
-          act_id: string
-          context_after: string
-          context_before: string
-          created_at: string
-          id: string
-          paragraph_label: string | null
-          provision_id: string
-          quote: string
-          tenant_id: string
-          updated_at: string
-          user_id: string
-          version_id: string
-        }
-        Insert: {
-          act_id: string
-          context_after?: string
-          context_before?: string
-          created_at?: string
-          id?: string
-          paragraph_label?: string | null
-          provision_id: string
-          quote: string
-          tenant_id: string
-          updated_at?: string
-          user_id: string
-          version_id: string
-        }
-        Update: {
-          act_id?: string
-          context_after?: string
-          context_before?: string
-          created_at?: string
-          id?: string
-          paragraph_label?: string | null
-          provision_id?: string
-          quote?: string
-          tenant_id?: string
-          updated_at?: string
-          user_id?: string
-          version_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "law_text_highlights_act_fkey"
-            columns: ["act_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_text_highlights_provision_fkey"
-            columns: ["act_id", "provision_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provisions"
-            referencedColumns: ["act_id", "id"]
-          },
-          {
-            foreignKeyName: "law_text_highlights_tenant_id_fkey"
-            columns: ["tenant_id"]
-            isOneToOne: false
-            referencedRelation: "tenants"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "law_text_highlights_version_fkey"
-            columns: ["act_id", "version_id"]
-            isOneToOne: false
-            referencedRelation: "legal_act_versions"
-            referencedColumns: ["act_id", "id"]
-          },
-        ]
-      }
     }
     Views: {
       archived_meeting_protocol_tasks: {
@@ -23895,308 +24112,6 @@ export type Database = {
       }
     }
     Functions: {
-      fraktion_berater_entscheidung_verknuepfen: {
-        Args: { _decision_id: string; _tenant_id: string; _vorgang_id: string }
-        Returns: Json
-      }
-      fraktion_berater_entwurf_feststellen: {
-        Args: { _entwurf_id: string; _tenant_id: string; _vorgang_id: string }
-        Returns: Json
-      }
-      fraktion_berater_entwurf_save: {
-        Args: { _tenant_id: string; _text: string; _vorgang_id: string }
-        Returns: Json
-      }
-      fraktion_berater_overview: {
-        Args: { _tenant_id: string }
-        Returns: Json
-      }
-      fraktion_berater_save: {
-        Args: {
-          _dossier_id: string
-          _id?: string
-          _parlis_referenz?: string
-          _rechtsakt_id?: string
-          _tenant_id: string
-          _titel: string
-        }
-        Returns: string
-      }
-      fraktion_berater_veroeffentlichen: {
-        Args: {
-          _body: string
-          _idempotency_key: string
-          _recipient_tenant_ids: string[]
-          _tenant_id: string
-          _text_bestaetigt: boolean
-          _titel: string
-          _vorgang_id: string
-        }
-        Returns: Json
-      }
-      fraktion_arbeitskreis_delete: {
-        Args: { _id: string; _tenant_id: string }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_mitglied_set: {
-        Args: {
-          _active?: boolean
-          _arbeitskreis_id: string
-          _rolle: string
-          _tenant_id: string
-          _user_id: string
-        }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_overview: {
-        Args: { _tenant_id: string }
-        Returns: Json
-      }
-      fraktion_arbeitskreis_save: {
-        Args: {
-          _beschreibung?: string
-          _id?: string
-          _is_active?: boolean
-          _name: string
-          _tenant_id: string
-        }
-        Returns: string
-      }
-      fraktion_arbeitskreis_sprecher_set: {
-        Args: {
-          _arbeitskreis_id: string
-          _tenant_id: string
-          _thema_id: string
-          _user_id?: string
-        }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_thema_delete: {
-        Args: { _arbeitskreis_id: string; _id: string; _tenant_id: string }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_thema_save: {
-        Args: {
-          _arbeitskreis_id: string
-          _beschreibung?: string
-          _bezeichnung: string
-          _id?: string
-          _sort_order?: number
-          _tenant_id: string
-        }
-        Returns: string
-      }
-      buero_fachvermerk_freigaben: {
-        Args: { _buero_tenant_id: string }
-        Returns: Json
-      }
-      buero_fachvermerk_uebernahmen: {
-        Args: { _buero_tenant_id: string }
-        Returns: Json
-      }
-      buero_fachvermerk_uebernehmen: {
-        Args: {
-          _buero_tenant_id: string
-          _freigabe_id: string
-          _ziel_art: string
-          _ziel_id: string
-        }
-        Returns: string
-      }
-      fraktion_fachvermerk_archivieren: {
-        Args: { _tenant_id: string; _vermerk_id: string }
-        Returns: undefined
-      }
-      fraktion_fachvermerk_freigabe_widerrufen: {
-        Args: { _grund: string; _id: string; _tenant_id: string }
-        Returns: undefined
-      }
-      fraktion_fachvermerk_freigeben: {
-        Args: {
-          _empfaenger_tenant_ids: string[]
-          _notiz?: string
-          _tenant_id: string
-          _vermerk_id: string
-        }
-        Returns: Json
-      }
-      fraktion_fachvermerk_overview: {
-        Args: { _tenant_id: string }
-        Returns: Json
-      }
-      fraktion_fachvermerk_pruefen: {
-        Args: {
-          _ergebnis: string
-          _hinweis?: string
-          _tenant_id: string
-          _vermerk_id: string
-        }
-        Returns: string
-      }
-      fraktion_fachvermerk_quelle_delete: {
-        Args: { _id: string; _tenant_id: string; _vermerk_id: string }
-        Returns: undefined
-      }
-      fraktion_fachvermerk_quelle_save: {
-        Args: {
-          _art: string
-          _extern_url?: string
-          _id?: string
-          _label: string
-          _locator?: string
-          _ref_id?: string
-          _tenant_id: string
-          _vermerk_id: string
-        }
-        Returns: string
-      }
-      fraktion_fachvermerk_save: {
-        Args: {
-          _act_id?: string
-          _art: string
-          _dossier_id?: string
-          _id?: string
-          _provision_id?: string
-          _tenant_id: string
-          _titel: string
-          _zusammenfassung?: string
-        }
-        Returns: string
-      }
-      fraktion_fachvermerk_version_save: {
-        Args: {
-          _aenderung?: string
-          _body: string
-          _tenant_id: string
-          _titel?: string
-          _vermerk_id: string
-        }
-        Returns: number
-      }
-      fraktion_arbeitskreis_frist_erledigen: {
-        Args: {
-          _arbeitskreis_id: string
-          _erledigt_am?: string
-          _id: string
-          _tenant_id: string
-        }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_frist_save: {
-        Args: {
-          _arbeitskreis_id: string
-          _bezeichnung: string
-          _faellig_am: string
-          _frist_art: string
-          _id?: string
-          _notiz?: string
-          _tenant_id: string
-          _thema_id?: string
-          _verantwortlich_user_id?: string
-          _verknuepfung_id?: string
-        }
-        Returns: string
-      }
-      fraktion_arbeitskreis_link_delete: {
-        Args: { _arbeitskreis_id: string; _id: string; _tenant_id: string }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_link_save: {
-        Args: {
-          _arbeitskreis_id: string
-          _bezeichnung: string
-          _id?: string
-          _notiz?: string
-          _tenant_id: string
-          _ziel_art: string
-          _ziel_id?: string
-          _ziel_key?: string
-        }
-        Returns: string
-      }
-      fraktion_arbeitskreis_wiedervorlage_erledigen: {
-        Args: {
-          _arbeitskreis_id: string
-          _erledigt?: boolean
-          _id: string
-          _tenant_id: string
-        }
-        Returns: undefined
-      }
-      fraktion_arbeitskreis_wiedervorlage_set: {
-        Args: {
-          _arbeitskreis_id: string
-          _faellig_am: string
-          _id?: string
-          _notiz?: string
-          _tenant_id: string
-          _thema_id?: string
-          _verknuepfung_id?: string
-        }
-        Returns: string
-      }
-      fraktion_arbeitskreis_zustaendigkeit_set: {
-        Args: {
-          _active?: boolean
-          _arbeitskreis_id: string
-          _rolle: string
-          _tenant_id: string
-          _thema_id?: string
-          _user_id: string
-          _verknuepfung_id?: string
-        }
-        Returns: undefined
-      }
-      can_read_fraktion_exchange_package: {
-        Args: { _package_id: string; _user_id: string }
-        Returns: boolean
-      }
-      can_respond_fraktion_exchange_package: {
-        Args: { _package_id: string; _user_id: string }
-        Returns: boolean
-      }
-      can_revoke_fraktion_exchange_package: {
-        Args: { _package_id: string; _user_id: string }
-        Returns: boolean
-      }
-      get_fraktion_exchange_audit: {
-        Args: { _package_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      get_fraktion_exchange_package: {
-        Args: { _package_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      list_fraktion_exchange_packages: {
-        Args: { _query?: string; _tenant_id: string }
-        Returns: Json
-      }
-      list_fraktion_exchange_partners: {
-        Args: { _tenant_id: string }
-        Returns: Json
-      }
-      publish_fraktion_exchange_package: {
-        Args: {
-          _body: string
-          _decision_date?: string
-          _decision_outcome?: string
-          _id: string
-          _idempotency_key: string
-          _metadata?: Json
-          _package_type: string
-          _recipient_tenant_id: string
-          _reply_to_package_id?: string
-          _response_deadline?: string
-          _source_tenant_id: string
-          _supersedes_id?: string
-          _title: string
-        }
-        Returns: Json
-      }
-      revoke_fraktion_exchange_package: {
-        Args: { _package_id: string; _reason: string; _tenant_id: string }
-        Returns: Json
-      }
       _briefing_task_event: {
         Args: { _task: string; _text: string }
         Returns: undefined
@@ -24343,6 +24258,23 @@ export type Database = {
         Args: { _action: string; _task_ids: string[]; _tenant_id: string }
         Returns: Json
       }
+      buero_fachvermerk_freigaben: {
+        Args: { _buero_tenant_id: string }
+        Returns: Json
+      }
+      buero_fachvermerk_uebernahmen: {
+        Args: { _buero_tenant_id: string }
+        Returns: Json
+      }
+      buero_fachvermerk_uebernehmen: {
+        Args: {
+          _buero_tenant_id: string
+          _freigabe_id: string
+          _ziel_art: string
+          _ziel_id: string
+        }
+        Returns: string
+      }
       bulk_update_contact_fields: {
         Args: {
           _ids: string[]
@@ -24387,6 +24319,18 @@ export type Database = {
       }
       can_read_field: {
         Args: { _column: string; _table: string; _user_id: string }
+        Returns: boolean
+      }
+      can_read_fraktion_exchange_package: {
+        Args: { _package_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_respond_fraktion_exchange_package: {
+        Args: { _package_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_revoke_fraktion_exchange_package: {
+        Args: { _package_id: string; _user_id: string }
         Returns: boolean
       }
       can_view_daily_briefing_receipt: {
@@ -24915,6 +24859,17 @@ export type Database = {
         Args: { identity_note?: string; person_name: string }
         Returns: Json
       }
+      create_fraktion_decision: {
+        Args: {
+          p_data: Json
+          p_draft: Json
+          p_id: string
+          p_kind: string
+          p_participants: string[]
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
       create_knowledge_document_snapshot:
         | {
             Args: {
@@ -24995,18 +24950,6 @@ export type Database = {
           user_id_param: string
         }
         Returns: string
-      }
-      fraktion_decision_capabilities: {
-        Args: { p_tenant_id: string }
-        Returns: Json
-      }
-      create_fraktion_decision: {
-        Args: { p_id: string; p_tenant_id: string; p_kind: string; p_draft: Json; p_data: Json; p_participants: string[] }
-        Returns: Json
-      }
-      get_fraktion_decision_version: {
-        Args: { p_decision_id: string; p_tenant_id: string }
-        Returns: Json
       }
       create_work_decision:
         | {
@@ -25597,9 +25540,9 @@ export type Database = {
         | {
             Args: {
               _decision_id: string
-              _description: string | null
+              _description: string
               _participant_ids: string[]
-              _response_deadline: string | null
+              _response_deadline: string
               _title: string
               _visible_to_all: boolean
             }
@@ -25608,9 +25551,9 @@ export type Database = {
         | {
             Args: {
               _decision_id: string
-              _description: string | null
+              _description: string
               _participant_ids: string[]
-              _response_deadline: string | null
+              _response_deadline: string
               _tenant_id: string
               _title: string
               _visible_to_all: boolean
@@ -25822,6 +25765,242 @@ export type Database = {
       fraktion_action_roles: {
         Args: { _action: string }
         Returns: Database["public"]["Enums"]["app_role"][]
+      }
+      fraktion_arbeitskreis_delete: {
+        Args: { _id: string; _tenant_id: string }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_frist_erledigen: {
+        Args: {
+          _arbeitskreis_id: string
+          _erledigt_am?: string
+          _id: string
+          _tenant_id: string
+        }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_frist_save: {
+        Args: {
+          _arbeitskreis_id: string
+          _bezeichnung: string
+          _faellig_am: string
+          _frist_art: string
+          _id?: string
+          _notiz?: string
+          _tenant_id: string
+          _thema_id?: string
+          _verantwortlich_user_id?: string
+          _verknuepfung_id?: string
+        }
+        Returns: string
+      }
+      fraktion_arbeitskreis_link_delete: {
+        Args: { _arbeitskreis_id: string; _id: string; _tenant_id: string }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_link_save: {
+        Args: {
+          _arbeitskreis_id: string
+          _bezeichnung: string
+          _id?: string
+          _notiz?: string
+          _tenant_id: string
+          _ziel_art: string
+          _ziel_id?: string
+          _ziel_key?: string
+        }
+        Returns: string
+      }
+      fraktion_arbeitskreis_mitglied_set: {
+        Args: {
+          _active?: boolean
+          _arbeitskreis_id: string
+          _rolle: string
+          _tenant_id: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_overview: {
+        Args: { _tenant_id: string }
+        Returns: Json
+      }
+      fraktion_arbeitskreis_save: {
+        Args: {
+          _beschreibung?: string
+          _id?: string
+          _is_active?: boolean
+          _name: string
+          _tenant_id: string
+        }
+        Returns: string
+      }
+      fraktion_arbeitskreis_sprecher_set: {
+        Args: {
+          _arbeitskreis_id: string
+          _tenant_id: string
+          _thema_id: string
+          _user_id?: string
+        }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_thema_delete: {
+        Args: { _arbeitskreis_id: string; _id: string; _tenant_id: string }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_thema_save: {
+        Args: {
+          _arbeitskreis_id: string
+          _beschreibung?: string
+          _bezeichnung: string
+          _id?: string
+          _sort_order?: number
+          _tenant_id: string
+        }
+        Returns: string
+      }
+      fraktion_arbeitskreis_wiedervorlage_erledigen: {
+        Args: {
+          _arbeitskreis_id: string
+          _erledigt?: boolean
+          _id: string
+          _tenant_id: string
+        }
+        Returns: undefined
+      }
+      fraktion_arbeitskreis_wiedervorlage_set: {
+        Args: {
+          _arbeitskreis_id: string
+          _faellig_am: string
+          _id?: string
+          _notiz?: string
+          _tenant_id: string
+          _thema_id?: string
+          _verknuepfung_id?: string
+        }
+        Returns: string
+      }
+      fraktion_arbeitskreis_zustaendigkeit_set: {
+        Args: {
+          _active?: boolean
+          _arbeitskreis_id: string
+          _rolle: string
+          _tenant_id: string
+          _thema_id?: string
+          _user_id: string
+          _verknuepfung_id?: string
+        }
+        Returns: undefined
+      }
+      fraktion_berater_entscheidung_verknuepfen: {
+        Args: { _decision_id: string; _tenant_id: string; _vorgang_id: string }
+        Returns: Json
+      }
+      fraktion_berater_entwurf_feststellen: {
+        Args: { _entwurf_id: string; _tenant_id: string; _vorgang_id: string }
+        Returns: Json
+      }
+      fraktion_berater_entwurf_save: {
+        Args: { _tenant_id: string; _text: string; _vorgang_id: string }
+        Returns: Json
+      }
+      fraktion_berater_overview: { Args: { _tenant_id: string }; Returns: Json }
+      fraktion_berater_save: {
+        Args: {
+          _dossier_id: string
+          _id?: string
+          _parlis_referenz?: string
+          _rechtsakt_id?: string
+          _tenant_id: string
+          _titel: string
+        }
+        Returns: string
+      }
+      fraktion_berater_veroeffentlichen: {
+        Args: {
+          _body: string
+          _idempotency_key: string
+          _recipient_tenant_ids: string[]
+          _tenant_id: string
+          _text_bestaetigt: boolean
+          _titel: string
+          _vorgang_id: string
+        }
+        Returns: Json
+      }
+      fraktion_decision_capabilities: {
+        Args: { p_tenant_id: string }
+        Returns: Json
+      }
+      fraktion_fachvermerk_archivieren: {
+        Args: { _tenant_id: string; _vermerk_id: string }
+        Returns: undefined
+      }
+      fraktion_fachvermerk_freigabe_widerrufen: {
+        Args: { _grund: string; _id: string; _tenant_id: string }
+        Returns: undefined
+      }
+      fraktion_fachvermerk_freigeben: {
+        Args: {
+          _empfaenger_tenant_ids: string[]
+          _notiz?: string
+          _tenant_id: string
+          _vermerk_id: string
+        }
+        Returns: Json
+      }
+      fraktion_fachvermerk_overview: {
+        Args: { _tenant_id: string }
+        Returns: Json
+      }
+      fraktion_fachvermerk_pruefen: {
+        Args: {
+          _ergebnis: string
+          _hinweis?: string
+          _tenant_id: string
+          _vermerk_id: string
+        }
+        Returns: string
+      }
+      fraktion_fachvermerk_quelle_delete: {
+        Args: { _id: string; _tenant_id: string; _vermerk_id: string }
+        Returns: undefined
+      }
+      fraktion_fachvermerk_quelle_save: {
+        Args: {
+          _art: string
+          _extern_url?: string
+          _id?: string
+          _label: string
+          _locator?: string
+          _ref_id?: string
+          _tenant_id: string
+          _vermerk_id: string
+        }
+        Returns: string
+      }
+      fraktion_fachvermerk_save: {
+        Args: {
+          _act_id?: string
+          _art: string
+          _dossier_id?: string
+          _id?: string
+          _provision_id?: string
+          _tenant_id: string
+          _titel: string
+          _zusammenfassung?: string
+        }
+        Returns: string
+      }
+      fraktion_fachvermerk_version_save: {
+        Args: {
+          _aenderung?: string
+          _body: string
+          _tenant_id: string
+          _titel?: string
+          _vermerk_id: string
+        }
+        Returns: number
       }
       generate_current_year_stats: {
         Args: { p_tenant_id: string }
@@ -26085,6 +26264,47 @@ export type Database = {
           status: string
           workload: number
         }[]
+      }
+      get_fraktion_decision_version: {
+        Args: { p_decision_id: string; p_tenant_id: string }
+        Returns: Json
+      }
+      adopt_fraktion_decision_task: {
+        Args: { _faellig_am?: string; _idempotency_key: string; _package_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      fraktion_decision_umsetzung_save: {
+        Args: { _bezeichnung: string; _decision_id: string; _faellig_am?: string; _id?: string; _notiz?: string; _status?: string; _tenant_id: string; _verantwortlich_user_id?: string }
+        Returns: string
+      }
+      get_fraktion_decision_register: {
+        Args: { p_bereich?: string; p_cursor?: string; p_filter?: Json; p_limit?: number; p_search?: string; p_tenant_id: string }
+        Returns: Json
+      }
+      get_fraktion_decision_start_overview: {
+        Args: { p_tenant_id: string }
+        Returns: Json
+      }
+      list_fraktion_decision_adoptions: {
+        Args: { _decision_ids?: string[]; _tenant_id: string }
+        Returns: Json
+      }
+      get_fraktion_decision_versions: {
+        Args: { p_decision_ids: string[]; p_tenant_id: string }
+        Returns: {
+          content_hash: string
+          decision_id: string
+          draft_version: Json
+          procedure_kind: string
+        }[]
+      }
+      get_fraktion_exchange_audit: {
+        Args: { _package_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      get_fraktion_exchange_package: {
+        Args: { _package_id: string; _tenant_id: string }
+        Returns: Json
       }
       get_globally_shared_user_ids: {
         Args: { _user_id: string }
@@ -27063,6 +27283,24 @@ export type Database = {
           total_count: number
         }[]
       }
+      law_fraktion_note_delete: {
+        Args: { p_act: string; p_provision: string; p_tenant: string }
+        Returns: boolean
+      }
+      law_fraktion_note_get: {
+        Args: { p_act: string; p_provision: string; p_tenant: string }
+        Returns: Json
+      }
+      law_fraktion_note_save: {
+        Args: {
+          p_act: string
+          p_body: string
+          p_expected_revision?: number
+          p_provision: string
+          p_tenant: string
+        }
+        Returns: Json
+      }
       law_knowledge_list: {
         Args: {
           p_law: string
@@ -27082,6 +27320,41 @@ export type Database = {
           verified_count: number
           visible_count: number
         }[]
+      }
+      law_knowledge_ordering_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
+      law_private_note_carry: {
+        Args: { p_note: string; p_target_version: string; p_tenant: string }
+        Returns: Json
+      }
+      law_private_note_delete: {
+        Args: { p_note: string; p_tenant: string }
+        Returns: boolean
+      }
+      law_private_note_save: {
+        Args: {
+          p_act: string
+          p_body: string
+          p_expected_revision?: number
+          p_highlight?: string
+          p_note?: string
+          p_paragraph?: string
+          p_provision: string
+          p_tenant: string
+          p_version?: string
+        }
+        Returns: Json
+      }
+      law_private_notes_list: {
+        Args: {
+          p_act: string
+          p_provision: string
+          p_tenant: string
+          p_version?: string
+        }
+        Returns: Json
       }
       law_proceeding_link_create: {
         Args: {
@@ -27171,57 +27444,72 @@ export type Database = {
         Returns: Json
       }
       law_proceedings_selftest: { Args: { p_tenant: string }; Returns: Json }
-      law_fraktion_note_delete: {
-        Args: { p_act: string; p_provision: string; p_tenant: string }
-        Returns: boolean
+      law_provision_knowledge_counts: {
+        Args: { p_law: string; p_tenant: string }
+        Returns: {
+          open_count: number
+          provision_id: string
+          visible_count: number
+        }[]
       }
-      law_fraktion_note_get: {
-        Args: { p_act: string; p_provision: string; p_tenant: string }
-        Returns: Json
-      }
-      law_fraktion_note_save: {
+      law_provision_knowledge_list: {
         Args: {
-          p_act: string
-          p_body: string
-          p_expected_revision?: number
+          p_law: string
+          p_limit?: number
           p_provision: string
           p_tenant: string
+          p_version?: string
         }
-        Returns: Json
+        Returns: {
+          items: Json
+          no_version_count: number
+          other_count: number
+          selected_count: number
+        }[]
       }
-      law_private_note_carry: {
-        Args: { p_note: string; p_target_version: string; p_tenant: string }
-        Returns: Json
-      }
-      law_private_note_delete: {
+      law_provision_note_delete: {
         Args: { p_note: string; p_tenant: string }
         Returns: boolean
       }
-      law_private_note_save: {
-        Args: {
-          p_act: string
-          p_body: string
-          p_expected_revision?: number
-          p_highlight?: string
-          p_note?: string
-          p_paragraph?: string
-          p_provision: string
-          p_tenant: string
-          p_version?: string
-        }
-        Returns: Json
-      }
-      law_private_notes_list: {
-        Args: {
-          p_act: string
-          p_provision: string
-          p_tenant: string
-          p_version?: string
-        }
-        Returns: Json
-      }
       law_provision_note_history_list: {
         Args: { p_limit?: number; p_note: string; p_tenant: string }
+        Returns: Json
+      }
+      law_provision_note_save:
+        | {
+            Args: {
+              p_act: string
+              p_body?: string
+              p_expected_revision?: number
+              p_note?: string
+              p_provision: string
+              p_question?: string
+              p_tenant: string
+              p_version?: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_act: string
+              p_body: string
+              p_expected_revision: number
+              p_note: string
+              p_paragraph: string
+              p_provision: string
+              p_question: string
+              p_tenant: string
+              p_version: string
+            }
+            Returns: Json
+          }
+      law_provision_notes_list: {
+        Args: {
+          p_act: string
+          p_provision: string
+          p_tenant: string
+          p_version?: string
+        }
         Returns: Json
       }
       law_provision_tasks_list: {
@@ -27254,7 +27542,11 @@ export type Database = {
         Returns: Json
       }
       law_text_highlight_carry: {
-        Args: { p_highlight: string; p_target_version: string; p_tenant: string }
+        Args: {
+          p_highlight: string
+          p_target_version: string
+          p_tenant: string
+        }
         Returns: Json
       }
       law_text_highlight_delete: {
@@ -27275,56 +27567,6 @@ export type Database = {
         Returns: Json
       }
       law_text_highlights_list: {
-        Args: {
-          p_act: string
-          p_provision: string
-          p_tenant: string
-          p_version?: string
-        }
-        Returns: Json
-      }
-      law_provision_knowledge_counts: {
-        Args: { p_law: string; p_tenant: string }
-        Returns: {
-          open_count: number
-          provision_id: string
-          visible_count: number
-        }[]
-      }
-      law_provision_knowledge_list: {
-        Args: {
-          p_law: string
-          p_limit?: number
-          p_provision: string
-          p_tenant: string
-          p_version?: string
-        }
-        Returns: {
-          items: Json
-          no_version_count: number
-          other_count: number
-          selected_count: number
-        }[]
-      }
-      law_provision_note_delete: {
-        Args: { p_note: string; p_tenant: string }
-        Returns: boolean
-      }
-      law_provision_note_save: {
-        Args: {
-          p_act: string
-          p_body?: string
-          p_expected_revision?: number
-          p_note?: string
-          p_paragraph?: string
-          p_provision: string
-          p_question?: string
-          p_tenant: string
-          p_version?: string
-        }
-        Returns: Json
-      }
-      law_provision_notes_list: {
         Args: {
           p_act: string
           p_provision: string
@@ -27552,72 +27794,6 @@ export type Database = {
         }
       }
       legal_act_version_read: { Args: { p_version: string }; Returns: Json }
-      legal_fulltext_search: {
-        Args: { p_cursor?: string | null; p_limit?: number; p_query: string }
-        Returns: Json
-      }
-      legal_norm_lookup: {
-        Args: { p_limit?: number; p_query: string }
-        Returns: Json
-      }
-      legal_norm_view_record: { Args: { p_provision: string }; Returns: Json }
-      legal_corpus_quality_dashboard: {
-        Args: { p_days?: number }
-        Returns: Json
-      }
-      legal_import_conflicts_scan: { Args: never; Returns: Json }
-      legal_import_conflicts_list: {
-        Args: { p_limit?: number; p_offset?: number; p_status?: string | null }
-        Returns: Json
-      }
-      legal_import_conflict_update: {
-        Args: {
-          p_assignee?: string | null
-          p_conflict: string
-          p_expected_revision?: number | null
-          p_note?: string | null
-          p_status: string
-        }
-        Returns: Json
-      }
-      legal_search_fold: { Args: { p_value: string }; Returns: string }
-      legal_search_history_clear: {
-        Args: { p_tenant: string }
-        Returns: Json
-      }
-      legal_search_history_delete: {
-        Args: { p_history: string; p_tenant: string }
-        Returns: Json
-      }
-      legal_search_history_list: {
-        Args: { p_limit?: number; p_tenant: string }
-        Returns: Json
-      }
-      legal_search_history_record: {
-        Args: {
-          p_kind?: string
-          p_query: string
-          p_result_count?: number
-          p_tenant: string
-        }
-        Returns: Json
-      }
-      legal_search_norm_number: { Args: { p_label: string }; Returns: string }
-      legal_search_parse_norm: { Args: { p_query: string }; Returns: Json }
-      legal_search_suggest: {
-        Args: { p_limit?: number; p_query: string }
-        Returns: Json
-      }
-      legal_watch_set: {
-        Args: {
-          p_legal_act?: string | null
-          p_tenant: string
-          p_topic?: string | null
-          p_watch?: boolean
-        }
-        Returns: Json
-      }
-      legal_watchlist_list: { Args: { p_tenant: string }; Returns: Json }
       legal_admin_provision_hash: {
         Args: { p_heading: string; p_label: string; p_text_content: string }
         Returns: string
@@ -27626,6 +27802,14 @@ export type Database = {
       legal_corpus_admin_act: { Args: { p_act: string }; Returns: Json }
       legal_corpus_admin_act_archive: {
         Args: { p_act: string; p_reason: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_delete: {
+        Args: {
+          p_acknowledge_usage?: boolean
+          p_act: string
+          p_revision: number
+        }
         Returns: Json
       }
       legal_corpus_admin_act_purge: {
@@ -27637,6 +27821,14 @@ export type Database = {
         Returns: Json
       }
       legal_corpus_admin_act_restore: {
+        Args: { p_act: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_soft_delete: {
+        Args: { p_act: string; p_reason: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_soft_delete_restore: {
         Args: { p_act: string; p_revision: number }
         Returns: Json
       }
@@ -27779,7 +27971,38 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      legal_corpus_quality_dashboard: {
+        Args: { p_days?: number }
+        Returns: Json
+      }
       legal_corpus_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
+      legal_fulltext_search: {
+        Args: { p_cursor?: string | null; p_limit?: number; p_query: string }
+        Returns: {
+          fuzzy: boolean
+          items: Json
+          next_cursor: string
+          total_count: number
+        }[]
+      }
+      legal_import_conflict_update: {
+        Args: {
+          p_assignee?: string
+          p_conflict: string
+          p_expected_revision?: number
+          p_note?: string
+          p_status: string
+        }
+        Returns: Json
+      }
+      legal_import_conflicts_list: {
+        Args: { p_limit?: number; p_offset?: number; p_status?: string }
+        Returns: Json
+      }
+      legal_import_conflicts_scan: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       legal_import_count_provisions: {
         Args: { p_provisions: Json }
         Returns: number
@@ -27843,6 +28066,11 @@ export type Database = {
         Args: { p_path: string; p_value: Json }
         Returns: undefined
       }
+      legal_norm_lookup: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: Json
+      }
+      legal_norm_view_record: { Args: { p_provision: string }; Returns: Json }
       legal_provision_create: {
         Args: {
           p_act: string
@@ -27906,7 +28134,7 @@ export type Database = {
           provenance: NonNullable<Json>
           provision_id: string
           revision: number
-          search_text: string
+          search_text: string | null
           search_vector: unknown
           sort_order: number
           source_document_id: string | null
@@ -27931,6 +28159,49 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      legal_search_fold: { Args: { p_value: string }; Returns: string }
+      legal_search_history_clear: { Args: { p_tenant: string }; Returns: Json }
+      legal_search_history_delete: {
+        Args: { p_history: string; p_tenant: string }
+        Returns: Json
+      }
+      legal_search_history_list: {
+        Args: { p_limit?: number; p_tenant: string }
+        Returns: Json
+      }
+      legal_search_history_record: {
+        Args: {
+          p_kind?: string
+          p_query: string
+          p_result_count?: number
+          p_tenant: string
+        }
+        Returns: Json
+      }
+      legal_search_norm_number: { Args: { p_label: string }; Returns: string }
+      legal_search_paragraph_text: {
+        Args: { p_paragraphs: Json }
+        Returns: string
+      }
+      legal_search_parse_norm: { Args: { p_query: string }; Returns: Json }
+      legal_search_plain_text: {
+        Args: { p_format?: string; p_text: string }
+        Returns: string
+      }
+      legal_search_suggest: {
+        Args: { p_limit?: number; p_query: string }
+        Returns: Json
+      }
+      legal_search_vector: {
+        Args: {
+          p_format: string
+          p_heading: string
+          p_label: string
+          p_paragraphs: Json
+          p_text: string
+        }
+        Returns: unknown
+      }
       legal_source_document_record: {
         Args: {
           p_act_canonical_key?: string
@@ -27949,6 +28220,16 @@ export type Database = {
         }
         Returns: Json
       }
+      legal_watch_set: {
+        Args: {
+          p_legal_act?: string
+          p_tenant: string
+          p_topic?: string
+          p_watch?: boolean
+        }
+        Returns: Json
+      }
+      legal_watchlist_list: { Args: { p_tenant: string }; Returns: Json }
       legislative_memory_selftest: { Args: { p_tenant: string }; Returns: Json }
       letter_cover_assignments: {
         Args: {
@@ -28028,8 +28309,25 @@ export type Database = {
         Args: { selected_period?: string }
         Returns: Json
       }
+      list_decision_profiles: {
+        Args: { p_tenant_id: string; p_user_ids?: string[] }
+        Returns: {
+          avatar_url: string
+          badge_color: string
+          display_name: string
+          user_id: string
+        }[]
+      }
       list_election_history_deputies: {
         Args: { page_offset?: number; search_text?: string }
+        Returns: Json
+      }
+      list_fraktion_exchange_packages: {
+        Args: { _query?: string; _tenant_id: string }
+        Returns: Json
+      }
+      list_fraktion_exchange_partners: {
+        Args: { _tenant_id: string }
         Returns: Json
       }
       list_office_debriefs: {
@@ -28039,48 +28337,10 @@ export type Database = {
       list_office_profiles: {
         Args: { p_tenant_id: string; p_user_ids?: string[] }
         Returns: {
-          avatar_url: string | null
-          badge_color: string | null
-          display_name: string | null
+          avatar_url: string
+          badge_color: string
+          display_name: string
           user_id: string
-        }[]
-      }
-      list_decision_profiles: {
-        Args: { p_tenant_id: string; p_user_ids?: string[] }
-        Returns: {
-          avatar_url: string | null
-          badge_color: string | null
-          display_name: string | null
-          user_id: string
-        }[]
-      }
-      adopt_fraktion_decision_task: {
-        Args: { _faellig_am?: string; _idempotency_key: string; _package_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      fraktion_decision_umsetzung_save: {
-        Args: { _bezeichnung: string; _decision_id: string; _faellig_am?: string; _id?: string; _notiz?: string; _status?: string; _tenant_id: string; _verantwortlich_user_id?: string }
-        Returns: string
-      }
-      get_fraktion_decision_register: {
-        Args: { p_bereich?: string; p_cursor?: string; p_filter?: Json; p_limit?: number; p_search?: string; p_tenant_id: string }
-        Returns: Json
-      }
-      get_fraktion_decision_start_overview: {
-        Args: { p_tenant_id: string }
-        Returns: Json
-      }
-      list_fraktion_decision_adoptions: {
-        Args: { _decision_ids?: string[]; _tenant_id: string }
-        Returns: Json
-      }
-      get_fraktion_decision_versions: {
-        Args: { p_tenant_id: string; p_decision_ids?: string[] }
-        Returns: {
-          content_hash: string
-          decision_id: string
-          draft_version: Json
-          procedure_kind: string
         }[]
       }
       list_private_calendar_appointments: {
@@ -28359,16 +28619,6 @@ export type Database = {
         Args: { _limit?: number; _tenant?: string }
         Returns: Json
       }
-      provision_fraktion_user: {
-        Args: {
-          p_actor_id: string
-          p_user_id: string
-          p_tenant_id: string
-          p_role: string
-          p_display_name: string
-        }
-        Returns: undefined
-      }
       provision_fraktion_tenant: {
         Args: {
           p_app_settings: Json
@@ -28378,12 +28628,45 @@ export type Database = {
         }
         Returns: string
       }
+      provision_fraktion_user: {
+        Args: {
+          p_actor_id: string
+          p_display_name: string
+          p_role: string
+          p_tenant_id: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      provision_tenant_request: {
+        Args: {
+          p_actor_id: string
+          p_batches?: Json
+          p_input: Json
+          p_request_id: string
+        }
+        Returns: Json
+      }
       prune_quick_note_versions: {
         Args: { p_days?: number; p_keep?: number; p_limit?: number }
         Returns: number
       }
-      provision_tenant_request: {
-        Args: { p_actor_id: string; p_batches?: Json; p_input: Json; p_request_id: string }
+      publish_fraktion_exchange_package: {
+        Args: {
+          _body: string
+          _decision_date?: string
+          _decision_outcome?: string
+          _id: string
+          _idempotency_key: string
+          _metadata?: Json
+          _package_type: string
+          _recipient_tenant_id: string
+          _reply_to_package_id?: string
+          _response_deadline?: string
+          _source_tenant_id: string
+          _supersedes_id?: string
+          _title: string
+        }
         Returns: Json
       }
       purge_case_item_timeline: {
@@ -28711,7 +28994,7 @@ export type Database = {
       respond_to_decision:
         | {
             Args: {
-              _comment?: string | null
+              _comment?: string
               _decision_id: string
               _response_type: string
             }
@@ -28719,7 +29002,7 @@ export type Database = {
           }
         | {
             Args: {
-              _comment: string | null
+              _comment: string
               _decision_id: string
               _response_type: string
               _tenant_id: string
@@ -28766,6 +29049,10 @@ export type Database = {
       revoke_decision_participant_token: {
         Args: { _participant_id: string }
         Returns: string
+      }
+      revoke_fraktion_exchange_package: {
+        Args: { _package_id: string; _reason: string; _tenant_id: string }
+        Returns: Json
       }
       run_data_lint: {
         Args: { _tenant_id: string }
@@ -28863,18 +29150,21 @@ export type Database = {
         }
         Returns: string
       }
+      // p_title, p_base_revision und p_color sind NULL-fähig: private.save_quick_note schreibt
+      // sie beim Anlegen direkt in die nullable Spalten quick_notes.title/color, vergleicht den
+      // Titel per IS DISTINCT FROM und ignoriert p_base_revision im Create-Zweig.
       save_quick_note: {
         Args: {
           p_actor_id: string
-          p_base_revision: number
-          p_color: string
+          p_base_revision: number | null
+          p_color: string | null
           p_content: string
           p_create: boolean
           p_is_pinned: boolean
           p_note_id: string
           p_operation_id: string
           p_tenant_id: string
-          p_title: string
+          p_title: string | null
         }
         Returns: Json
       }
@@ -29320,13 +29610,13 @@ export type Database = {
       }
       withdraw_decision_response:
         | {
-            Args: { _decision_id: string; _participant_id?: string | null }
+            Args: { _decision_id: string; _participant_id?: string }
             Returns: Json
           }
         | {
             Args: {
               _decision_id: string
-              _participant_id: string | null
+              _participant_id: string
               _tenant_id: string
             }
             Returns: Json

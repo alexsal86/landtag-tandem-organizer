@@ -78,9 +78,11 @@ export async function sendWrite(scope: NoteScope, write: NoteWrite, signal?: Abo
   }
   let request = supabase.rpc("save_quick_note", {
     p_actor_id: scope.userId, p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
-    p_title: write.title ?? "", p_content: write.content, p_create: write.kind === "create",
-    p_base_revision: write.baseRevision ?? 0,
-    p_color: write.color ?? "#3b82f6", p_is_pinned: write.isPinned ?? false,
+    p_title: write.title, p_content: write.content, p_create: write.kind === "create",
+    // PostgREST verlangt jeden Parameter ohne SQL-Standardwert. Beim Anlegen gibt es
+    // keinen Basisstand (die Datenbank ignoriert ihn im Create-Zweig), beim Bearbeiten ist er gesetzt.
+    p_base_revision: write.baseRevision ?? null,
+    p_color: write.color ?? null, p_is_pinned: write.isPinned ?? false,
   });
   if (signal) request = request.abortSignal(signal);
   const { data, error } = await request;

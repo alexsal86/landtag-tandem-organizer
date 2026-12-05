@@ -21,7 +21,16 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks.supabase }));
 
-import { archiveAdminAct, getAdminActUsage, getAdminSources, purgeAdminAct, restoreAdminAct, unpublishAdminVersion } from "../api";
+import {
+  archiveAdminAct,
+  getAdminActUsage,
+  getAdminSources,
+  purgeAdminAct,
+  restoreAdminAct,
+  restoreSoftDeletedAdminAct,
+  softDeleteAdminAct,
+  unpublishAdminVersion,
+} from "../api";
 
 describe("legal-admin api", () => {
   it("ruft supabase.rpc gebunden auf und verliert this.rest nicht", async () => {
@@ -87,17 +96,74 @@ describe("legal-admin api", () => {
         proceedings: 0,
         provision_notes: 2,
         faction_notes: 1,
+        text_highlights: 3,
+        private_notes: 2,
+        task_links: 1,
+        watchlist: 4,
       },
       error: null,
     });
 
     await expect(
       purgeAdminAct("11111111-1111-4111-8111-111111111111", 5, true),
-    ).resolves.toMatchObject({ provision_notes: 2, faction_notes: 1, links_released: 1 });
+    ).resolves.toMatchObject({
+      provision_notes: 2,
+      faction_notes: 1,
+      links_released: 1,
+      text_highlights: 3,
+      private_notes: 2,
+      task_links: 1,
+      watchlist: 4,
+    });
     expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_purge", {
       p_act: "11111111-1111-4111-8111-111111111111",
       p_revision: 5,
       p_acknowledge_usage: true,
+    });
+  });
+
+  it("blendet per Soft Delete nur aus und hebt den Soft Delete wieder auf", async () => {
+    mocks.inner.mockResolvedValueOnce({
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        canonical_key: "land/test",
+        title: "Testgesetz",
+        deleted_at: "2026-01-02T00:00:00Z",
+        deleted_by: "33333333-3333-4333-8333-333333333333",
+        delete_reason: "Nur ausblenden",
+        archived_at: "2026-01-02T00:00:00Z",
+        revision: 6,
+        text_highlights: 2,
+        private_notes: 1,
+        task_links: 0,
+        watchlist: 3,
+      },
+      error: null,
+    });
+
+    await expect(
+      softDeleteAdminAct("11111111-1111-4111-8111-111111111111", 5, "Nur ausblenden"),
+    ).resolves.toMatchObject({ revision: 6, text_highlights: 2, watchlist: 3 });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_soft_delete", {
+      p_act: "11111111-1111-4111-8111-111111111111",
+      p_revision: 5,
+      p_reason: "Nur ausblenden",
+    });
+
+    mocks.inner.mockResolvedValueOnce({
+      data: { id: "11111111-1111-4111-8111-111111111111", deleted_at: null, revision: 7 },
+      error: null,
+    });
+    await expect(
+      restoreSoftDeletedAdminAct("11111111-1111-4111-8111-111111111111", 6),
+    ).resolves.toEqual({
+      id: "11111111-1111-4111-8111-111111111111",
+      deleted_at: null,
+      revision: 7,
+    });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_soft_delete_restore", {
+      p_act: "11111111-1111-4111-8111-111111111111",
+      p_revision: 6,
     });
   });
 
@@ -111,6 +177,10 @@ describe("legal-admin api", () => {
         proceedings: 1,
         provision_notes: 2,
         faction_notes: 1,
+        text_highlights: 3,
+        private_notes: 2,
+        task_links: 1,
+        watchlist: 4,
       },
       error: null,
     });
@@ -122,6 +192,10 @@ describe("legal-admin api", () => {
       comments: 1,
       provision_notes: 2,
       faction_notes: 1,
+      text_highlights: 3,
+      private_notes: 2,
+      task_links: 1,
+      watchlist: 4,
     });
     expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_usage", {
       p_act: "11111111-1111-4111-8111-111111111111",

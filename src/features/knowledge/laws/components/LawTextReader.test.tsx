@@ -911,6 +911,37 @@ it("ordnet bestehendes Wissen mit derselben Norm und Fassung vor", () => {
   });
 });
 
+it("belegt den Suchbegriff eines geöffneten Volltexttreffers vor", () => {
+  const { container } = renderReader({
+    params: new URLSearchParams("suche=Schulrecht"),
+  });
+
+  expect(container.querySelector("#law-text-search")).toHaveValue("Schulrecht");
+  expect(screen.getByText("1 Treffer im Wortlaut")).toBeInTheDocument();
+});
+
+it("springt den Absatz-Anker einer Fundstelle beim Laden an", () => {
+  const scrollIntoView = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  window.location.hash = "#law-abs-2";
+
+  try {
+    renderReader({
+      params: new URLSearchParams("norm=de-bw%2Ftest%2Fparagraph-1"),
+    });
+
+    const targets = scrollIntoView.mock.contexts.map(
+      (node) => (node as HTMLElement).id,
+    );
+    expect(targets).toContain("law-abs-2");
+  } finally {
+    window.location.hash = "";
+    if (original) HTMLElement.prototype.scrollIntoView = original;
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
+});
+
 it("öffnet das vorhandene Wissen und blendet Schreibaktionen ohne Berechtigung aus", () => {
   renderReader({ canWrite: false });
 

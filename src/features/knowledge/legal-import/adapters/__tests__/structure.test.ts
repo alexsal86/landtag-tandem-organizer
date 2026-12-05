@@ -51,6 +51,35 @@ describe("structure normalization", () => {
     expect(result.detectedShortTitle).toBe("SynthSchG");
   });
 
+  it("behält einen echten Bindestrich im Wortlaut und klebt ihn nicht", () => {
+    const result = normalizeStructure(
+      [
+        block("§ 1 Geltungsbereich"),
+        block("Dieses Gesetz gilt für Baden-"),
+        block("Württemberg."),
+      ],
+      options,
+    );
+    const provision = result.provisions[0];
+    expect(provision.text).toContain("für Baden-Württemberg.");
+    expect(provision.text).not.toContain("BadenWürttemberg");
+    expect(provision.text).not.toContain("Baden- Württemberg");
+  });
+
+  it("führt eine Worttrennung ohne Leerzeichen im Wortlaut zusammen", () => {
+    const result = normalizeStructure(
+      [
+        block("§ 2 Grundrecht"),
+        block("Die Verfassungsän-"),
+        block("derung bleibt vorbehalten."),
+      ],
+      options,
+    );
+    const provision = result.provisions[0];
+    expect(provision.text).toContain("Die Verfassungsänderung bleibt vorbehalten.");
+    expect(provision.text).not.toContain("Verfassungsän derung");
+  });
+
   it("unterstützt Artikelgliederungen anderer Rechtsordnungen", () => {
     const result = normalizeStructure(
       [

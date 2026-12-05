@@ -42,7 +42,7 @@ function FailedWrite({ write }: { write: NoteWrite }) {
   const { repository, sync } = useQuickNotesData();
   const description = describeNoteWrite(write);
 
-  if (write.status === "conflict") {
+  if (description.action === "rescue") {
     const localText = [stripHtml(write.title ?? ""), stripHtml(write.content)].filter(Boolean).join("\n\n");
     return (
       <ConflictResolutionBanner

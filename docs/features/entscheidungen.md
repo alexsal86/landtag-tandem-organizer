@@ -1708,6 +1708,7 @@ Jede Entscheidungs-RPC, jede Abfrage, jeder Cache-Key und jeder Realtime-Kanal i
 - src/hooks/useDashboardRealtime.ts
 - src/features/decisions/useDeputyDashboardDecisions.ts
 - src/features/decisions/usePersonalDecisionContexts.ts
+- src/features/decisions/usePersonalDecisionContexts.test.tsx
 - src/features/decisions/DecisionContextBadges.tsx
 - src/components/my-work/useTodayPriorityDecisions.ts
 - src/components/task-decisions/hooks/useDecisionOverviewData.ts
@@ -1844,7 +1845,7 @@ Zeigt laufende und abgeschlossene Beschlüsse mit Ergebnis, verbindlicher Fassun
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204009400_fraktion_beschlussregister.sql
+- supabase/migrations/20261204009800_fraktion_beschlussregister.sql
 - scripts/test-fraktion-register.mjs
 - src/features/selftest/scenarios/fraktion-startseite.ts
 - src/features/fraktion/registerModel.ts

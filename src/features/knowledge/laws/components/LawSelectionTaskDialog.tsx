@@ -106,8 +106,9 @@ export function LawSelectionTaskDialog({
           debugConsole.error("Error linking task to norm:", linkError);
         }
       }
+      let notificationDelivered = true;
       if (assignee && assignee !== user.id) {
-        await notifyTaskShared({
+        notificationDelivered = await notifyTaskShared({
           recipientUserId: assignee,
           senderName:
             profiles.find((profile) => profile.user_id === user.id)
@@ -117,7 +118,14 @@ export function LawSelectionTaskDialog({
           tenantId: currentTenant.id,
         });
       }
-      notify.success("Aufgabe erstellt");
+      if (notificationDelivered) {
+        notify.success("Aufgabe erstellt");
+      } else {
+        notify.warning("Aufgabe erstellt – Benachrichtigung fehlgeschlagen", {
+          description:
+            "Die Aufgabe wurde angelegt und zugewiesen, die zuständige Person wurde aber nicht benachrichtigt.",
+        });
+      }
       onCreated?.();
       onClose();
     } catch (error) {

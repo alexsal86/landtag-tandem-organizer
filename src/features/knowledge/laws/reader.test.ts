@@ -10,6 +10,7 @@ import {
   defaultLawTextVersion,
   findLawTextProvision,
   isLawTextVersionCurrent,
+  lawTextParagraphAnchor,
   lawTextPath,
   lawTextSnippet,
   lawTextVersionAtDate,
@@ -87,6 +88,7 @@ describe("law text reader rules", () => {
     expect(readLawTextUrl(params)).toEqual({
       versionId: "11111111-1111-4111-8111-111111111111",
       normKey: "de-bw/test/paragraph-1",
+      searchQuery: "",
     });
 
     const next = withLawTextUrlParams(params, {
@@ -106,6 +108,35 @@ describe("law text reader rules", () => {
     ).toBe(
       "/wissen/gesetze/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?reiter=gesetzestext&fassung=11111111-1111-4111-8111-111111111111&norm=de-bw%2Ftest%2Fparagraph-1",
     );
+    expect(
+      lawTextPath(
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        { versionId: null, normKey: "de-bw/test/paragraph-1" },
+        { searchQuery: "  Schulgesetz   BW " },
+      ),
+    ).toContain("suche=Schulgesetz+BW");
+    expect(
+      lawTextPath(
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        { versionId: null, normKey: null },
+        { searchQuery: "   " },
+      ),
+    ).not.toContain("suche=");
+  });
+
+  it("liest Suchbegriff und Absatz-Anker aus einer Fundstelle", () => {
+    expect(
+      readLawTextUrl(new URLSearchParams("suche=Schulgesetz%20BW")).searchQuery,
+    ).toBe("Schulgesetz BW");
+    expect(
+      readLawTextUrl(new URLSearchParams("suche=%01%02")).searchQuery,
+    ).toBe("");
+
+    expect(lawTextParagraphAnchor("#law-abs-2")).toBe("law-abs-2");
+    expect(lawTextParagraphAnchor("law-abs-2a")).toBe("law-abs-2a");
+    expect(lawTextParagraphAnchor("#law-text-selected-norm")).toBeNull();
+    expect(lawTextParagraphAnchor("#")).toBeNull();
+    expect(lawTextParagraphAnchor("#law-abs-2<script>")).toBeNull();
   });
 
   it("discards invalid IDs, control characters and foreign parameter values", () => {
@@ -113,7 +144,7 @@ describe("law text reader rules", () => {
       readLawTextUrl(
         new URLSearchParams("fassung=not-a-uuid&norm=UPPER%20CASE"),
       ),
-    ).toEqual({ versionId: null, normKey: null });
+    ).toEqual({ versionId: null, normKey: null, searchQuery: "" });
     expect(
       readLawTextUrl(
         new URLSearchParams("fassung=11111111-1111-4111-8111-111111111111&norm=%01"),
@@ -121,6 +152,7 @@ describe("law text reader rules", () => {
     ).toEqual({
       versionId: "11111111-1111-4111-8111-111111111111",
       normKey: null,
+      searchQuery: "",
     });
   });
 

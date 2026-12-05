@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-434 Tabellen, 645 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+434 Tabellen, 672 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 189 eingehende Verweise
+### `tenants` — 203 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -84,12 +84,17 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `expenses` | `tenant_id` |
 | `field_permissions` | `tenant_id` |
 | `fraktion_arbeitskreis_audit` | `tenant_id` |
+| `fraktion_arbeitskreis_fristen` | `tenant_id` |
 | `fraktion_arbeitskreis_mitglieder` | `tenant_id` |
 | `fraktion_arbeitskreis_sprecher` | `tenant_id` |
 | `fraktion_arbeitskreis_themen` | `tenant_id` |
+| `fraktion_arbeitskreis_verknuepfungen` | `tenant_id` |
+| `fraktion_arbeitskreis_wiedervorlagen` | `tenant_id` |
+| `fraktion_arbeitskreis_zustaendigkeiten` | `tenant_id` |
 | `fraktion_arbeitskreise` | `tenant_id` |
 | `fraktion_berater_audit` | `tenant_id` |
 | `fraktion_berater_entwuerfe` | `tenant_id` |
+| `fraktion_berater_runden` | `tenant_id` |
 | `fraktion_berater_veroeffentlichungen` | `recipient_tenant_id` |
 | `fraktion_berater_veroeffentlichungen` | `tenant_id` |
 | `fraktion_berater_vorgaenge` | `tenant_id` |
@@ -98,6 +103,15 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_decision_task_adoptions` | `decision_tenant_id` |
 | `fraktion_decision_task_adoptions` | `tenant_id` |
 | `fraktion_decision_umsetzung` | `tenant_id` |
+| `fraktion_exchange_packages` | `recipient_tenant_id` |
+| `fraktion_exchange_packages` | `source_tenant_id` |
+| `fraktion_fachvermerk_freigaben` | `empfaenger_tenant_id` |
+| `fraktion_fachvermerk_freigaben` | `tenant_id` |
+| `fraktion_fachvermerk_pruefungen` | `tenant_id` |
+| `fraktion_fachvermerk_quellen` | `tenant_id` |
+| `fraktion_fachvermerk_uebernahmen` | `buero_tenant_id` |
+| `fraktion_fachvermerk_uebernahmen` | `fraktion_tenant_id` |
+| `fraktion_fachvermerk_versionen` | `tenant_id` |
 | `fraktion_fachvermerke` | `tenant_id` |
 | `fundings` | `tenant_id` |
 | `habits` | `tenant_id` |
@@ -202,7 +216,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `user_tenant_memberships` | `tenant_id` |
 | `vacation_checklist_templates` | `tenant_id` |
 
-### `topics` — 25 eingehende Verweise
+### `topics` — 26 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -221,6 +235,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_document_topics` | `topic_id` |
 | `knowledge_question_topics` | `tenant_id`, `topic_id` |
 | `legal_act_topics` | `tenant_id`, `topic_id` |
+| `legal_watchlist` | `tenant_id`, `topic_id` |
 | `map_flag_topics` | `tenant_id`, `topic_id` |
 | `map_flag_topics` | `topic_id` |
 | `parlis_ministry_topics` | `tenant_id`, `topic_id` |
@@ -325,6 +340,27 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_question_sources` | `case_id` |
 | `task_decisions` | `case_file_id` |
 
+### `legal_acts` — 16 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `fraktion_berater_vorgaenge` | `rechtsakt_id` |
+| `fraktion_fachvermerke` | `act_id` |
+| `knowledge_law_links` | `legal_act_id` |
+| `law_catalog_pins` | `legal_act_id` |
+| `law_fraktion_notes` | `act_id` |
+| `law_private_notes` | `act_id` |
+| `law_proceedings` | `legal_act_id` |
+| `law_provision_notes` | `act_id` |
+| `law_task_links` | `act_id` |
+| `law_text_highlights` | `act_id` |
+| `legal_act_topics` | `legal_act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_import_conflicts` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+| `legal_watchlist` | `legal_act_id` |
+
 ### `appointments` — 15 eingehende Verweise
 
 | Von | Spalte |
@@ -344,26 +380,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `event_planning_dates` | `appointment_id` |
 | `starred_appointments` | `appointment_id` |
 | `task_decisions` | `appointment_id` |
-
-### `legal_acts` — 15 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `fraktion_berater_vorgaenge` | `rechtsakt_id` |
-| `knowledge_law_links` | `legal_act_id` |
-| `law_catalog_pins` | `legal_act_id` |
-| `law_fraktion_notes` | `act_id` |
-| `law_private_notes` | `act_id` |
-| `law_proceedings` | `legal_act_id` |
-| `law_provision_notes` | `act_id` |
-| `law_task_links` | `act_id` |
-| `law_text_highlights` | `act_id` |
-| `legal_act_topics` | `legal_act_id` |
-| `legal_act_versions` | `act_id` |
-| `legal_import_conflicts` | `act_id` |
-| `legal_import_runs` | `act_id` |
-| `legal_provisions` | `act_id` |
-| `legal_watchlist` | `legal_act_id` |
 
 ### `contacts` — 13 eingehende Verweise
 
@@ -465,6 +481,36 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` |
 | `law_provision_notes` | `tenant_id`, `question_id` |
 
+### `dossiers` — 10 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `dossier_entries` | `dossier_id` |
+| `dossier_links` | `dossier_id` |
+| `dossier_position_versions` | `dossier_id` |
+| `dossier_source_watchers` | `dossier_id` |
+| `dossier_stakeholders` | `dossier_id` |
+| `dossier_talking_points` | `dossier_id` |
+| `dossiers` | `parent_id` |
+| `facts` | `dossier_id` |
+| `fraktion_berater_vorgaenge` | `dossier_id` |
+| `fraktion_fachvermerke` | `dossier_id` |
+
+### `legal_provisions` — 10 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `fraktion_fachvermerke` | `act_id`, `provision_id` |
+| `knowledge_law_links` | `legal_provision_id` |
+| `law_fraktion_notes` | `act_id`, `provision_id` |
+| `law_private_notes` | `act_id`, `provision_id` |
+| `law_provision_notes` | `act_id`, `provision_id` |
+| `law_task_links` | `act_id`, `provision_id` |
+| `law_text_highlights` | `act_id`, `provision_id` |
+| `legal_norm_daily_views` | `provision_id` |
+| `legal_provision_versions` | `act_id`, `parent_provision_id` |
+| `legal_provision_versions` | `act_id`, `provision_id` |
+
 ### `case_items` — 9 eingehende Verweise
 
 | Von | Spalte |
@@ -493,34 +539,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `employee_hr_evidence` | `document_id` |
 | `knowledge_question_sources` | `document_id` |
 
-### `dossiers` — 9 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `dossier_entries` | `dossier_id` |
-| `dossier_links` | `dossier_id` |
-| `dossier_position_versions` | `dossier_id` |
-| `dossier_source_watchers` | `dossier_id` |
-| `dossier_stakeholders` | `dossier_id` |
-| `dossier_talking_points` | `dossier_id` |
-| `dossiers` | `parent_id` |
-| `facts` | `dossier_id` |
-| `fraktion_berater_vorgaenge` | `dossier_id` |
-
-### `legal_provisions` — 9 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `knowledge_law_links` | `legal_provision_id` |
-| `law_fraktion_notes` | `act_id`, `provision_id` |
-| `law_private_notes` | `act_id`, `provision_id` |
-| `law_provision_notes` | `act_id`, `provision_id` |
-| `law_task_links` | `act_id`, `provision_id` |
-| `law_text_highlights` | `act_id`, `provision_id` |
-| `legal_norm_daily_views` | `provision_id` |
-| `legal_provision_versions` | `act_id`, `parent_provision_id` |
-| `legal_provision_versions` | `act_id`, `provision_id` |
-
 ### `event_plannings` — 8 eingehende Verweise
 
 | Von | Spalte |
@@ -534,6 +552,19 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `event_planning_timeline_assignments` | `event_planning_id` |
 | `event_rsvps` | `event_planning_id` |
 
+### `legal_act_versions` — 8 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `law_private_notes` | `act_id`, `version_id` |
+| `law_provision_notes` | `act_id`, `version_id` |
+| `law_task_links` | `act_id`, `version_id` |
+| `law_text_highlights` | `act_id`, `version_id` |
+| `legal_import_conflicts` | `candidate_version_id` |
+| `legal_import_conflicts` | `version_id` |
+| `legal_import_runs` | `act_version_id` |
+| `legal_provision_versions` | `act_id`, `act_version_id` |
+
 ### `election_history_periods` — 7 eingehende Verweise
 
 | Von | Spalte |
@@ -546,17 +577,17 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_mandates` | `period_id` |
 | `election_history_state_lists` | `period_id` |
 
-### `legal_act_versions` — 7 eingehende Verweise
+### `fraktion_exchange_packages` — 7 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
-| `law_private_notes` | `act_id`, `version_id` |
-| `law_provision_notes` | `act_id`, `version_id` |
-| `law_text_highlights` | `act_id`, `version_id` |
-| `legal_import_conflicts` | `candidate_version_id` |
-| `legal_import_conflicts` | `version_id` |
-| `legal_import_runs` | `act_version_id` |
-| `legal_provision_versions` | `act_id`, `act_version_id` |
+| `fraktion_berater_veroeffentlichungen` | `package_id` |
+| `fraktion_berater_vorgaenge` | `package_id` |
+| `fraktion_decision_task_adoptions` | `package_id` |
+| `fraktion_exchange_deliveries` | `package_id` |
+| `fraktion_exchange_packages` | `reply_to_package_id` |
+| `fraktion_exchange_packages` | `root_package_id` |
+| `fraktion_exchange_packages` | `supersedes_id` |
 
 ### `appointment_polls` — 6 eingehende Verweise
 
@@ -674,6 +705,15 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `letter_comments` | `letter_id` |
 | `task_decisions` | `letter_id` |
 
+### `notifications` — 4 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `appointment_reminder_dispatches` | `notification_id` |
+| `decision_notification_email_dispatches` | `notification_id` |
+| `fraktion_exchange_deliveries` | `notification_id` |
+| `notification_deliveries` | `notification_id` |
+
 ### `quick_notes` — 4 eingehende Verweise
 
 | Von | Spalte |
@@ -741,13 +781,13 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_berater_runden` | `tenant_id`, `vorgang_id` |
 | `fraktion_berater_veroeffentlichungen` | `tenant_id`, `vorgang_id` |
 
-### `fraktion_exchange_packages` — 3 eingehende Verweise
+### `fraktion_fachvermerk_versionen` — 3 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
-| `fraktion_berater_veroeffentlichungen` | `package_id` |
-| `fraktion_berater_vorgaenge` | `package_id` |
-| `fraktion_decision_task_adoptions` | `package_id` |
+| `fraktion_fachvermerk_freigaben` | `tenant_id`, `version_id` |
+| `fraktion_fachvermerk_pruefungen` | `tenant_id`, `version_id` |
+| `fraktion_fachvermerk_quellen` | `tenant_id`, `version_id` |
 
 ### `leave_requests` — 3 eingehende Verweise
 
@@ -772,14 +812,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `ministry_history_entries` | `line_id` |
 | `ministry_history_links` | `predecessor_id` |
 | `ministry_history_links` | `successor_id` |
-
-### `notifications` — 3 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `appointment_reminder_dispatches` | `notification_id` |
-| `decision_notification_email_dispatches` | `notification_id` |
-| `notification_deliveries` | `notification_id` |
 
 ### `parliament_protocols` — 3 eingehende Verweise
 
@@ -1084,21 +1116,23 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_arbeitskreis_fristen` | `tenant_id`, `arbeitskreis_id`, `thema_id` | `fraktion_arbeitskreis_themen` |
 | `fraktion_arbeitskreis_fristen` | `tenant_id`, `arbeitskreis_id`, `verknuepfung_id` | `fraktion_arbeitskreis_verknuepfungen` |
 | `fraktion_arbeitskreis_fristen` | `tenant_id`, `arbeitskreis_id` | `fraktion_arbeitskreise` |
+| `fraktion_arbeitskreis_fristen` | `tenant_id` | `tenants` |
 | `fraktion_arbeitskreis_mitglieder` | `tenant_id`, `arbeitskreis_id` | `fraktion_arbeitskreise` |
 | `fraktion_arbeitskreis_mitglieder` | `tenant_id` | `tenants` |
-| `fraktion_arbeitskreis_mitglieder` | `user_id` | `users` |
 | `fraktion_arbeitskreis_sprecher` | `tenant_id`, `arbeitskreis_id`, `thema_id` | `fraktion_arbeitskreis_themen` |
 | `fraktion_arbeitskreis_sprecher` | `tenant_id` | `tenants` |
-| `fraktion_arbeitskreis_sprecher` | `user_id` | `users` |
 | `fraktion_arbeitskreis_themen` | `tenant_id`, `arbeitskreis_id` | `fraktion_arbeitskreise` |
 | `fraktion_arbeitskreis_themen` | `tenant_id` | `tenants` |
 | `fraktion_arbeitskreis_verknuepfungen` | `tenant_id`, `arbeitskreis_id` | `fraktion_arbeitskreise` |
+| `fraktion_arbeitskreis_verknuepfungen` | `tenant_id` | `tenants` |
 | `fraktion_arbeitskreis_wiedervorlagen` | `tenant_id`, `arbeitskreis_id`, `thema_id` | `fraktion_arbeitskreis_themen` |
 | `fraktion_arbeitskreis_wiedervorlagen` | `tenant_id`, `arbeitskreis_id`, `verknuepfung_id` | `fraktion_arbeitskreis_verknuepfungen` |
 | `fraktion_arbeitskreis_wiedervorlagen` | `tenant_id`, `arbeitskreis_id` | `fraktion_arbeitskreise` |
+| `fraktion_arbeitskreis_wiedervorlagen` | `tenant_id` | `tenants` |
 | `fraktion_arbeitskreis_zustaendigkeiten` | `tenant_id`, `arbeitskreis_id`, `thema_id` | `fraktion_arbeitskreis_themen` |
 | `fraktion_arbeitskreis_zustaendigkeiten` | `tenant_id`, `arbeitskreis_id`, `verknuepfung_id` | `fraktion_arbeitskreis_verknuepfungen` |
 | `fraktion_arbeitskreis_zustaendigkeiten` | `tenant_id`, `arbeitskreis_id` | `fraktion_arbeitskreise` |
+| `fraktion_arbeitskreis_zustaendigkeiten` | `tenant_id` | `tenants` |
 | `fraktion_arbeitskreise` | `tenant_id` | `tenants` |
 | `fraktion_berater_audit` | `tenant_id` | `tenants` |
 | `fraktion_berater_entwuerfe` | `tenant_id`, `vorgang_id` | `fraktion_berater_vorgaenge` |
@@ -1106,6 +1140,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_berater_runden` | `tenant_id`, `entwurf_id` | `fraktion_berater_entwuerfe` |
 | `fraktion_berater_runden` | `tenant_id`, `vorgang_id` | `fraktion_berater_vorgaenge` |
 | `fraktion_berater_runden` | `decision_id` | `task_decisions` |
+| `fraktion_berater_runden` | `tenant_id` | `tenants` |
 | `fraktion_berater_veroeffentlichungen` | `runde_id` | `fraktion_berater_runden` |
 | `fraktion_berater_veroeffentlichungen` | `tenant_id`, `vorgang_id` | `fraktion_berater_vorgaenge` |
 | `fraktion_berater_veroeffentlichungen` | `package_id` | `fraktion_exchange_packages` |
@@ -1125,6 +1160,28 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_decision_task_adoptions` | `tenant_id` | `tenants` |
 | `fraktion_decision_umsetzung` | `decision_id` | `task_decisions` |
 | `fraktion_decision_umsetzung` | `tenant_id` | `tenants` |
+| `fraktion_exchange_deliveries` | `package_id` | `fraktion_exchange_packages` |
+| `fraktion_exchange_deliveries` | `notification_id` | `notifications` |
+| `fraktion_exchange_packages` | `reply_to_package_id` | `fraktion_exchange_packages` |
+| `fraktion_exchange_packages` | `root_package_id` | `fraktion_exchange_packages` |
+| `fraktion_exchange_packages` | `supersedes_id` | `fraktion_exchange_packages` |
+| `fraktion_exchange_packages` | `recipient_tenant_id` | `tenants` |
+| `fraktion_exchange_packages` | `source_tenant_id` | `tenants` |
+| `fraktion_fachvermerk_freigaben` | `tenant_id`, `version_id` | `fraktion_fachvermerk_versionen` |
+| `fraktion_fachvermerk_freigaben` | `empfaenger_tenant_id` | `tenants` |
+| `fraktion_fachvermerk_freigaben` | `tenant_id` | `tenants` |
+| `fraktion_fachvermerk_pruefungen` | `tenant_id`, `version_id` | `fraktion_fachvermerk_versionen` |
+| `fraktion_fachvermerk_pruefungen` | `tenant_id` | `tenants` |
+| `fraktion_fachvermerk_quellen` | `tenant_id`, `version_id` | `fraktion_fachvermerk_versionen` |
+| `fraktion_fachvermerk_quellen` | `tenant_id` | `tenants` |
+| `fraktion_fachvermerk_uebernahmen` | `freigabe_id` | `fraktion_fachvermerk_freigaben` |
+| `fraktion_fachvermerk_uebernahmen` | `buero_tenant_id` | `tenants` |
+| `fraktion_fachvermerk_uebernahmen` | `fraktion_tenant_id` | `tenants` |
+| `fraktion_fachvermerk_versionen` | `tenant_id`, `vermerk_id` | `fraktion_fachvermerke` |
+| `fraktion_fachvermerk_versionen` | `tenant_id` | `tenants` |
+| `fraktion_fachvermerke` | `dossier_id` | `dossiers` |
+| `fraktion_fachvermerke` | `act_id` | `legal_acts` |
+| `fraktion_fachvermerke` | `act_id`, `provision_id` | `legal_provisions` |
 | `fraktion_fachvermerke` | `tenant_id` | `tenants` |
 | `funding_participants` | `contact_id` | `contacts` |
 | `funding_participants` | `funding_id` | `fundings` |
@@ -1204,6 +1261,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `law_provision_notes` | `act_id` | `legal_acts` |
 | `law_provision_notes` | `act_id`, `provision_id` | `legal_provisions` |
 | `law_provision_notes` | `tenant_id` | `tenants` |
+| `law_task_links` | `act_id`, `version_id` | `legal_act_versions` |
 | `law_task_links` | `act_id` | `legal_acts` |
 | `law_task_links` | `act_id`, `provision_id` | `legal_provisions` |
 | `law_task_links` | `task_id` | `tasks` |
@@ -1235,6 +1293,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `legal_source_documents` | `source_key` | `legal_sources` |
 | `legal_watchlist` | `legal_act_id` | `legal_acts` |
 | `legal_watchlist` | `tenant_id` | `tenants` |
+| `legal_watchlist` | `tenant_id`, `topic_id` | `topics` |
 | `letter_collaborators` | `letter_id` | `letters` |
 | `letter_comments` | `parent_comment_id` | `letter_comments` |
 | `letter_comments` | `letter_id` | `letters` |

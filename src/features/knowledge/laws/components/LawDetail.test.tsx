@@ -46,14 +46,14 @@ vi.mock("../hooks", () => ({
     isError: false,
   }),
   useLegalWatchlist: () => ({
-    data: { acts: [] },
+    data: { acts: [], topics: [] },
     isPending: false,
     isError: false,
   }),
   useLegalWatch: () => ({
+    mutate: vi.fn(),
     isPending: false,
     isError: false,
-    mutate: vi.fn(),
   }),
 }));
 

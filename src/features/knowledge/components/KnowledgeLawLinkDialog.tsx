@@ -176,6 +176,13 @@ export function KnowledgeLawLinkDialog({
                 autoFocus
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter in der Suche darf den Gesetzesbezug nicht speichern.
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }
+                }}
                 placeholder="Titel oder Abkürzung suchen …"
               />
               {(laws.isFetching || laws.debouncing) && (

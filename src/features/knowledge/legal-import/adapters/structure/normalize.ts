@@ -217,6 +217,8 @@ type MutableNode = {
   page: number | null;
   footnotes: string[];
   sortOrder: number;
+  /** Die zuletzt gepushte Zeile stammt aus dem Kopf-/Fußbereich. */
+  lastInMargin?: boolean;
 };
 
 const createNode = (kind: BlockKind, label: string, heading: string | null, page: number | null): MutableNode => ({
@@ -230,17 +232,34 @@ const createNode = (kind: BlockKind, label: string, heading: string | null, page
   sortOrder: 0,
 });
 
-const pushLine = (node: MutableNode, line: string): void => {
+/**
+ * Fügt zwei Zeilen zusammen: Eine Worttrennung wird ohne Leerzeichen
+ * zurückgeführt („Verfassungsän-“ + „derung“), ein echter Bindestrich bleibt
+ * bei großer Fortsetzung stehen („Baden-Württemberg“), sonst verbindet ein
+ * Leerzeichen. Dieselbe Regel gilt für PDF-Layout und Wortlaut — zwei Regeln
+ * klebten den Wortlaut wieder, den das Layout gerade bewahrt hatte.
+ */
+export const joinContinuation = (previous: string, next: string): string => {
+  if (!/\p{L}-$/u.test(previous)) return `${previous} ${next}`;
+  if (/^[a-zäöüß]/.test(next)) return `${previous.slice(0, -1)}${next}`;
+  return `${previous}${next}`;
+};
+
+/** Eine Zeile aus dem Kopf-/Fußbereich wird weder verbunden noch fortgesetzt. */
+const pushLine = (node: MutableNode, line: string, inMargin = false): void => {
   const normalized = normalizeWhitespace(line);
   if (!normalized) return;
-  if (node.lines.length > 0 && NUM_PARAGRAPH.test(normalized) === false) {
+  const joinable = !inMargin && node.lastInMargin !== true;
+  if (joinable && node.lines.length > 0 && NUM_PARAGRAPH.test(normalized) === false) {
     const previous = node.lines[node.lines.length - 1];
-    if (previous.endsWith("-")) {
-      node.lines[node.lines.length - 1] = `${previous.slice(0, -1)}${normalized}`;
+    if (/\p{L}-$/u.test(previous)) {
+      node.lines[node.lines.length - 1] = joinContinuation(previous, normalized);
+      node.lastInMargin = false;
       return;
     }
   }
   node.lines.push(normalized);
+  node.lastInMargin = inMargin;
 };
 
 export type NormalizeOptions = {
@@ -437,7 +456,7 @@ export const normalizeStructure = (blocks: readonly ExtractedBlock[], options: N
 
     if (kind === "text") {
       if (state.current) {
-        pushLine(state.current, text);
+        pushLine(state.current, text, block.margin === true);
       } else if (text && /^(Inkrafttreten|In Kraft|Gültig ab|Stand\b|Fundstelle|Verkündet|Ausgefertigt|Beschlossen|Quelle\b|In der Fassung|Neugefasst|Bekanntmachung)/i.test(text)) {
         annotations.push({ kind: "source_metadata", text, page: block.page ?? null });
       } else if (text) {

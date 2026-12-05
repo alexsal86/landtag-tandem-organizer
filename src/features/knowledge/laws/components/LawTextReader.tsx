@@ -48,6 +48,7 @@ import {
   findLawTextProvision,
   flattenLawTextTree,
   isLawTextVersionCurrent,
+  lawTextParagraphAnchor,
   lawTextPath,
   lawTextProvisionTitle,
   lawTextVersionAtDate,
@@ -379,7 +380,8 @@ export function LawTextReader({
     cutoffVersion?.id ??
     (cutoffDate ? null : fallbackVersion?.id ?? null);
   const versionDoc = useLegalActVersion(activeVersionId);
-  const [searchQuery, setSearchQuery] = useState("");
+  // Beim Öffnen eines Volltexttreffers ist der Suchbegriff bereits belegt.
+  const [searchQuery, setSearchQuery] = useState(urlState.searchQuery);
   const [tocOpen, setTocOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false);
@@ -660,6 +662,24 @@ export function LawTextReader({
     const node = document.getElementById("law-text-selected-norm");
     node?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }, [urlState.normKey, selectedProvision?.provision_id]);
+
+  // Absatz-Anker geteilter Fundstellen (#law-abs-2) springen beim Laden genau
+  // einmal an, damit eigenes Scrollen nicht überschrieben wird. Fehlt der
+  // Absatz in der geöffneten Norm, bleibt die Fundstelle ohne Sprung lesbar.
+  const scrolledAnchorRef = useRef<string | null>(null);
+  useEffect(() => {
+    const scrollToAnchor = () => {
+      const anchor = lawTextParagraphAnchor(window.location.hash);
+      if (!anchor || scrolledAnchorRef.current === anchor) return;
+      const node = document.getElementById(anchor);
+      if (!node) return;
+      scrolledAnchorRef.current = anchor;
+      node.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    };
+    scrollToAnchor();
+    window.addEventListener("hashchange", scrollToAnchor);
+    return () => window.removeEventListener("hashchange", scrollToAnchor);
+  }, [flat, selectedProvision?.provision_id]);
 
   const navigate = (
     selection: {

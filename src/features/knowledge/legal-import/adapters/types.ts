@@ -233,6 +233,10 @@ export type ExtractedBlock = {
   anchor?: string;
   /** Herkunft innerhalb des Artefakts, z. B. `word/document.xml`. */
   locator?: string;
+  /** Zeile stand im Kopf-/Fußbereich und nicht im Fließtext. */
+  margin?: boolean;
+  /** Zeile beginnt eine neue Spalte einer zweispaltigen Seite. */
+  startsColumn?: boolean;
 };
 
 export type ExtractedMetadata = {

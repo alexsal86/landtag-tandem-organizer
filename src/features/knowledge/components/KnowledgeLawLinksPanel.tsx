@@ -40,6 +40,11 @@ export function KnowledgeLawLinksPanel({
   const editable = Boolean(
     canWrite && !question.archived_at && !question.merged_into,
   );
+  // Anlegen und Bearbeiten bleiben aktiven Fragen vorbehalten; das Entfernen
+  // bleibt auch an archivierten Fragen möglich, damit veraltete Bezüge nicht
+  // dauerhaft bestehen. Zusammengeführte Fragen und übernommene Zuordnungen
+  // bleiben gesperrt.
+  const canRemove = Boolean(canWrite && !question.merged_into);
 
   const openDialog = (
     next: LawLinkDialogState,
@@ -191,27 +196,29 @@ export function KnowledgeLawLinksPanel({
                     </Link>
                   )}
                 </div>
-                {editable && !link.superseded_at && target && (
+                {canRemove && !link.superseded_at && target && (
                   <div className={styles.lawLinkActions}>
-                    <Button
-                      className={`${styles.button} ${styles.compactAction}`}
-                      variant="ghost"
-                      size="sm"
-                      disabled={write.isPending}
-                      aria-label={`Gesetzesbezug ${
-                        target?.title ?? "Gesetz"
-                      } bearbeiten`}
-                      aria-haspopup="dialog"
-                      title="Gesetzesbezug bearbeiten"
-                      onClick={(event) =>
-                        openDialog(
-                          { mode: "edit", link },
-                          event.currentTarget,
-                        )
-                      }
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    {editable ? (
+                      <Button
+                        className={`${styles.button} ${styles.compactAction}`}
+                        variant="ghost"
+                        size="sm"
+                        disabled={write.isPending}
+                        aria-label={`Gesetzesbezug ${
+                          target.title
+                        } bearbeiten`}
+                        aria-haspopup="dialog"
+                        title="Gesetzesbezug bearbeiten"
+                        onClick={(event) =>
+                          openDialog(
+                            { mode: "edit", link },
+                            event.currentTarget,
+                          )
+                        }
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    ) : null}
                     <Button
                       className={`${styles.button} ${styles.compactAction}`}
                       variant="ghost"
