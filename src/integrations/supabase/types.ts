@@ -27070,14 +27070,14 @@ export type Database = {
       }
       law_chronology: {
         Args: {
-          p_from?: string
+          p_from?: string | null
           p_kind?: string
           p_law: string
           p_limit?: number
           p_offset?: number
-          p_provision?: string
+          p_provision?: string | null
           p_tenant: string
-          p_to?: string
+          p_to?: string | null
         }
         Returns: {
           items: Json
@@ -27778,7 +27778,7 @@ export type Database = {
       }
       legal_corpus_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
       legal_fulltext_search: {
-        Args: { p_cursor?: string; p_limit?: number; p_query: string }
+        Args: { p_cursor?: string | null; p_limit?: number; p_query: string }
         Returns: {
           fuzzy: boolean
           items: Json
