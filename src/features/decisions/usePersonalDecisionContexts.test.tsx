@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
   return {
     rpc: vi.fn(),
     channel,
+    createChannel: vi.fn((_name: string) => channel),
     removeChannel: vi.fn(),
     user: { id: "user-1" },
     currentTenant: { id: "office-1", name: "Büro", tenant_type: "buero", is_active: true },
@@ -41,7 +42,7 @@ vi.mock("@/hooks/useTenant", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: mocks.rpc,
-    channel: () => mocks.channel,
+    channel: mocks.createChannel,
     removeChannel: mocks.removeChannel,
   },
 }));
@@ -61,6 +62,7 @@ const FACTION_CONTEXT = { id: "faction-1", name: "Fraktion", tenant_type: "frakt
 
 describe("usePersonalDecisionContexts", () => {
   afterEach(() => {
+    mocks.createChannel.mockReset().mockImplementation(() => mocks.channel);
     online(true);
     mocks.rpc.mockReset();
     mocks.currentTenant = OFFICE_CONTEXT;
@@ -71,6 +73,48 @@ describe("usePersonalDecisionContexts", () => {
       role: "fraktionsmitglied",
       tenant: FACTION_CONTEXT,
     }];
+  });
+
+  it("isoliert gleichzeitige Dashboard-Abonnements und räumt nur den eigenen Kanal auf", () => {
+    online(true);
+    mocks.memberships = [];
+    const channels = new Map<string, typeof mocks.channel>();
+    mocks.createChannel.mockImplementation((name) => {
+      const existing = channels.get(name);
+      if (existing) return existing;
+      let subscribed = false;
+      const channel = {
+        on: vi.fn(() => {
+          if (subscribed) throw new Error("cannot add callbacks after subscribe()");
+          return channel;
+        }),
+        subscribe: vi.fn(() => {
+          subscribed = true;
+          return channel;
+        }),
+      };
+      channels.set(name, channel);
+      return channel;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = renderHook(() => usePersonalDecisionContexts(), { wrapper: wrapper(client) });
+    const second = renderHook(() => usePersonalDecisionContexts(), { wrapper: wrapper(client) });
+
+    expect(channels.size).toBe(2);
+    const [firstChannel, secondChannel] = [...channels.values()];
+    for (const channel of channels.values()) {
+      expect(channel.on).toHaveBeenCalledWith(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_tenant_memberships", filter: `user_id=eq.${USER}` },
+        expect.any(Function),
+      );
+      expect(channel.subscribe).toHaveBeenCalledTimes(1);
+    }
+    mocks.removeChannel.mockClear();
+    first.unmount();
+    expect(mocks.removeChannel).toHaveBeenCalledExactlyOnceWith(firstChannel);
+    second.unmount();
+    expect(mocks.removeChannel).toHaveBeenLastCalledWith(secondChannel);
   });
 
   it("lädt den Fraktionsmandanten auch ohne Büromitgliedschaft", async () => {

@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1266,
+    "migrationCount": 1267,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3179,14 +3179,22 @@
           "value": "delivered",
           "sources": [
             "check:supabase/migrations/20261204003100_fraktion_exchange.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
+          ]
+        },
+        {
+          "value": "published",
+          "sources": [
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         },
         {
           "value": "skipped",
           "sources": [
             "check:supabase/migrations/20261204003100_fraktion_exchange.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         }
       ],
@@ -3201,6 +3209,19 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261204003100_fraktion_exchange.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "delivered",
+            "published"
+          ],
+          "to": "skipped",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ],
           "guards": []
         }
@@ -3222,7 +3243,8 @@
           "kind": "unerreichbar",
           "severity": "warn",
           "states": [
-            "delivered"
+            "delivered",
+            "published"
           ],
           "message": "Zustände ohne belegten Eingang: weder Startzustand noch Ziel eines Übergangs."
         },
@@ -6361,7 +6383,8 @@
             "write:supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql",
             "write:supabase/legacy/migrations/20261129190000_push_targets_device_signout.sql",
             "write:supabase/legacy/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         },
         {
@@ -6378,7 +6401,8 @@
             "write:supabase/legacy/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/legacy/migrations/20261128301000_notification_delivery_claim_token.sql",
             "write:supabase/legacy/migrations/20261128305100_notification_privacy_mode.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         },
         {
@@ -6407,7 +6431,8 @@
             "write:supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql",
             "write:supabase/legacy/migrations/20261129190000_push_targets_device_signout.sql",
             "write:supabase/legacy/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         }
       ],
@@ -6553,7 +6578,8 @@
             "supabase/legacy/migrations/20261128235229_e81011af-b2df-46b2-aedf-73a40bd1ffe4.sql",
             "supabase/legacy/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "supabase/legacy/migrations/20261128301000_notification_delivery_claim_token.sql",
-            "supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ],
           "guards": []
         },

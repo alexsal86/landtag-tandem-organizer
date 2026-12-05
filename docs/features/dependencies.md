@@ -39,6 +39,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `tasks.nudge` | `tasks.ball-owner` |
 | `tasks.annual` | `tasks.create` |
 | `exchange.workspace` | `admin.permissions-explorer` |
+| `exchange.workspace` | `fraktion.arbeitskreise` |
 | `automation.conditions` | `automation.rules` |
 | `automation.rule-validation` | `automation.rules` |
 | `automation.rule-validation` | `automation.conditions` |
@@ -352,6 +353,10 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 
 - exchange.workspace → admin.permissions-explorer
 
+### austausch → fraktion
+
+- exchange.workspace → fraktion.arbeitskreise
+
 ### automation → aufgaben
 
 - automation.annual-routines → tasks.annual
@@ -617,6 +622,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `event_planning_speakers` | veranstaltungen, verwaltung |
 | `event_plannings` | veranstaltungen, verwaltung |
 | `field_permissions` | kontakte, verwaltung |
+| `fraktion_buero_links` | austausch, verwaltung |
 | `gdpr_requests` | kontakte, verwaltung |
 | `knowledge_question_topics` | organisation, wissen |
 | `law_proceedings` | vorgaenge, wissen |
@@ -650,7 +656,6 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `task_snoozes` | arbeitsbereich, aufgaben |
 | `task_statuses` | aufgaben, verwaltung |
 | `team_announcements` | kommunikation, verwaltung |
-| `tenant_collaborations` | austausch, verwaltung |
 | `time_entries` | mitarbeit, verwaltung |
 | `topic_backlog` | kommunikation, verwaltung |
 | `user_notification_privacy` | arbeitsbereich, verwaltung |

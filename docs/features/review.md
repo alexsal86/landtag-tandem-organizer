@@ -361,7 +361,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
-- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009300) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
+- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
 - Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus.
 
 ### `quicknotes.retention`
@@ -524,7 +524,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
 - Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt.
-- Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.
+- Der Modullauf prüft Aktionen, Seeds und die Einbindung im Fraktionsarbeitsplatz; er führt die Module nicht mit echten Mandantendaten im Browser aus.
+- Die aktive organisatorische Zuordnung fraktion_buero_links ist die einzige Beziehungsquelle; eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich.
+- Zuordnungsbeginn, Zuordnungsende, Deaktivierung und erneute Zuordnung werden live geprüft; das Ende sperrt ausstehende Zustellungen.
+- Die Zuordnung erzeugt keine Mitgliedschaft, kein Stimmrecht und keinen Zugriff auf interne Mandantendaten; alle lokalen Rollen-, Aktions- und Request-Kontextprüfungen bleiben.
+- Bürorückmeldungen bleiben freiwillig und werden weiterhin nur mit office.exchange.respond und ausdrücklicher Antwortbeziehung veröffentlicht.
 - Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen.
 
 ### `automation.routine-packages`

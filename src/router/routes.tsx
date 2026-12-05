@@ -21,6 +21,7 @@ const TaskArchiveView = lazyWithRetry(() =>
   import("@/features/tasks/components/TaskArchiveView").then((module) => ({ default: module.TaskArchiveView }))
 );
 const Auth = lazyWithRetry(() => import("@/pages/Auth"));
+const ResetPassword = lazyWithRetry(() => import("@/pages/ResetPassword"));
 const NotFound = lazyWithRetry(() => import("@/pages/NotFound"));
 
 function TaskWorkspaceRedirect() {
@@ -92,6 +93,7 @@ export const AppRoutes = () => (
   <>
     {/* Öffentliche Routen – kein Login erforderlich */}
     <Route path="/auth" element={<Auth />} />
+    <Route path="/reset-password" element={<ResetPassword />} />
     <Route path="/poll-guest/:pollId" element={<PollGuest />} />
     <Route path="/decision-response/:participantId" element={<DecisionResponse />} />
     <Route path="/guest-response/:token" element={<GuestResponse />} />

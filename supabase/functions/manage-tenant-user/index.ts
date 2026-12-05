@@ -543,6 +543,32 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
         });
       }
 
+      case 'setUserPassword': {
+        if (!isPlatformAdmin) throw new HttpError(403, 'Insufficient permissions');
+        const { userId, password } = body;
+        if (!userId || typeof password !== 'string' || password.length < 8) {
+          throw new HttpError(400, 'Passwort muss mindestens 8 Zeichen haben');
+        }
+        const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password });
+        if (error) throw new Error(`Passwort konnte nicht gesetzt werden: ${error.message}`);
+        await logAdminAction(supabaseAdmin, user.id, user.email, 'platform_admin.set_user_password', { target_user_id: userId }, null);
+        return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json' } });
+      }
+
+      case 'sendPasswordReset': {
+        if (!isPlatformAdmin) throw new HttpError(403, 'Insufficient permissions');
+        const { userId, redirectTo } = body;
+        if (!userId) throw new HttpError(400, 'userId is required');
+        const { data: target, error: targetError } = await supabaseAdmin.auth.admin.getUserById(userId);
+        if (targetError || !target?.user?.email) throw new HttpError(404, 'Benutzer ohne E-Mail-Adresse');
+        const { error } = await supabaseAdmin.auth.resetPasswordForEmail(target.user.email, {
+          redirectTo: typeof redirectTo === 'string' ? redirectTo : undefined,
+        });
+        if (error) throw new Error(`E-Mail konnte nicht gesendet werden: ${error.message}`);
+        await logAdminAction(supabaseAdmin, user.id, user.email, 'platform_admin.send_password_reset', { target_user_id: userId }, null);
+        return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json' } });
+      }
+
       case 'revokeLegacyMatrixCredentials': {
         // Nur Plattform-Admins: Der Altbestand stand für jedes Mitglied eines
         // Büros lesbar in profiles; die Offenlegung ist nicht ausschließbar.

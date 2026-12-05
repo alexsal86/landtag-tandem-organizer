@@ -1138,7 +1138,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - supabase/legacy/migrations/20261129090000_quick_note_keyset_pagination.sql
 - src/features/quick-notes/pagination.ts
 - scripts/verify-quick-notes-db.mjs
-- supabase/migrations/20261204009300_quick_note_tenant_boundary.sql
+- supabase/migrations/20261204009400_quick_note_tenant_boundary.sql
 - scripts/test-quick-note-tenant-boundary.mjs
 
 **Bekannte Einschränkungen**
@@ -1151,7 +1151,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
-- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009300) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
+- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
 
 **Offene Prüfpunkte**
 
@@ -1480,8 +1480,8 @@ Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständige
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
-- **Routen:** `/auth`
-- **Frontend-Komponenten:** `src/pages/Auth.tsx`, `src/components/layout`
+- **Routen:** `/auth`, `/reset-password`
+- **Frontend-Komponenten:** `src/pages/Auth.tsx`, `src/pages/ResetPassword.tsx`, `src/components/layout`
 - **Services:** —
 - **Hooks:** `src/hooks/useAuth.tsx`, `src/hooks/useTenant.tsx`
 - **Edge Functions:** —

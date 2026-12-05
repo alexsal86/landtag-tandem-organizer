@@ -2615,6 +2615,11 @@
       "id": "admin.tenant-topology",
       "name": "Mandantentypen und Fraktionszuordnungen",
       "area": "verwaltung"
+    },
+    {
+      "id": "exchange.workspace",
+      "name": "Kontrollierter Austauschdienst",
+      "area": "austausch"
     }
   ],
   "fraktion_exchange_audit": [
@@ -5771,11 +5776,6 @@
       "id": "admin.tenants",
       "name": "Mandantenverwaltung",
       "area": "verwaltung"
-    },
-    {
-      "id": "exchange.workspace",
-      "name": "Kontrollierter Austauschdienst",
-      "area": "austausch"
     }
   ],
   "tenant_feature_flags": [
