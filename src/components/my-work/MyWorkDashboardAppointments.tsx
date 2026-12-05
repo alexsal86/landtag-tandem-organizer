@@ -514,9 +514,19 @@ export const DashboardAppointments = ({ data, now, focusAppointmentId }: Props) 
 
   const fallbackNext = isDeputyView ? upcoming.appointment ?? data.nextAppointment : data.nextAppointment;
   const nextAppointmentHint = fallbackNext && fallbackNext.id !== focusAppointmentId && (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-      <p className="text-sm font-semibold">{nextAppointmentLabel(fallbackNext)}</p>
-      {conflict && upcoming.after && <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} />}
+    <div className={cn("flex flex-wrap items-center gap-2 pt-3", {
+      "border-amber-500/20": conflict && upcoming.after,
+      "border-border": !conflict || !upcoming.after,
+    })}">
+      <p className={cn("text-sm font-semibold", {
+        "text-amber-600": conflict && upcoming.after,
+        "text-muted-foreground": !conflict || !upcoming.after,
+      })}">
+        {nextAppointmentLabel(fallbackNext)}
+      </p>
+      {conflict && upcoming.after && (
+        <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} className="border-l-2 border-amber-500/30" />
+      )}
     </div>
   );
 
