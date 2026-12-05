@@ -47,7 +47,7 @@ unterschiedlich:
 
 ## Umsetzung
 
-- Migration `supabase/migrations/20261205000300_law_open_knowledge_consistency.sql`
+- Migration `supabase/migrations/20261205181900_law_open_knowledge_consistency.sql`
   ersetzt `law_chronology`: `event_at`/`event_date` nutzen
   `coalesce(answered_at, created_at)`, `open` wird je Eintrag geliefert,
   archivierte Fragen werden ausgefiltert.

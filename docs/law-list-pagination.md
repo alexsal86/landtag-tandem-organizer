@@ -2,7 +2,7 @@
 
 Stand: Dezember 2026. Gilt für die veränderlichen Gesetzeslisten im Bereich
 „Wissen“. Maßgeblich sind Migration
-`supabase/migrations/20261205000100_law_lists_cursor_pagination.sql`,
+`supabase/migrations/20261205181800_law_lists_cursor_pagination.sql`,
 `src/features/knowledge/laws/limits.ts` und die RPC-Aufrufe in
 `src/features/knowledge/laws/`.
 

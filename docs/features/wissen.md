@@ -1436,10 +1436,10 @@ Einheitlicher, ausschließlich vom Super-Admin bereitgestellter Rechtsbestand. D
 - src/features/knowledge/laws/components/LawKnowledgeOverview.tsx
 - supabase/migrations/20261204000800_law_knowledge_newest_question_answer.sql
 - supabase/migrations/20261204000900_law_knowledge_ordering_selftest.sql
-- supabase/migrations/20261205000100_law_lists_cursor_pagination.sql
+- supabase/migrations/20261205181800_law_lists_cursor_pagination.sql
 - src/features/knowledge/laws/limits.ts
 - src/features/knowledge/laws/components/LawListLimitHint.tsx
-- supabase/migrations/20261205000300_law_open_knowledge_consistency.sql
+- supabase/migrations/20261205181900_law_open_knowledge_consistency.sql
 - src/features/knowledge/laws/chronology.ts
 - src/features/knowledge/laws/chronology.test.ts
 - src/features/knowledge/laws/components/LawChronologyPanel.tsx
@@ -1835,7 +1835,7 @@ Superadmin-Auswertung der tatsächlichen Verwendung des zentralen Rechtsbestands
 - supabase/migrations/20261204000400_law_provision_notes.sql
 - supabase/migrations/20261204002700_legal_quality_workflow.sql
 - supabase/migrations/20261204002800_legal_search_window_stats.sql
-- supabase/migrations/20261204010400_law_norm_view_rate_limit.sql
+- supabase/migrations/20261205181700_law_norm_view_rate_limit.sql
 
 **Bekannte Einschränkungen**
 
@@ -1922,9 +1922,9 @@ Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat ko
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204002600_law_notes_highlights.sql
-- supabase/migrations/20261204010001_law_text_highlights_tenant_unique.sql
-- supabase/migrations/20261204010300_law_annotation_text_contract.sql
-- supabase/migrations/20261205000400_law_text_highlight_inline_offsets.sql
+- supabase/migrations/20261205181300_law_text_highlights_tenant_unique.sql
+- supabase/migrations/20261205181600_law_annotation_text_contract.sql
+- supabase/migrations/20261205182000_law_text_highlight_inline_offsets.sql
 - supabase/migrations/20261205190000_law_annotation_paragraph_anchor.sql
 - supabase/migrations/20261205210000_law_provision_note_paragraph_anchor.sql
 - scripts/test-law-annotations.mjs
@@ -1998,7 +1998,7 @@ Persönliche Beobachtungsliste für den zentralen Rechtsbestand. Beobachtet werd
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204003000_legal_watchlist.sql
-- supabase/migrations/20261205001000_law_watch_notification_comparison.sql
+- supabase/migrations/20261205182100_law_watch_notification_comparison.sql
 - scripts/test-legal-watchlist.mjs
 - src/utils/notificationDeepLinks.ts
 - src/utils/__tests__/notificationDeepLinks.test.ts
@@ -2054,8 +2054,8 @@ Prüfhinweis im Reiter „Fachwissen“ einer zentralen Akte: Die RPC law_change
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261205002000_law_change_impacts.sql
-- supabase/migrations/20261205001000_law_watch_notification_comparison.sql
+- supabase/migrations/20261205182200_law_change_impacts.sql
+- supabase/migrations/20261205182100_law_watch_notification_comparison.sql
 - supabase/migrations/20261205220000_law_watch_format_only.sql
 - scripts/test-law-change-impacts.mjs
 - src/features/knowledge/laws/changeImpacts.ts

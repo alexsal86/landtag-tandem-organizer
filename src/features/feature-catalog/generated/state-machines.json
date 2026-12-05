@@ -3178,30 +3178,30 @@
         {
           "value": "erledigt",
           "sources": [
-            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261205181100_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ]
         },
         {
           "value": "laufend",
           "sources": [
-            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261205181100_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ]
         },
         {
           "value": "offen",
           "sources": [
-            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
-            "default:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261205181100_fraktion_beschlussregister.sql",
+            "default:supabase/migrations/20261205181100_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ]
         },
         {
           "value": "verworfen",
           "sources": [
-            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261205181100_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ]
         }
       ],
@@ -3215,7 +3215,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3225,7 +3225,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3235,7 +3235,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3245,7 +3245,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3255,7 +3255,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261205181100_fraktion_beschlussregister.sql"
           ],
           "guards": []
         }

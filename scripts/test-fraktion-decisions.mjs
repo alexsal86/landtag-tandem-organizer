@@ -379,7 +379,7 @@ try {
   await db.exec(await migration('20261204002301_fraktion_decision_completion.sql'));
   await db.exec(await migration('20261204002302_fraktion_decision_vote_rights.sql'));
   await db.exec(await migration('20261204002900_fraktion_decision_personal_projection.sql'));
-  await db.exec(await migration('20261204010201_fraktion_abgeordnete_teilnahme.sql'));
+  await db.exec(await migration('20261205181500_fraktion_abgeordnete_teilnahme.sql'));
   await db.exec(await migration('20261205130000_fraktion_abgeordnete_stimmrecht.sql'));
 
   // Ausgangsdaten: zwei Fraktionen, ein Büro und persönliche Mitgliedschaften.
