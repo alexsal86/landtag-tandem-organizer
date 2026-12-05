@@ -11,7 +11,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Erfasste Funktionen | 336 |
 | Funktionsbereiche | 18 |
 | Unterbereiche | 132 |
-| Implementiert | 327 |
+| Implementiert | 323 |
 | Teilweise implementiert | 1 |
 | Deaktiviert | 1 |
 | Potenziell verwaist | 0 |
@@ -37,8 +37,8 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Dokumente, Briefe & Annotationen](./dokumente.md) | 3 | 18 | 18 | 2 | 14 |
 | [Entscheidungen](./entscheidungen.md) | 19 | 37 | 36 | 1 | 5 |
 | [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 6 | 5 |
-| [Fachlicher Austausch](./austausch.md) | 1 | 1 | 1 | 0 | 0 |
-| [Fraktionsarbeitsplatz](./fraktion.md) | 4 | 4 | 4 | 0 | 0 |
+| [Fachlicher Austausch](./austausch.md) | 1 | 1 | 0 | 0 | 0 |
+| [Fraktionsarbeitsplatz](./fraktion.md) | 4 | 4 | 1 | 0 | 0 |
 | [Jour fixe, Dossiers & Themen](./organisation.md) | 5 | 19 | 18 | 10 | 16 |
 | [Kontakte & Netzwerk](./kontakte.md) | 10 | 16 | 16 | 0 | 12 |
 | [Meine Arbeit & Benachrichtigungen](./arbeitsbereich.md) | 9 | 21 | 19 | 4 | 11 |
@@ -65,11 +65,11 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 327 |
+| implementiert | 323 |
 | teilweise | 1 |
 | deaktiviert | 1 |
 | verwaist | 0 |
-| veraltet | 3 |
+| veraltet | 7 |
 | entfernt | 4 |
 | unklar | 0 |
 

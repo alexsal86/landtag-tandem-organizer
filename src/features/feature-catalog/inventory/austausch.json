@@ -11,7 +11,7 @@
       "name": "Kontrollierter Austauschdienst",
       "description": "Veröffentlicht unveränderliche Pakete nur zwischen einer Fraktion und einem Büro, solange die organisatorische Zuordnung fraktion_buero_links im aktuellen Zeitfenster wirksam ist. Eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich. Die Zuordnung erzeugt weder Mitgliedschaft noch Stimmrecht oder Zugriff auf interne Mandantendaten. Liefert eine Outbox-Zustellung, ermöglicht Korrekturfassungen und sperrt nach Zuordnungsende oder Widerruf Lesen, Suche und ausstehende Zustellung. Aufgaben-, Dossier-, Gesetzgebungs- und Wissensmodule des Fraktionsmandanten bleiben über ihre lokalen Aktionen nutzbar.",
       "category": "fachlich",
-      "implementationStatus": "implementiert",
+      "implementationStatus": "veraltet",
       "integrationStatus": "rollenabhaengig",
       "coverage": "selftest",
       "testResult": "bestanden",

@@ -24293,6 +24293,10 @@ export type Database = {
         }
         Returns: string
       }
+      task_linked_access: {
+        Args: { p_task: string; p_user: string }
+        Returns: boolean
+      }
       can_access_decision: {
         Args: { p_decision_id: string; p_user_id: string }
         Returns: boolean
@@ -28333,6 +28337,17 @@ export type Database = {
       list_office_debriefs: {
         Args: { _deputy_view?: boolean; _tenant: string }
         Returns: Json
+      }
+      list_task_assignees: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          display_name: string
+          is_linked: boolean
+          role: string
+          tenant_id: string
+          tenant_name: string
+          user_id: string
+        }[]
       }
       list_office_profiles: {
         Args: { p_tenant_id: string; p_user_ids?: string[] }

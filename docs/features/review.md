@@ -295,11 +295,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (8)
+## Deaktivierte, veraltete und entfernte Funktionen (12)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
+- `exchange.workspace` — Kontrollierter Austauschdienst (veraltet)
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe (deaktiviert)
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten (veraltet)
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke (veraltet)
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank (veraltet)
 - `drucksachen.view` — Drucksachen anzeigen (entfernt)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
