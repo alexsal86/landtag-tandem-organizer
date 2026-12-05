@@ -39,9 +39,10 @@ export function DeputyAppointmentFocus({ data, now, alerts }: {
   const metadata = useQuery({
     queryKey: ["appointment-briefing", "dashboard-focus-status", tenant, user?.id, ids],
     enabled: !!tenant && ids.length > 0,
-    staleTime: 20_000,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    // Kein eigenes Polling: "appointment-briefing" wird bereits über
+    // useDashboardRealtime invalidiert; der gemeinsame Ticker (useSharedNow)
+    // sorgt im Fokus-Widget für die zeitgesteuerte Neuberechnung.
+    staleTime: STALE_TIME.LIST_WITH_REALTIME,
     queryFn: async () => {
       const { data, error } = await supabase.from("appointments").select("id,category,status,briefing_status,description,contact_id,location,user_id")
         .eq("tenant_id", tenant!).in("id", ids);

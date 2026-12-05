@@ -1,8 +1,9 @@
 import { needsOwnDecision } from "@/components/my-work/decisions/types";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSharedNow } from "@/lib/clock";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useAppointmentFeedback } from "@/hooks/useAppointmentFeedback";
@@ -17,11 +18,8 @@ import { applyReportedStart, summarizeReportedChanges } from "@/features/appoint
 export function DashboardDaySummary() {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // Geteilter Ticker statt eigenem setInterval (30 s statt 60 s genügt für die Tageszeile).
+  const now = useSharedNow();
   const feedback = useAppointmentFeedback();
   const decisions = useMyWorkDecisionsData(user?.id);
   const { data: changeAlerts = [] } = useAppointmentChangeAlerts();

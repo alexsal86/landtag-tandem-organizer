@@ -25,6 +25,9 @@ export const DASHBOARD_QUERY_KEYS_BY_TABLE = {
   event_plannings: [["dashboard-deadlines"], ["today-priority-planning-steps"]],
   press_releases: [["today-priority-publications"]],
   letters: [["today-priority-publications"]],
+  // Terminänderungs-Alarme: ersetzt das 60-Sekunden-Polling im Dashboard
+  // (AppointmentChangeAlerts.useAlerts) durch ereignisbasierte Invalidation.
+  appointment_change_alerts: [["appointment-change-alerts"]],
 } as const;
 
 type DashboardTable = keyof typeof DASHBOARD_QUERY_KEYS_BY_TABLE;
