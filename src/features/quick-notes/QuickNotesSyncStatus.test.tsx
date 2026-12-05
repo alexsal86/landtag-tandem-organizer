@@ -39,6 +39,7 @@ describe("QuickNotesSyncStatus", () => {
   beforeEach(() => {
     state.writes = [];
     state.error = null;
+    vi.clearAllMocks();
   });
 
   it("bietet auch bei gespeicherten Metadatenkonflikten nur Wiederholen und Verwerfen an", () => {
@@ -47,6 +48,8 @@ describe("QuickNotesSyncStatus", () => {
     render(<QuickNotesSyncStatus />);
 
     expect(screen.getByText(/Nicht übertragen:/)).toBeInTheDocument();
+    expect(screen.getByText("Eigenschaften")).toBeInTheDocument();
+    expect(screen.getByText("Konflikt")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Änderung verwerfen" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Konflikt lösen")).not.toBeInTheDocument();
@@ -60,5 +63,49 @@ describe("QuickNotesSyncStatus", () => {
 
     expect(screen.getByLabelText("Konflikt lösen")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Kopie sichern/ })).toBeInTheDocument();
+  });
+
+  it("zeigt Fehlerklasse und Alter einer fehlgeschlagenen Metadatenänderung", () => {
+    state.writes = [{
+      ...failedMetadata,
+      status: "error",
+      error: "new row violates check constraint \"quick_notes_title_check\"",
+    }];
+
+    render(<QuickNotesSyncStatus />);
+
+    expect(screen.getByText("Datenfehler")).toBeInTheDocument();
+    expect(screen.getByText(/vor |seit /)).toBeInTheDocument();
+    expect(screen.getByText(/Der Inhalt passt nicht zu den Regeln/)).toBeInTheDocument();
+  });
+
+  it("fasst eine blockierte Kette in einer Karte zusammen", () => {
+    const root: NoteWrite = {
+      ...failedMetadata,
+      id: "root",
+      kind: "create",
+      status: "error",
+      error: "network timeout",
+      dependsOn: undefined,
+    };
+    state.writes = [
+      root,
+      {
+        ...failedMetadata,
+        id: "child",
+        kind: "edit",
+        status: "pending",
+        createdAt: "2026-12-04T10:05:00Z",
+        dependsOn: root.id,
+      },
+    ];
+
+    render(<QuickNotesSyncStatus />);
+
+    expect(screen.getAllByText(/Nicht übertragen:/)).toHaveLength(1);
+    expect(screen.getByText("Blockiert 1 späteren Vorgang:")).toBeInTheDocument();
+    expect(screen.getByText(/Textänderung · wartet/)).toBeInTheDocument();
+    expect(screen.queryByText(/weitere Änderung wartet/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kette erneut versuchen" })).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import { debugConsole } from "@/utils/debugConsole";
 import { safeGetItem, safeSetItem, safeRemoveItem } from "@/utils/storage";
 import { queryClient } from "@/providers/queryClient";
 import { getActiveTenantScope, setActiveTenantScope, type ActiveTenantScope } from "@/integrations/supabase/tenantScope";
+import { releaseNotesRepositories } from "@/features/quick-notes/repository";
 
 export type Tenant = Database["public"]["Tables"]["tenants"]["Row"] & {
   settings: Json;
@@ -75,6 +76,10 @@ export const TenantProvider = ({ children }: { children: React.ReactNode }): Rea
 
   const synchronizeScope = (scope: ActiveTenantScope | null): void => {
     if (!setActiveTenantScope(scope)) return;
+    // Instanzen des vorherigen Arbeitsbereichs abmelden: Kanäle schließen,
+    // Caches und Revisionsketten freigeben (Audit QN-13/QN-27). Ausstehende
+    // Offline-Vorgänge liegen im lokalen Ausgangskorb und bleiben erhalten.
+    releaseNotesRepositories(queryClient, scope);
     void queryClient.cancelQueries();
     queryClient.clear();
   };

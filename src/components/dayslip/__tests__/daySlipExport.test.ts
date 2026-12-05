@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { CORE_TASK_STATUS_KEYS } from "@/components/tasks/types";
 import { createExportTarget } from "../daySlipExport";
-import { legacyExportId } from "../daySlipState";
+import { exportId, legacyExportId } from "../daySlipState";
 import type { createBackend } from "./backend";
 
 vi.mock("@/integrations/supabase/client", async () => {
@@ -15,6 +15,38 @@ const db = supabase as unknown as ReturnType<typeof createBackend>;
 beforeEach(() => {
   db.reset();
   Object.defineProperty(crypto, "subtle", { configurable: true, value: webcrypto.subtle });
+});
+
+describe("Tageszettel-Export in eine Notiz", () => {
+  const base = {
+    userId: "user-a", tenantId: "tenant", dayKey: "2026-11-27", lineId: "line-1",
+    text: "! Rückruf Klärung", target: "note" as const,
+  };
+
+  it("legt die Notiz über den zentralen Schreibpfad mit fester ID an und schreibt nicht direkt", async () => {
+    const createNow = vi.fn().mockResolvedValue(undefined);
+
+    const id = await createExportTarget({ ...base, notes: { createNow } });
+
+    expect(createNow).toHaveBeenCalledTimes(1);
+    expect(createNow).toHaveBeenCalledWith(id, { title: "Rückruf Klärung", content: "Aus Tageszettel (2026-11-27)" });
+    expect(db.tables.get("quick_notes") ?? []).toEqual([]);
+    expect(db.writes).toEqual([]);
+  });
+
+  it("toleriert eine bereits angelegte Notiz mit derselben ID", async () => {
+    const id = await exportId("user-a", "tenant", "2026-11-27", "line-1", "note");
+    db.tables.set("quick_notes", [{ id, user_id: "user-a", tenant_id: "tenant", title: "Rückruf Klärung" }]);
+    const createNow = vi.fn().mockRejectedValue(Object.assign(new Error("duplicate key"), { code: "23505" }));
+
+    expect(await createExportTarget({ ...base, notes: { createNow } })).toBe(id);
+    expect(db.tables.get("quick_notes")).toHaveLength(1);
+  });
+
+  it("verlangt für ein Notiz-Ziel den zentralen Schreibpfad", async () => {
+    await expect(createExportTarget(base)).rejects.toThrow("zentrale Notiz-Schreibpfad");
+    expect(db.writes).toEqual([]);
+  });
 });
 
 describe("Tageszettel-Export in eine Aufgabe", () => {

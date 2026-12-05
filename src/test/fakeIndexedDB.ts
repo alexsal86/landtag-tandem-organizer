@@ -3,6 +3,12 @@
  * Notiz-Ausgangskorb nutzt. jsdom bringt keine IndexedDB mit; der Doppelgänger
  * bildet deshalb nur `open`, Transaktionen, `objectStore`, Schlüsselpfade und
  * den Scope-Index ab – nicht das vollständige IDB-API.
+ *
+ * Transaktionen laufen nacheinander in der Reihenfolge ihrer Erstellung. Genau
+ * das macht konkurrierende Tabs prüfbar: Eine zweite Transaktion sieht erst den
+ * Stand nach der ersten, wie bei überlappenden Stores in IndexedDB. Ohne diese
+ * Serialisierung würde ein Test „zwei Tabs schreiben gleichzeitig“ nur das
+ * Ineinandergreifen des Doppelgängers abbilden.
  */
 type Handler = (() => void) | null;
 type Row = Record<string, unknown>;
@@ -21,8 +27,9 @@ class FakeTransaction {
   onerror: Handler = null;
   onabort: Handler = null;
   error: unknown = null;
-  private pending = 0;
-  private finished = false;
+  /** Anfragen in Reihenfolge; `onsuccess` darf weitere anhängen. */
+  readonly queue: (() => void)[] = [];
+  done = false;
 
   constructor(private readonly database: FakeDatabase) {}
 
@@ -34,20 +41,25 @@ class FakeTransaction {
 
   run<T>(action: () => T): FakeRequest<T> {
     const request = new FakeRequest<T>();
-    this.pending += 1;
-    queueMicrotask(() => {
+    this.queue.push(() => {
       request.result = action();
       request.onsuccess?.();
-      this.pending -= 1;
-      if (this.pending === 0) setTimeout(() => this.complete(), 0);
     });
+    this.database.schedule(this);
     return request;
   }
 
-  private complete() {
-    if (this.finished || this.pending > 0) return;
-    this.finished = true;
+  complete() {
+    if (this.done) return;
+    this.done = true;
     this.oncomplete?.();
+  }
+
+  fail(error: unknown) {
+    if (this.done) return;
+    this.done = true;
+    this.error = error;
+    this.onerror?.();
   }
 }
 
@@ -99,6 +111,7 @@ class FakeDatabase {
   readonly stores = new Map<string, Map<unknown, Row>>();
   readonly keyPaths = new Map<string, string | undefined>();
   onversionchange: Handler = null;
+  private chain: Promise<void> = Promise.resolve();
 
   createObjectStore(name: string, options?: { keyPath?: string }) {
     this.stores.set(name, new Map());
@@ -111,6 +124,27 @@ class FakeDatabase {
       if (!this.stores.has(name)) throw new Error(`Object store ${name} fehlt`);
     }
     return new FakeTransaction(this);
+  }
+
+  /** Hängt die Transaktion hinter alle bisherigen; jede läuft vollständig. */
+  schedule(transaction: FakeTransaction) {
+    this.chain = this.chain.then(() => this.drain(transaction)).catch(() => undefined);
+  }
+
+  private async drain(transaction: FakeTransaction) {
+    while (!transaction.done && transaction.queue.length > 0) {
+      const action = transaction.queue.shift()!;
+      try {
+        action();
+      } catch (error) {
+        transaction.fail(error);
+        return;
+      }
+      // `onsuccess` darf weitere Anfragen stellen; die gehören derselben
+      // Transaktion, bevor die nächste an die Reihe kommt.
+      await Promise.resolve();
+    }
+    transaction.complete();
   }
 
   close() {}

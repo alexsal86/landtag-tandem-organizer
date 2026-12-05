@@ -13,6 +13,7 @@ import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { cn } from "@/lib/utils";
 import { stripHtml, useQuickNotes } from "@/hooks/useQuickNotes";
 import { useNotificationHighlight } from "@/hooks/useNotificationHighlight";
+import { useQuickNoteDeepLink } from "@/features/quick-notes/useQuickNoteDeepLink";
 import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 import { NoteCard } from "@/components/shared/NoteCard";
 import { NoteDialogs } from "@/components/shared/NoteDialogs";
@@ -66,7 +67,14 @@ export function QuickNotesList({
   onVisibleIdsChange,
 }: QuickNotesListProps) {
   const hook = useQuickNotes(refreshTrigger, searchQuery);
-  const { isHighlighted, highlightRef } = useNotificationHighlight();
+  // Deep-Link `?highlight=`: Der Timeout läuft erst, wenn die Zielnotiz steht (QN-10).
+  const { isHighlighted, highlightRef, highlightId, clearHighlight } = useNotificationHighlight(5000, { waitForRender: true });
+  useQuickNoteDeepLink({
+    highlightId,
+    notes: hook.notes,
+    loadNote: hook.loadNoteById,
+    onMissing: clearHighlight,
+  });
   const { createTopic } = useTopicBacklog();
   const [topicActionNoteId, setTopicActionNoteId] = useState<string | null>(null);
   // Verschieben blendet die Notiz sofort aus; die Bestätigung bleibt deshalb an
@@ -83,8 +91,16 @@ export function QuickNotesList({
 
   const matches = (note: QuickNote) => matchesNoteFilter(note, filter, colorFilter);
   const visibleNotes = hook.filteredNotes.filter(matches);
+  // Geladen, aber im aktuellen Filter unsichtbar: nicht endlos auf ein Ziel warten.
+  useEffect(() => {
+    if (!highlightId || hook.loading) return;
+    if (!hook.notes.some(note => note.id === highlightId)) return;
+    if (visibleNotes.some(note => note.id === highlightId)) return;
+    clearHighlight();
+  }, [clearHighlight, highlightId, hook.loading, hook.notes, visibleNotes]);
   // Zähler aus count_quick_notes gelten für alle Seiten (Stufe 2). Farbfilter und
-  // Suche wirken lokal auf die geladenen Seiten und zählen deshalb lokal.
+  // Suche zählen lokal auf den angezeigten Treffern; der Gesamtzähler der Suche
+  // kommt aus der Such-RPC.
   const serverCounts = hook.noteCounts;
   const useServerCounts = Boolean(serverCounts) && !colorFilter && !effectiveSearchQuery?.trim();
   const filterCounts = useMemo(() => {
@@ -115,7 +131,9 @@ export function QuickNotesList({
     if (!onCountsChange) return;
     const nextCounts = {
       filteredCount: visibleNotes.length,
-      totalCount: useServerCounts && serverCounts ? serverCounts.total : hook.notes.length,
+      totalCount: useServerCounts && serverCounts
+        ? serverCounts.total
+        : hook.searchActive && !hook.searchPending ? hook.searchTotal : hook.notes.length,
       byFilter: filterCounts,
     };
     const previous = lastCounts.current;
@@ -124,7 +142,7 @@ export function QuickNotesList({
         QUICK_NOTE_FILTERS.every(({ value }) => previous.byFilter[value] === nextCounts.byFilter[value])) return;
     lastCounts.current = nextCounts;
     onCountsChange(nextCounts);
-  }, [visibleNotes.length, hook.notes.length, useServerCounts, serverCounts, filterCounts, onCountsChange]);
+  }, [visibleNotes.length, hook.notes.length, hook.searchActive, hook.searchPending, hook.searchTotal, useServerCounts, serverCounts, filterCounts, onCountsChange]);
 
   useEffect(() => {
     if (!onVisibleIdsChange) return;
@@ -450,7 +468,11 @@ export function QuickNotesList({
           <InlineActionFeedback message={topicMoveFeedback} className="px-1" />
           {visibleNotes.length === 0 && (
             <div className="p-6 text-center text-muted-foreground">
-              <p className="text-sm">Keine Notizen für diesen Filter.</p>
+              <p className="text-sm">
+                {hook.searchActive && !hook.searchPending
+                  ? `Keine Treffer für „${effectiveSearchQuery.trim()}“.`
+                  : "Keine Notizen für diesen Filter."}
+              </p>
             </div>
           )}
           {section("Fällige Wiedervorlagen", due, <Clock className="h-3.5 w-3.5 text-palette-amber" />, true)}
@@ -499,7 +521,7 @@ export function QuickNotesList({
           </div>
           {effectiveSearchQuery && (
             <p className="text-xs text-muted-foreground mt-1.5">
-              {hook.filteredNotes.length} von {hook.notes.length} Notizen gefunden
+              {hook.filteredNotes.length} von {hook.searchActive && !hook.searchPending ? hook.searchTotal : hook.notes.length} Notizen gefunden
             </p>
           )}
         </div>

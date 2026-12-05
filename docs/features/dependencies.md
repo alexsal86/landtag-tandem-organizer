@@ -10,6 +10,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `mywork.dashboard.today-priorities` | `appointments.briefing` |
 | `mywork.dashboard.today-priorities` | `appointments.debrief` |
 | `mywork.tabs` | `mywork.dashboard` |
+| `quicknotes.search` | `quicknotes.manage` |
+| `quicknotes.search` | `quicknotes.offline` |
 | `quicknotes.checklists` | `quicknotes.manage` |
 | `quicknotes.drag-sort` | `quicknotes.manage` |
 | `quicknotes.page` | `quicknotes.manage` |

@@ -87,6 +87,7 @@
     "typecheck:app-selftest": "npm run typecheck:baseline-global && npm run typecheck:selftest",
     "typecheck:supabase-real-types": "tsc -p tsconfig.supabase-real-types.json --noEmit",
     "test:selftest:coverage-check": "node --test scripts/__tests__/selftest-coverage.test.mjs",
+    "test:quicknotes-typecheck-gate": "node --test scripts/__tests__/quicknotes-typecheck-gate.test.mjs",
     "test:supabase-rpc-types": "node --test scripts/__tests__/supabase-rpc-types.test.mjs",
     "test:supabase-type-drift": "node --test scripts/__tests__/supabase-legal-type-drift.test.mjs",
     "test:edge-function-columns": "node --test scripts/__tests__/edge-function-columns.test.mjs",

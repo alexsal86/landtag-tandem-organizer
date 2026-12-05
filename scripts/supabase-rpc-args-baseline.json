@@ -1,0 +1,19 @@
+{
+  "//": "Bewusst dokumentierte, vorbestehende Abweichungen zwischen Client-Aufruf und Database-Args. Einträge hier sind unverändert sichtbar, gelten aber nicht als neuer Befund. Außerhalb von Audit QN-01/QN-21: jede Zeile braucht eine Produktentscheidung (Aufruf korrigieren oder SQL-Signatur per Migration erweitern) und wird danach entfernt.",
+  "known": [
+    {
+      "kind": "unknown",
+      "rpc": "request_birthday_congratulations",
+      "file": "src/components/my-work/DashboardBirthdays.tsx",
+      "argument": "_action",
+      "reason": "SQL-Signatur kennt nur _contact_id und _tenant_id; der Aufruf schickt zusätzlich _action"
+    },
+    {
+      "kind": "unknown",
+      "rpc": "advance_appointment_briefing",
+      "file": "src/features/appointments/briefing/useBriefing.ts",
+      "argument": "_note",
+      "reason": "SQL-Signatur kennt nur _appointment_id und _action; der Aufruf schickt zusätzlich _note"
+    }
+  ]
+}

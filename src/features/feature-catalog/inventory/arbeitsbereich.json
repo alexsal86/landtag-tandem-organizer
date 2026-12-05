@@ -631,7 +631,7 @@
       "id": "quicknotes.manage",
       "subarea": "Schnellnotizen",
       "name": "Schnellnotizen anlegen, bearbeiten und verlinken",
-      "description": "Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und Aufgaben sowie Teilen mit anderen Nutzern. Mikroaktionen wie Priorität, Farbe, Anheften, Kopieren und Verschieben in den Themenspeicher bestätigt die Oberfläche inline an der Notiz bzw. an der Notizliste statt mit einem globalen Erfolgs-Toast. Der Papierkorb ist ein Zustand aus deleted_at und permanent_delete_at, kein Löschen; endgültig entfernt nur purge_quick_note_with_links eine eigene Notiz aus dem Papierkorb.",
+      "description": "Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und Aufgaben sowie Teilen mit anderen Nutzern. Mikroaktionen wie Priorität, Farbe, Anheften, Kopieren und Verschieben in den Themenspeicher bestätigt die Oberfläche inline an der Notiz bzw. an der Notizliste statt mit einem globalen Erfolgs-Toast. Der Papierkorb ist ein Zustand aus deleted_at und permanent_delete_at, kein Löschen; endgültig entfernt nur purge_quick_note_with_links eine eigene Notiz aus dem Papierkorb. Archiv und Papierkorb laden je 50 Einträge über einen serverseitigen Keyset-Cursor, durchsuchen Titel und Inhalt in der Datenbank und filtern nach Angeheftet/Verknüpft bzw. bald ablaufender Löschfrist (QN-19). Das Aufteilen einer Notiz in Aufzählungspunkte legt jeden Punkt über den lokalen Ausgangskorb (save_quick_note) an, funktioniert damit auch ohne Verbindung, wiederholt keinen Punkt bei erneutem Senden und kürzt den abgeleiteten Titel Unicode-sicher (QN-07). Verknüpfungen zu Aufgabe, Beschluss, Vorgang und Sitzung sowie die Jour-fixe-Vormerkung pflegt derselbe lokale Schreibpfad; Erfolgsmeldungen erscheinen erst nach dem lokalen Commit (QN-08). Sämtliche Schreibvorgänge laufen durch ein zentrales Gateway, dessen Grenzen ein Architekturtest gegen direkte Tabellen-Schreibzugriffe absichert (QN-11). Die clientseitigen Caches sind begrenzt (200 zuletzt bekannte Notizen, 200 Revisionsketten mit je 20 Sprüngen), und die Repository-Registry gibt Instanzen bei Abmeldung und Mandantenwechsel frei, ohne ausstehende Offline-Vorgänge zu verlieren (QN-13/QN-27).",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -640,6 +640,7 @@
       "evidence": [
         "src/features/quick-notes/useQuickNoteActions.ts",
         "src/features/quick-notes/useQuickNoteEditor.ts",
+        "src/features/quick-notes/api.ts",
         "src/components/shared/QuickNotesList.tsx",
         "supabase/functions/_shared/tenant-seed.ts",
         "supabase/legacy/migrations/20261128160000_quick_note_notification_types.sql",
@@ -651,20 +652,29 @@
         "src/features/quick-notes/pagination.ts",
         "scripts/verify-quick-notes-db.mjs",
         "supabase/migrations/20261204009400_quick_note_tenant_boundary.sql",
-        "scripts/test-quick-note-tenant-boundary.mjs"
+        "supabase/migrations/20261205110000_quick_note_query_performance.sql",
+        "supabase/migrations/20261205120000_quick_note_archive_pagination.sql",
+        "src/components/shared/NotesArchive.tsx",
+        "src/features/quick-notes/archive.ts",
+        "src/features/quick-notes/useNoteArchive.ts",
+        "scripts/test-quick-note-tenant-boundary.mjs",
+        "scripts/benchmark-quick-notes-db.mjs"
       ],
       "components": [
         "src/components/shared/QuickNotesList.tsx",
         "src/components/shared/NoteCard.tsx",
         "src/components/shared/NoteShareDialog.tsx",
-        "src/components/shared/NoteDecisionCreator.tsx"
+        "src/components/shared/NoteDecisionCreator.tsx",
+        "src/components/shared/NotesArchive.tsx"
       ],
       "hooks": [
         "src/features/quick-notes/useQuickNoteActions.ts",
         "src/features/quick-notes/useQuickNoteEditor.ts",
         "src/features/quick-notes/useQuickNoteLinks.ts",
+        "src/features/quick-notes/gateway.ts",
         "src/features/quick-notes/useQuickNoteFollowUps.ts",
         "src/features/quick-notes/useQuickNotesData.ts",
+        "src/features/quick-notes/useNoteArchive.ts",
         "supabase/legacy/migrations/20261125140000_topic_mention_selftest.sql"
       ],
       "rpcs": [
@@ -674,8 +684,12 @@
         "purge_quick_note_with_links",
         "list_quick_notes",
         "list_quick_notes_page",
+        "list_quick_notes_archive",
+        "list_quick_notes_trash",
+        "quick_note_storage_page",
         "count_quick_notes",
         "quick_note_list_row",
+        "quick_note_list_row_with_access",
         "quick_note_access",
         "create_note_work",
         "quick_note_member",
@@ -701,24 +715,104 @@
         "quick-note-lifecycle"
       ],
       "unitTests": [
-        "src/features/quick-notes/repository.test.ts"
+        "src/features/quick-notes/repository.test.ts",
+        "src/features/quick-notes/api.test.ts",
+        "src/features/quick-notes/splitBullets.test.ts",
+        "src/features/quick-notes/splitNoteIntoBullets.test.tsx",
+        "src/features/quick-notes/useQuickNoteLinks.test.tsx",
+        "src/features/quick-notes/gateway.test.ts",
+        "src/features/quick-notes/gateway.architecture.test.ts",
+        "src/features/quick-notes/useQuickNoteDeepLink.test.tsx",
+        "src/features/quick-notes/filterCounts.test.ts",
+        "src/features/quick-notes/boundedCache.test.ts",
+        "src/features/quick-notes/search.test.ts",
+        "src/features/quick-notes/archive.test.ts"
       ],
       "docs": [
         "docs/quick-notes"
       ],
       "reviewPoints": [
-        "Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus."
+        "Wachstum: Die aktive Liste lädt 50er-Seiten über list_quick_notes_page, Archiv und Papierkorb je 50er-Seiten über list_quick_notes_archive/list_quick_notes_trash; alle drei nutzen einen Keyset-Cursor. list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes; die Filter der aktiven Liste wirken weiterhin nur auf die geladenen Seiten, Archiv- und Papierkorb-Suche/-Filter dagegen serverseitig. Die Volltextsuche (Stufe 3) ist umgesetzt, die leichte Liste sowie Stufen 0 und 1.5 stehen in docs/quick-notes/scaling.md noch aus."
       ],
       "limitations": [
         "Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.",
-        "Verknüpfungs-, Jour-fixe- und Besprechungspfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.",
-        "Der Papierkorb setzt deleted_at und permanent_delete_at als schmales Spaltenupdate; update_quick_note nimmt nur aktive Notizen an. Wiederherstellen und Friständern im Archiv nutzen deshalb die Spaltenrechte, endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).",
+        "authenticated und anon haben kein direktes INSERT-Recht auf quick_notes; Neuanlagen laufen ausschließlich über save_quick_note (Mandant, Mitgliedschaft, Quittung). Ein direkter INSERT scheitert mit 42501 und wird im Selbsttest sowie in beiden Datenbank-Harnesses geprüft (QN-14).",
+        "Verknüpfungen zu Aufgabe, Beschluss, Vorgang und Sitzung sowie die Jour-fixe-Vormerkung laufen als Metadaten über update_quick_note (Ausgangskorb, Revisionsvergleich, Quittung) und können Inhalt, Eigentümer, Mandant und Revision nicht ändern. Das Erzeugen von Aufgabe oder Vorgang bleibt der atomare RPC create_note_work, der Notizen mit ungesendeten Änderungen ablehnt (QN-08).",
+        "Wiederherstellen aus dem Archiv läuft über den zentralen Schreibpfad (update_quick_note, Ausgangskorb). Wiederherstellen aus dem Papierkorb und das Ändern der Löschfrist bleiben schmale Spaltenupdates, weil update_quick_note nur Notizen außerhalb des Papierkorbs annimmt; beide filtern auf Eigentümer und Mandant und melden nur Erfolg, wenn eine Zeile geändert wurde. Endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).",
         "Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.",
-        "Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter und Suche gelten nur für die geladenen Seiten; die Zähler aus count_quick_notes zählen dagegen alle aktiven Notizen.",
+        "Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter der aktiven Liste gelten nur für die geladenen Seiten; die Volltextsuche läuft seit Auftrag 23 serverseitig über alle berechtigt sichtbaren Notizen (quicknotes.search), die Zähler aus count_quick_notes zählen alle aktiven Notizen. Archiv und Papierkorb durchsuchen und filtern serverseitig, zeigen aber nur eigene Notizen und keine Gesamtzahl; die Teilstringsuche nutzt keinen Trigramm-Index (QN-19).",
         "Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.",
         "Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.",
         "Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.",
-        "Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen."
+        "Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Seit Migration 20261205090000 haben authenticated und anon auch kein INSERT-Recht mehr auf quick_notes: Neuanlagen laufen ausschließlich über save_quick_note, ein direkter INSERT scheitert mit 42501 (Audit QN-14). Deep-Links „?highlight=<id>“ lösen die Zielnotiz über list_quick_notes(p_note_id) gezielt auf, auch wenn sie auf keiner geladenen Seite liegt; der Highlight-Timeout beginnt erst mit dem gerenderten Ziel, und ein fehlendes oder im Filter unsichtbares Ziel entfernt den Parameter sofort (Audit QN-10). Filterzähler aus count_quick_notes werden nach bestätigter Übertragung, Metadatenänderungen und Realtime-Ereignissen gezielt neu geholt; offline angelegte Notizen ergänzt der Client einmalig je Vorgangskette, Änderungen an bereits übertragenen Notizen wirken im Zähler erst nach dem nächsten Abgleich (Audit QN-18).",
+        "Der lokale Ausgangskorb nimmt während der Abmelde-Sperre keine Einträge an: noteStorage.putWrite wirft LocalWritesLockedError, statt still zu verwerfen (Audit QN-24). Ein Speicherversuch in dieser Zeit erscheint deshalb als Fehler, und der Editor-Entwurf bleibt nur im offenen Dialog bzw. im localStorage-Entwurf erhalten, nicht im Ausgangskorb.",
+        "Abmeldung und Mandantenwechsel geben die Repository-Instanzen frei: Kanal, Zeitgeber und die beiden begrenzten Caches enden, eine freigegebene Instanz liefert keinen Cache mehr und schreibt keine Offline-Kopie. Ausstehende Offline-Vorgänge bleiben im lokalen Ausgangskorb und werden von der nächsten Instanz überlagert, bis die Abmeldebereinigung sie entfernt. Grenzen: 200 bekannte Notizen, 200 Revisionsketten à 20 Sprünge, 8 Arbeitsbereiche je Query-Client; der Speicherverbrauch im Browser über lange Sitzungen ist nicht gemessen (QN-13/QN-27)."
+      ]
+    },
+    {
+      "id": "quicknotes.search",
+      "subarea": "Schnellnotizen",
+      "name": "Volltextsuche über alle Notizen",
+      "description": "Durchsucht alle aktiven, berechtigt sichtbaren Notizen eines Mandanten serverseitig über einen deutschen Suchvektor (Titel vor Inhalt) mit GIN-Index. Treffer kommen seitenweise über einen an den Suchbegriff gebundenen Keyset-Cursor und tragen einen markierten Ausschnitt. Wartende Offline-Änderungen legt der Client über die Treffer und ergänzt lokal angelegte Notizen auf der ersten Seite; ohne Verbindung durchsucht er den lokalen Bestand samt Ausgangskorb. Papierkorb, Archiv und fremde Mandanten sind ausgeschlossen.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "unit",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261205100000_quick_note_fulltext_search.sql",
+        "src/features/quick-notes/search.ts",
+        "src/features/quick-notes/useQuickNoteSearch.ts",
+        "src/features/quick-notes/api.ts",
+        "src/features/quick-notes/repository.ts",
+        "scripts/verify-quick-notes-db.mjs"
+      ],
+      "components": [
+        "src/components/shared/QuickNotesList.tsx",
+        "src/components/my-work/MyWorkNotesList.tsx"
+      ],
+      "hooks": [
+        "src/features/quick-notes/useQuickNoteSearch.ts",
+        "src/hooks/useQuickNotes.ts"
+      ],
+      "services": [
+        "src/features/quick-notes/search.ts",
+        "src/features/quick-notes/api.ts",
+        "src/features/quick-notes/repository.ts"
+      ],
+      "rpcs": [
+        "search_quick_notes",
+        "quick_note_plain_text"
+      ],
+      "tables": [
+        "quick_notes"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "dependsOn": [
+        "quicknotes.manage",
+        "quicknotes.offline"
+      ],
+      "scenarios": [
+        "quick-note-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/quick-notes/search.test.ts",
+        "src/features/quick-notes/repository.test.ts"
+      ],
+      "docs": [
+        "docs/quick-notes/scaling.md",
+        "docs/quick-notes/offline-and-security.md"
+      ],
+      "limitations": [
+        "Die Suche nutzt die deutsche Textsuche von PostgreSQL; Komposita und Tippfehler treffen nur über ihre Wortstämme. Eine Ähnlichkeitssuche über pg_trgm ist bewusst nicht eingebaut.",
+        "Offline durchsucht der Client nur den lokal gespeicherten Bestand (geladene Seiten und Ausgangskorb), nicht alle Server-Notizen; die vollständige Suche braucht eine Verbindung.",
+        "Die Trefferzahl der ersten Seite zählt lokale Ergänzungen mit; weitere Seiten liefern die reine Servertrefferzahl.",
+        "Der Ausführungsplan des GIN-Index ist nicht auf Produktionsgröße gemessen; der Harness prüft Existenz und Korrektheit, nicht die Laufzeit."
       ]
     },
     {
@@ -778,10 +872,67 @@
       ]
     },
     {
+      "id": "quicknotes.quotas",
+      "subarea": "Schnellnotizen",
+      "name": "Serverseitige Quoten für Notizen",
+      "description": "Begrenzt Schreibvorgänge auf 1.800 je 10 Minuten und Konto/Arbeitsbereich, Versionen auf 300 und Schreibquittungen auf 1.000 je Notiz. Eine Wiederholung mit vorhandener Quittung verbraucht kein Kontingent; Konflikte werden vor der Quote geprüft. Eine erschöpfte Quote antwortet mit PT429 samt Wartezeit, der Client lässt den Vorgang wartend und überträgt ihn beim nächsten Abgleich erneut. Ältere Versionen und bestätigte Quittungen weichen innerhalb derselben Transaktion; die Aufbewahrung aus Stufe 1 bleibt unverändert.",
+      "category": "sicherheit",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "system",
+      "coverage": "unit",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261205130000_quick_note_write_quotas.sql",
+        "src/features/quick-notes/limits.ts",
+        "src/features/quick-notes/syncStatus.ts",
+        "scripts/verify-quick-notes-db.mjs"
+      ],
+      "services": [
+        "src/features/quick-notes/limits.ts",
+        "src/features/quick-notes/syncStatus.ts"
+      ],
+      "rpcs": [
+        "private.quick_note_consume_write_quota",
+        "private.quick_note_receipt_guard",
+        "private.quick_note_trim_receipts",
+        "private.quick_note_trim_versions",
+        "private.quick_note_version_trim"
+      ],
+      "tables": [
+        "quick_notes",
+        "quick_note_versions",
+        "quick_note_write_receipts"
+      ],
+      "roles": [
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter",
+        "praktikant"
+      ],
+      "scenarios": [
+        "quick-note-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/quick-notes/limits.test.ts",
+        "src/features/quick-notes/syncStatus.test.ts",
+        "src/features/quick-notes/repository.test.ts"
+      ],
+      "docs": [
+        "docs/quick-notes/scaling.md",
+        "docs/quick-notes/offline-and-security.md"
+      ],
+      "limitations": [
+        "Eine verdrängte alte Quittung macht eine sehr späte Wiederholung nicht still doppelt: Ein Textvergleich scheitert am fortgeschrittenen Stand, ein Create am eindeutigen Schlüssel. Die Idempotenz gilt praktisch für die neuesten 1.000 Vorgänge je Notiz.",
+        "Die Quoten sind feste Fenster, keine gleitenden Raten; an der Grenze zwischen zwei Fenstern sind kurzzeitig bis zu zwei volle Kontingente möglich.",
+        "Die Laufzeit der Zähl- und Löschabfragen auf Produktionsgröße ist nicht gemessen; der PGlite-Harness prüft Verhalten und Grenzen, nicht die Laufzeit.",
+        "Wartezeit und Wiederholung sind über Unit-Tests belegt, nicht in einem echten Browser mit erschöpfter Quote."
+      ]
+    },
+    {
       "id": "quicknotes.offline",
       "subarea": "Schnellnotizen",
       "name": "Offline-Synchronisation für Schnellnotizen",
-      "description": "Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Belegquittungen und zeigt den Sync-Status getrennt nach wartend, fehlgeschlagen und Konflikt an. Textkonflikte werden inline aufgelöst: Serverstand laden, lokale Fassung als neue Notiz kopieren und – bei bestehender Servernotiz – ein Textvergleich ohne automatische Übernahme.",
+      "description": "Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Belegquittungen und zeigt den Sync-Status getrennt nach wartend, fehlgeschlagen und Konflikt an. Jeder fehlgeschlagene Vorgang nennt Vorgangsart, Alter und Fehlerklasse; eine blockierte Kette erscheint als eine Karte an ihrer Wurzel mit Vorgänger und blockierten Nachfolgern. Reparaturen wirken nur auf den gewählten Vorgang bzw. seine Kette, nie als globaler Outbox-Reset. Die Sync-Telemetrie schreibt über den bestehenden Debug-Logging-Kanal nur Vorgangsart, Fehlerklasse, Altersstufe und Zähler für Fehler, Konflikte und seit 15 Minuten wartende Vorgänge; Inhalte, Titel, IDs, Mandanten, Konten, Zeitstempel und rohe Fehlermeldungen bleiben ausgeschlossen. Textkonflikte werden inline aufgelöst: Serverstand laden, lokale Fassung als neue Notiz kopieren und – bei bestehender Servernotiz – ein Textvergleich ohne automatische Übernahme. Ein bestätigter Papierkorb- oder endgültiger Löschvorgang sowie ein vom Server ausdrücklich gemeldeter Berechtigungsentzug (42501) entwerten den Editor-Entwurf der betroffenen Notiz; fehlt eine Notiz nur auf der geladenen Seite oder ist das Gerät offline, bleibt der Entwurf unangetastet.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -792,6 +943,7 @@
         "src/features/quick-notes/repository.ts",
         "src/features/quick-notes/overlay.ts",
         "src/features/quick-notes/syncStatus.ts",
+        "src/features/quick-notes/syncTelemetry.ts",
         "src/features/quick-notes/QuickNotesSyncStatus.tsx",
         "src/components/ui/conflict-resolution-banner.tsx",
         "src/components/ui/conflict-resolution-banner.test.tsx",
@@ -827,6 +979,10 @@
       ],
       "unitTests": [
         "src/features/quick-notes/repository.test.ts",
+        "src/features/quick-notes/localRetention.test.ts",
+        "src/features/quick-notes/syncStatus.test.ts",
+        "src/features/quick-notes/syncTelemetry.test.ts",
+        "src/features/quick-notes/QuickNotesSyncStatus.test.tsx",
         "src/features/quick-notes/tenant-offline.test.tsx",
         "src/components/ui/conflict-resolution-banner.test.tsx"
       ],
@@ -838,12 +994,16 @@
         "Metadaten (Priorität, Farbe, Wiedervorlage, Anheften, Archiv, Papierkorb) werden lokal vorgemerkt und mit Vorgangskennung übertragen; Verknüpfungs-, Jour-fixe- und Besprechungspfade brauchen weiterhin eine Verbindung.",
         "Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers. „Meine Fassung als Kopie sichern“ legt sie als neue Notiz an, „Serverstand laden“ verwirft die lokale Konfliktfassung erst nach ausdrücklicher Aktion. Der Vergleich zeigt nur die Texte und übernimmt nichts automatisch.",
         "Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“ (siehe privacy.local-data); ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.",
-        "Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.",
-        "Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen."
+        "Ein Berechtigungsentzug erreicht die Offline-Kopie eines bereits gespeicherten Geräts nicht; sie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf. Einen Editor-Entwurf entfernt nur eine bestätigte Löschung oder eine ausdrückliche Serverablehnung (42501), nie eine unvollständige Seite oder ein Offline-Stand.",
+        "Ein Entzug, der nur über eine geänderte Freigabeliste eintrifft und keinen Schreib- oder Leseversuch auslöst, bleibt bis zur nächsten Serverablehnung oder zum 30-Tage-Ablauf unbemerkt.",
+        "Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.",
+        "Die Fehlerklasse der Outbox-Diagnose ist eine heuristische Einordnung des gespeicherten Fehlertexts, keine erneute Serverdiagnose; ein unbekannter Fehler bleibt als „Unbekannt“ sichtbar.",
+        "Die Sync-Telemetrie nutzt den lokalen, opt-in geschalteten Debug-Kanal und überträgt nichts an einen zentralen Dienst. Sie enthält keine Inhalte, Titel, IDs, Mandanten, Konten, Zeitstempel oder rohen Fehlertexte; Netzwerkfehler ohne gespeicherten Vorgang erzeugt erst der 15-Minuten-Stauhinweis.",
+        "Eine erschöpfte Serverquote (PT429) wird nicht als Fehler gespeichert: Der Vorgang bleibt wartend und wird beim nächsten Abgleich erneut übertragen; die Wiederholung mit vorhandener Quittung verbraucht kein Kontingent."
       ],
       "reviewPoints": [
         "Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.",
-        "Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test."
+        "Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) und die gezielte Entwurfsentwertung sind als Logikschritte im Szenario quick-note-lifecycle sowie in localRetention.test.ts und repository.test.ts geprüft; das vollständige Löschen in IndexedDB prüft kein automatisierter Test."
       ]
     },
     {

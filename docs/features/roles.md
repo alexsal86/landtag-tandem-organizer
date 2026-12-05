@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 238 Funktionen
+### `abgeordneter` — 240 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -17,7 +17,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -247,7 +249,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `bueroleitung` — 283 Funktionen
+### `bueroleitung` — 285 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -259,7 +261,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -533,7 +537,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `mitarbeiter` — 244 Funktionen
+### `mitarbeiter` — 246 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -545,7 +549,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -780,7 +786,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `praktikant` — 66 Funktionen
+### `praktikant` — 68 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -792,7 +798,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -1345,7 +1353,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `quicknotes.manage` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.offline` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.page` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `quicknotes.quotas` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.retention` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `quicknotes.search` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `redaktion.approval` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `redaktion.assets-campaigns` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `redaktion.calendar-reminders` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `system` |

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { debugConsole } from "@/utils/debugConsole";
 import { getErrorMessage } from "@/utils/errorHandler";
@@ -34,14 +33,12 @@ export function useQuickNoteDeletion(data: ReturnType<typeof useQuickNotesData>,
     linkedDeleteBusy.current = true;
     setDeletingLinkedNote(true);
     try {
-      const { error } = await supabase.rpc("delete_quick_note_with_links", {
-        p_note_id: confirmDeleteLinkedNote.id,
-        p_delete_task: deleteLinkedTask,
-        p_delete_decision: deleteLinkedDecision,
-        p_archive_case_item: deleteLinkedCaseItem,
-        p_remove_meeting: deleteLinkedMeeting,
+      await data.gateway.deleteWithLinks(confirmDeleteLinkedNote.id, {
+        deleteTask: deleteLinkedTask,
+        deleteDecision: deleteLinkedDecision,
+        archiveCaseItem: deleteLinkedCaseItem,
+        removeMeeting: deleteLinkedMeeting,
       });
-      if (error) throw error;
       setConfirmDeleteLinkedNote(null);
       notify.success("Notiz in den Papierkorb verschoben");
       await repository.removeCachedNote(confirmDeleteLinkedNote.id);

@@ -28157,8 +28157,28 @@ export type Database = {
         Args: { p_note_id?: string; p_tenant_id: string }
         Returns: Json
       }
+      list_quick_notes_archive: {
+        Args: {
+          p_cursor?: Json | null
+          p_filter?: string | null
+          p_limit?: number | null
+          p_query?: string | null
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
       list_quick_notes_page: {
         Args: { p_cursor?: Json; p_limit?: number; p_tenant_id: string }
+        Returns: Json
+      }
+      list_quick_notes_trash: {
+        Args: {
+          p_cursor?: Json | null
+          p_filter?: string | null
+          p_limit?: number | null
+          p_query?: string | null
+          p_tenant_id: string
+        }
         Returns: Json
       }
       list_task_deputy_ids: { Args: { p_tenant_id: string }; Returns: string[] }
@@ -28522,6 +28542,17 @@ export type Database = {
         Returns: boolean
       }
       quick_note_owned: { Args: { p_note_id: string }; Returns: boolean }
+      quick_note_storage_page: {
+        Args: {
+          p_bucket: string
+          p_cursor?: Json | null
+          p_filter?: string | null
+          p_limit?: number | null
+          p_query?: string | null
+          p_tenant_id: string
+        }
+        Returns: Json
+      }
       quick_note_share_notification_selftest: {
         Args: { p_tenant: string }
         Returns: Json
@@ -29102,6 +29133,15 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      search_quick_notes: {
+        Args: {
+          p_cursor?: Json
+          p_limit?: number
+          p_query: string
+          p_tenant_id: string
+        }
+        Returns: Json
       }
       seed_employee_hr_templates: {
         Args: { p_tenant: string }

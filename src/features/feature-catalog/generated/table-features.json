@@ -4549,6 +4549,11 @@
       "area": "arbeitsbereich"
     },
     {
+      "id": "quicknotes.quotas",
+      "name": "Serverseitige Quoten für Notizen",
+      "area": "arbeitsbereich"
+    },
+    {
       "id": "quicknotes.retention",
       "name": "Aufbewahrung und Grenzen für Notizen",
       "area": "arbeitsbereich"
@@ -4563,6 +4568,11 @@
     {
       "id": "quicknotes.offline",
       "name": "Offline-Synchronisation für Schnellnotizen",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.quotas",
+      "name": "Serverseitige Quoten für Notizen",
       "area": "arbeitsbereich"
     },
     {
@@ -4608,8 +4618,18 @@
       "area": "arbeitsbereich"
     },
     {
+      "id": "quicknotes.quotas",
+      "name": "Serverseitige Quoten für Notizen",
+      "area": "arbeitsbereich"
+    },
+    {
       "id": "quicknotes.retention",
       "name": "Aufbewahrung und Grenzen für Notizen",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.search",
+      "name": "Volltextsuche über alle Notizen",
       "area": "arbeitsbereich"
     }
   ],

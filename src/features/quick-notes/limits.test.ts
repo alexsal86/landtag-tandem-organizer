@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   QUICK_NOTE_LIMITS,
+  QUICK_NOTE_QUOTAS,
+  QUICK_NOTE_RETENTION,
   characterCount,
   noteLengthError,
   planVersionRetention,
@@ -22,6 +24,15 @@ describe("Notizgrenzen", () => {
     expect(characterCount("😀")).toBe(1);
     expect(noteLengthError("😀".repeat(QUICK_NOTE_LIMITS.title), "x")).toBeNull();
     expect(noteLengthError("😀".repeat(QUICK_NOTE_LIMITS.title + 1), "x")).toContain("Titel");
+  });
+});
+
+describe("Serverseitige Quoten", () => {
+  it("spiegelt die Werte der Quotenmigration und lässt Spielraum für die Aufbewahrung", () => {
+    expect(QUICK_NOTE_QUOTAS.writesPerWindow).toBe(1800);
+    expect(QUICK_NOTE_QUOTAS.windowMinutes).toBe(10);
+    expect(QUICK_NOTE_QUOTAS.versionsPerNote).toBeGreaterThanOrEqual(QUICK_NOTE_RETENTION.keepVersions);
+    expect(QUICK_NOTE_QUOTAS.receiptsPerNote).toBeGreaterThanOrEqual(QUICK_NOTE_QUOTAS.versionsPerNote);
   });
 });
 

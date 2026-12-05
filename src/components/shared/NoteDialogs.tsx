@@ -106,7 +106,7 @@ export function NoteDialogs(props: NoteDialogsProps) {
       const mentionMenuOpen = !!document.querySelector('.mentions-menu');
       if (mentionMenuOpen) return;
       e.preventDefault();
-      if (!props.savingEdit && (stripHtml(props.editTitle) || stripHtml(props.editContent))) {
+      if (!props.savingEdit) {
         void props.handleSaveEdit();
       }
     }
@@ -117,7 +117,7 @@ export function NoteDialogs(props: NoteDialogsProps) {
       const mentionMenuOpen = !!document.querySelector('.mentions-menu');
       if (mentionMenuOpen) return;
       e.preventDefault();
-      if (!props.savingEdit && (stripHtml(props.editTitle) || stripHtml(props.editContent))) {
+      if (!props.savingEdit) {
         void props.handleSaveEdit();
       }
     }
@@ -186,7 +186,8 @@ export function NoteDialogs(props: NoteDialogsProps) {
           <div className="flex flex-wrap justify-end gap-2">
             {props.saveDraftAsCopy && <Button variant="ghost" disabled={props.savingEdit || (!stripHtml(props.editTitle) && !stripHtml(props.editContent))} onClick={props.saveDraftAsCopy}>Als neue Notiz sichern</Button>}
             <Button variant="outline" disabled={props.savingEdit} onClick={() => props.setEditDialogOpen(false)}>Schließen</Button>
-            <Button onClick={props.handleSaveEdit} disabled={props.savingEdit || (!stripHtml(props.editTitle) && !stripHtml(props.editContent))}>{props.savingEdit ? "Wird gespeichert…" : "Speichern"}</Button>
+            {/* Bearbeitet wird eine bestehende Notiz: Ein vollständig geleerter Text ist erlaubt und wird gespeichert. */}
+            <Button onClick={props.handleSaveEdit} disabled={props.savingEdit}>{props.savingEdit ? "Wird gespeichert…" : "Speichern"}</Button>
           </div>
         </DialogContent>
       </Dialog>

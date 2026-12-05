@@ -2,6 +2,8 @@ import { useQuickNoteLinks } from "@/features/quick-notes/useQuickNoteLinks";
 import { useQuickNoteDeletion } from "@/features/quick-notes/useQuickNoteDeletion";
 import { useQuickNoteEditor } from "@/features/quick-notes/useQuickNoteEditor";
 import { useQuickNotesData } from "@/features/quick-notes/useQuickNotesData";
+import { useQuickNoteSearch } from "@/features/quick-notes/useQuickNoteSearch";
+import { noteMatchesSearch } from "@/features/quick-notes/search";
 import { useQuickNoteDialogs } from "@/features/quick-notes/useQuickNoteDialogs";
 import { useQuickNoteActions } from "@/features/quick-notes/useQuickNoteActions";
 import { useQuickNoteFollowUps } from "@/features/quick-notes/useQuickNoteFollowUps";
@@ -26,7 +28,7 @@ export function useQuickNotes(refreshTrigger?: number, controlledSearchQuery?: s
   const { currentTenant } = useTenant();
 
   const data = useQuickNotesData(refreshTrigger);
-  const { notes, loading, loadNotes, repository, counts } = data;
+  const { notes, loading, loadNotes, repository, counts, loadNote } = data;
   const [internalSearchQuery, setInternalSearchQuery] = useState("");
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
   const [expandedDetails, setExpandedDetails] = useState<Set<string>>(new Set());
@@ -40,16 +42,18 @@ export function useQuickNotes(refreshTrigger?: number, controlledSearchQuery?: s
   // ── Grouping & Filtering ─────────────────────────────────────────────
 
   const searchQuery = controlledSearchQuery ?? internalSearchQuery;
-
-  const filteredNotes = useMemo(() => {
-    if (!searchQuery.trim()) return notes;
-    const query = searchQuery.trim().toLocaleLowerCase("de");
-    return notes.filter(note =>
-      stripHtml(note.title || "").toLowerCase().includes(query) ||
-      stripHtml(note.content).toLocaleLowerCase("de").includes(query) ||
-      note.meetings?.title?.toLowerCase().includes(query)
-    );
-  }, [notes, searchQuery]);
+  const searchActive = Boolean(searchQuery.trim());
+  // Serverseitige Volltextsuche über alle berechtigt sichtbaren Notizen
+  // (Auftrag 23 / FG-1) statt eines Filters über die geladenen Seiten.
+  const search = useQuickNoteSearch(searchQuery);
+  // Solange der Begriff entprellt oder die erste Seite lädt, bleibt die bisherige
+  // lokale Filterung sichtbar: kein Aufblitzen einer leeren Liste beim Tippen.
+  const localSearchFallback = useMemo(() => {
+    if (!searchActive) return notes;
+    return notes.filter(note => noteMatchesSearch(note, searchQuery));
+  }, [notes, searchActive, searchQuery]);
+  const searchPending = searchActive && search.pending;
+  const filteredNotes = searchActive ? (searchPending ? localSearchFallback : search.notes) : notes;
 
   const { groups, followUpNotes, scheduledFollowUps } = groupNotesByPriority(filteredNotes);
 
@@ -87,7 +91,14 @@ export function useQuickNotes(refreshTrigger?: number, controlledSearchQuery?: s
     expandedNotes, expandedDetails, followUpExpanded, setFollowUpExpanded,
     scheduledFollowUpsExpanded, setScheduledFollowUpsExpanded,
     toggleNoteExpand, toggleDetailsExpand, loadNotes, patchNote: data.patchNote,
-    noteCounts: counts, hasMore: data.hasMore, loadingMore: data.loadingMore, loadMoreNotes: data.loadMore,
+    noteCounts: counts,
+    hasMore: searchActive ? search.hasMore : data.hasMore,
+    loadingMore: searchActive ? search.loadingMore : data.loadingMore,
+    loadMoreNotes: searchActive ? search.loadMore : data.loadMore,
+    searchActive,
+    searchPending,
+    searchTotal: search.total,
+    loadNoteById: loadNote,
     toggleChecklist: (id: string, index: number) => repository.toggleChecklist(id, index),
   };
 }

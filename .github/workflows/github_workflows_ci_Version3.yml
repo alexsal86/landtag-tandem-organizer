@@ -183,6 +183,15 @@ jobs:
       - name: Strict Type Check Knowledge-Bereich
         run: npm run typecheck:knowledge
 
+      # Quick Notes prüft den gesamten Bereich in einem eigenen Schritt: nicht in
+      # einer &&-Kette und ohne continue-on-error, damit ein Fehler in einem
+      # fremden Batch dieses Gate nicht überspringt (Audit QN-02).
+      - name: "Strict Type Check Quick Notes (eigenes, blockierendes Gate)"
+        run: npm run typecheck:quicknotes
+
+      - name: "Quick-Notes-Typecheck: Abdeckung und Gate-Schutz (blockierend)"
+        run: npm run test:quicknotes-typecheck-gate
+
       - name: "Strict Type Check Migration-Batches (Stufe 1: strictNullChecks)"
         run: |
           npm run typecheck:hooks-batch1
@@ -336,3 +345,34 @@ jobs:
       - name: Hinweis für spätere Umstellung auf required
         run: |
           echo "E2E-Smokes laufen aktuell non-blocking (continue-on-error). Für required: continue-on-error entfernen."
+
+  e2e-quick-notes-offline:
+    runs-on: ubuntu-latest
+    needs: smoke-required
+    if: |
+      github.event_name != 'workflow_dispatch' || inputs.run_e2e_smoke == true
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install deps
+        run: npm ci --legacy-peer-deps
+
+      - name: Install browser test deps
+        run: npm --prefix e2e ci
+
+      - name: Typecheck browser tests
+        run: npx tsc --noEmit -p e2e/tsconfig.json
+
+      - name: Install Chromium
+        run: npm --prefix e2e exec playwright install --with-deps chromium
+
+      - name: Offline lifecycle of quick notes (mocked backend)
+        run: npm --prefix e2e test -- --project=quick-notes-offline

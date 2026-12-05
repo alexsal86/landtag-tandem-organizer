@@ -1,6 +1,6 @@
 import type { QuickNote } from "./types";
 import { SNAPSHOT_MAX_AGE_MS, createSnapshot, isRetentionExpired, parseSnapshot } from "./localRetention";
-import { localWritesAllowed } from "@/features/privacy/localWriteLock";
+import { assertLocalWritesAllowed, localWritesAllowed } from "@/features/privacy/localWriteLock";
 
 export type NoteScope = { userId: string; tenantId: string };
 export const scopeKey = ({ userId, tenantId }: NoteScope) => `${userId}:${tenantId}`;
@@ -44,11 +44,60 @@ export function normalizeNoteWrites(writes: NoteWrite[]): NoteWrite[] {
  * Gibt die direkten Nachfolger eines verworfenen Vorgangs frei. Sie übernehmen
  * dessen Basisrevision, weil sie auf demselben Serverstand aufbauen; nur eine
  * erfolgreiche Bestätigung (`completeWrite`) darf sie auf eine neuere heben.
+ *
+ * Zwei Randfälle sichern die lokalen Texte:
+ * - Ein verworfener Create hat nie einen Serverstand erzeugt. Sein Textnachfolger
+ *   wird selbst zum Create derselben Notiz (mit dem neuesten Text und den
+ *   Eigenschaften des Create); als Edit ohne Basisstand endete er sonst in einem
+ *   dauerhaften Fehler, den die Oberfläche nicht als Kopie retten kann.
+ * - Eine eigene Basisrevision des Nachfolgers bleibt erhalten. Sie darf nie auf
+ *   den Stand des verworfenen Vorgangs gehoben werden, sonst würde ein Text auf
+ *   einer Revision eingereicht, die dieses Gerät nie gesehen hat.
  */
+/**
+ * Reihenfolge des Ausgangskorbs: nach Anlagezeit, Vorgänger vor Nachfolger.
+ * Reine Funktion, damit Einreihung und Anzeige dieselbe Kette sehen.
+ */
+export function orderNoteWrites(writes: NoteWrite[]): NoteWrite[] {
+  const ordered: NoteWrite[] = [];
+  const seen = new Set<string>();
+  const byId = new Map(writes.map(write => [write.id, write]));
+  const visit = (write: NoteWrite) => {
+    if (seen.has(write.id)) return;
+    seen.add(write.id);
+    const predecessor = write.dependsOn ? byId.get(write.dependsOn) : undefined;
+    if (predecessor) visit(predecessor);
+    ordered.push(write);
+  };
+  [...writes].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).forEach(visit);
+  return ordered;
+}
+
+/**
+ * Hängt einen neuen Vorgang an den aktuellen Stand seiner Notiz. Wird im selben
+ * IndexedDB-Vorgang wie das Einreihen aufgerufen: Zwei Tabs, die gleichzeitig
+ * lesen, würden sonst beide denselben Vorgänger sehen und eine verzweigte
+ * Kette hinterlassen, deren zweiter Zweig später in einen falschen Konflikt läuft.
+ */
+export function chainWrite(write: NoteWrite, writes: NoteWrite[]): NoteWrite {
+  const siblings = orderNoteWrites(normalizeNoteWrites(writes)).filter(item => item.noteId === write.noteId);
+  if (siblings.some(item => item.status !== "pending")) throw new Error("Bitte zuerst den Synchronisierungskonflikt dieser Notiz lösen");
+  const predecessor = siblings[siblings.length - 1];
+  return { ...write, dependsOn: predecessor?.id, baseRevision: predecessor ? undefined : write.baseRevision };
+}
+
 export function releasedSuccessors(writes: NoteWrite[], discarded: NoteWrite): NoteWrite[] {
   return writes
     .filter(write => write.dependsOn === discarded.id)
-    .map(write => ({ ...write, dependsOn: undefined, baseRevision: discarded.baseRevision ?? write.baseRevision }));
+    .map((write): NoteWrite => {
+      if (discarded.kind === "create" && write.kind === "edit") {
+        return {
+          ...write, kind: "create", dependsOn: undefined, baseRevision: undefined,
+          color: write.color ?? discarded.color, isPinned: write.isPinned ?? discarded.isPinned,
+        };
+      }
+      return { ...write, dependsOn: undefined, baseRevision: write.baseRevision ?? discarded.baseRevision };
+    });
 }
 
 let database: Promise<IDBDatabase> | undefined;
@@ -144,23 +193,70 @@ export const noteStorage = {
     await transaction("snapshots", "readwrite", store => store.delete(scope));
   },
   async writes(scope: string): Promise<NoteWrite[]> {
-    const writes = normalizeNoteWrites(await transaction<NoteWrite[]>("outbox", "readonly", store => store.index("scope").getAll(scope)));
-    const ordered: NoteWrite[] = [];
-    const seen = new Set<string>();
-    const byId = new Map(writes.map(write => [write.id, write]));
-    const visit = (write: NoteWrite) => {
-      if (seen.has(write.id)) return;
-      seen.add(write.id);
-      const predecessor = write.dependsOn ? byId.get(write.dependsOn) : undefined;
-      if (predecessor) visit(predecessor);
-      ordered.push(write);
-    };
-    writes.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).forEach(visit);
-    return ordered;
+    return orderNoteWrites(normalizeNoteWrites(await transaction<NoteWrite[]>("outbox", "readonly", store => store.index("scope").getAll(scope))));
+  },
+  /**
+   * Reiht einen Vorgang atomar ein: Vorgängerbestimmung, Konfliktprüfung und
+   * Schreiben laufen in einem IndexedDB-Vorgang. Ein zweiter Tab kann zwischen
+   * Lesen und Schreiben sonst denselben Vorgänger wählen (verzweigte Kette).
+   * Der aufgelöste Vorgang wird zurückgegeben.
+   */
+  async enqueue(write: NoteWrite): Promise<NoteWrite> {
+    assertLocalWritesAllowed();
+    const db = await openDatabase();
+    return new Promise<NoteWrite>((resolve, reject) => {
+      const tx = db.transaction("outbox", "readwrite");
+      const store = tx.objectStore("outbox");
+      let saved: NoteWrite | undefined;
+      let failure: unknown;
+      const all = store.index("scope").getAll(write.scope);
+      all.onsuccess = () => {
+        try {
+          saved = chainWrite(write, all.result as NoteWrite[]);
+          store.put(saved);
+        } catch (error) { failure = error; }
+      };
+      tx.oncomplete = () => saved ? resolve(saved) : reject(failure ?? new Error("Vorgang wurde nicht eingereiht"));
+      tx.onerror = tx.onabort = () => reject(failure ?? tx.error ?? new Error("Lokales Speichern abgebrochen"));
+    });
+  },
+  /**
+   * Sichert den Text einer gescheiterten Kette als neue Notiz und entfernt die
+   * Kette im selben Vorgang. Der neueste lokale Stand – auch ein Vorgang, den
+   * ein anderer Tab gerade ergänzt hat – wandert in die Kopie, damit kein Text
+   * verloren geht und keine Waise zurückbleibt.
+   */
+  async rescueInto(copy: NoteWrite, sourceNoteId: string): Promise<NoteWrite> {
+    assertLocalWritesAllowed();
+    const db = await openDatabase();
+    return new Promise<NoteWrite>((resolve, reject) => {
+      const tx = db.transaction("outbox", "readwrite");
+      const store = tx.objectStore("outbox");
+      let saved: NoteWrite | undefined;
+      const all = store.index("scope").getAll(copy.scope);
+      all.onsuccess = () => {
+        const source = orderNoteWrites(normalizeNoteWrites(all.result as NoteWrite[])).filter(item => item.noteId === sourceNoteId);
+        const latest = source[source.length - 1];
+        saved = {
+          ...copy,
+          title: latest?.title ?? copy.title,
+          content: latest?.content ?? copy.content,
+          color: latest?.color ?? copy.color,
+          dependsOn: undefined,
+          baseRevision: undefined,
+        };
+        store.put(saved);
+        for (const item of source) store.delete(item.id);
+      };
+      tx.oncomplete = () => saved ? resolve(saved) : reject(new Error("Notiz konnte nicht als Kopie gesichert werden"));
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("Lokales Speichern abgebrochen"));
+    });
   },
   async putWrite(write: NoteWrite) {
-    // Gesperrt während der Abmeldung: keine neuen Einträge im Ausgangskorb.
-    if (!localWritesAllowed()) return;
+    // Gesperrt während der Abmeldung: Der Vorgang wird abgelehnt, nicht still
+    // verworfen. `queue` löst erst nach bestätigtem Commit auf, und der Editor
+    // leert seinen Entwurf nur dann – sonst ginge der Text unbemerkt verloren.
+    assertLocalWritesAllowed();
     await transaction("outbox", "readwrite", store => store.put(write));
   },
   async completeWrite(write: NoteWrite, revision: number) {

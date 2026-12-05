@@ -37,6 +37,25 @@ export function localWritesAllowed(): boolean {
   return !localWriteBlocked(state);
 }
 
+/**
+ * Ein lokaler Schreibversuch während der Sperre.
+ *
+ * Er wird bewusst geworfen und nicht still verworfen: Ein Aufrufer, der einen
+ * bestätigten Commit erwartet (etwa der Notiz-Editor), darf seinen Entwurf nur
+ * löschen, wenn der Schreibvorgang wirklich abgeschlossen wurde.
+ */
+export class LocalWritesLockedError extends Error {
+  constructor(message = "Lokales Speichern ist während der Abmeldung gesperrt") {
+    super(message);
+    this.name = "LocalWritesLockedError";
+  }
+}
+
+/** Wirft, solange die Sperre aktiv ist; ohne Sperre passiert nichts. */
+export function assertLocalWritesAllowed(): void {
+  if (localWriteBlocked(state)) throw new LocalWritesLockedError();
+}
+
 export function subscribeLocalWriteLock(listener: (lock: LocalWriteLock | null) => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

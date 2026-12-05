@@ -47,6 +47,22 @@ describe("save_quick_note RPC-Nutzlast", () => {
     expect(params).not.toHaveProperty("p_isPinned");
   });
 
+  it("sendet genau die Argumente der generierten Datenbankfunktion", async () => {
+    mockSupabaseClient.setRpcResult("save_quick_note", { data: row, error: null });
+
+    await sendWrite(scope, { ...write, baseRevision: undefined, color: undefined });
+
+    const params = paramsOf();
+    expect(Object.keys(params).sort()).toEqual([
+      "p_actor_id", "p_base_revision", "p_color", "p_content", "p_create",
+      "p_is_pinned", "p_note_id", "p_operation_id", "p_tenant_id", "p_title",
+    ]);
+    expect(params).toMatchObject({
+      p_tenant_id: row.tenant_id, p_note_id: row.id, p_operation_id: write.id,
+      p_actor_id: row.user_id, p_content: "Text", p_create: true, p_is_pinned: true,
+    });
+  });
+
   it("überträgt beim Bearbeiten den geladenen Basisstand als Revisionsnummer", async () => {
     mockSupabaseClient.setRpcResult("save_quick_note", { data: row, error: null });
 
@@ -77,5 +93,38 @@ describe("save_quick_note RPC-Nutzlast", () => {
     expect(params.p_is_pinned).toBe(false);
     expect(params.p_color).toBeNull();
     expect(params.p_base_revision).toBeNull();
+  });
+});
+
+describe("update_quick_note RPC-Nutzlast", () => {
+  it("sendet genau die Argumente der generierten Datenbankfunktion", async () => {
+    mockSupabaseClient.setRpcResult("update_quick_note", { data: row, error: null });
+
+    await sendWrite(scope, { ...write, kind: "patch", baseRevision: 4, patch: { is_pinned: true } });
+
+    expect(mockSupabaseClient.rpcCalls).toHaveLength(1);
+    expect(mockSupabaseClient.rpcCalls[0].fn).toBe("update_quick_note");
+    const params = paramsOf();
+    expect(Object.keys(params).sort()).toEqual([
+      "p_actor_id", "p_base_revision", "p_note_id", "p_operation_id", "p_patch", "p_tenant_id",
+    ]);
+    expect(params).toMatchObject({
+      p_tenant_id: row.tenant_id, p_note_id: row.id, p_operation_id: write.id,
+      p_actor_id: row.user_id, p_base_revision: 4,
+    });
+    expect(params.p_patch).toEqual({ is_pinned: true });
+  });
+
+  it("behält NULL-Werte im Patch und verlangt einen Basisstand", async () => {
+    mockSupabaseClient.setRpcResult("update_quick_note", { data: row, error: null });
+
+    await sendWrite(scope, { ...write, kind: "patch", baseRevision: 4, patch: { color: null, follow_up_date: null } });
+
+    expect(paramsOf().p_patch).toEqual({ color: null, follow_up_date: null });
+    expect(paramsOf().p_base_revision).toBe(4);
+
+    await expect(sendWrite(scope, { ...write, kind: "patch", patch: { is_pinned: true } }))
+      .rejects.toThrow("Notizstand nicht geladen");
+    expect(mockSupabaseClient.rpcCalls).toHaveLength(1);
   });
 });

@@ -29,8 +29,9 @@ export function useQuickNoteDraft(scope: string, initial: Draft = EMPTY) {
   const value = state?.key === key ? state.value : stored ?? initial;
   const write = (next: Draft) => {
     setState({ key, value: next });
-    // Während einer Abmeldung wird kein Entwurf mehr lokal angelegt.
-    if (!localWritesAllowed()) return;
+    // Während einer Abmeldung wird kein Entwurf mehr lokal angelegt; der Text
+    // lebt dann nur im offenen Editor, und der Status sagt das auch.
+    if (!localWritesAllowed()) { setFailed(true); return; }
     try {
       if (key) {
         if (next.title || next.content) localStorage.setItem(key, JSON.stringify({ ...next, updatedAt: Date.now() }));

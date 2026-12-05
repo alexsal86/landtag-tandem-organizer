@@ -9,15 +9,16 @@ import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
 import type { QuickNote } from "@/features/quick-notes/types";
-import { normalizeNoteWrites, releasedSuccessors, type NoteWrite } from "@/features/quick-notes/storage";
+import { chainWrite, normalizeNoteWrites, releasedSuccessors, type NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
-import { describeNoteWrite, summarizeNoteSync } from "@/features/quick-notes/syncStatus";
+import { chainForWrite, classifyNoteWriteError, describeNoteWrite, failedChainRoots, formatWriteAge, summarizeNoteSync } from "@/features/quick-notes/syncStatus";
+import { OUTBOX_STALLED_AFTER_MS, buildStalledOutboxTelemetry, buildSyncFailureTelemetry, syncAgeBucket } from "@/features/quick-notes/syncTelemetry";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
 import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
 import { buildSignOutCleanupReport, cleanupNeedsAttention, describeCleanupNotice, describeCleanupRemainder, retrySignOutCleanupReport } from "@/features/privacy/signOutCleanupReport";
 import { createHandshake, foreignSignOutDecision, prepareForeignSignOut, prunePeers, runSignOutAnnouncement, shouldAdoptSignOut, shouldReleaseLocalWritesAfterSignOut, signOutMessage, signOutResultAction, signOutResultMessage, type SignOutMessage } from "@/features/privacy/signOutCoordination";
-import { localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
+import { LocalWritesLockedError, assertLocalWritesAllowed, localWritesAllowed, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import { planSessionEndCleanup, runSessionEndCleanup } from "@/features/privacy/sessionEndCleanup";
 import { runSessionMemoryReset } from "@/features/privacy/sessionMemoryReset";
 import { assertSyncWriteAllowed, syncWriteAllowed, SyncSessionEndedError } from "@/features/privacy/syncSessionState";
@@ -33,9 +34,11 @@ import { revokeMatrixServerSessionForSignOut } from "@/features/privacy/matrixSe
 import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { PENDING_CLEANUP_STORAGE_KEY, enqueuePendingCleanup, listPendingCleanups, planPendingCleanups, removePendingCleanup, runPendingCleanupQueue } from "@/features/privacy/pendingCleanup";
 import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
-import { QUICK_NOTE_LIMITS, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
+import { QUICK_NOTE_LIMITS, QUICK_NOTE_QUOTAS, QUICK_NOTE_RETENTION, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
-import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planLocalPurge } from "@/features/quick-notes/localRetention";
+import { NOTE_ARCHIVE_PAGE_SIZE, normalizeNoteArchiveQuery, parseNoteArchiveCursor } from "@/features/quick-notes/archive";
+import { mergeLocalSearchResults, noteMatchesSearch, noteSearchSnippet, parseNoteSearchCursor } from "@/features/quick-notes/search";
+import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planEditDraftRemoval, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
   id: "quick-note-lifecycle",
@@ -155,8 +158,27 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const released = releasedSuccessors([patch, edit], patch);
         const orphan = normalizeNoteWrites([edit])[0];
         const legacy = normalizeNoteWrites([{ ...patch, status: "conflict" }])[0];
+        // Ein verworfener Create hat keinen Serverstand erzeugt: Sein Text wird
+        // als Create derselben Notiz weitergeführt statt in einem Fehler zu enden.
+        const create: NoteWrite = { ...base, id: "w-create", kind: "create", content: "<p>Offline</p>", color: "#3b82f6", isPinned: true, status: "pending" };
+        const createEdit: NoteWrite = { ...base, id: "w-create-edit", kind: "edit", dependsOn: "w-create", content: "<p>Neuer Text</p>", status: "pending" };
+        const rescued = releasedSuccessors([create, createEdit], create)[0];
+        // Eine eigene Basisrevision wird nie auf den Stand des verworfenen Vorgangs gehoben.
+        const ownBase: NoteWrite = { ...base, id: "w-own", kind: "edit", dependsOn: "w-patch", baseRevision: 5, status: "pending" };
+        const keptBase = releasedSuccessors([patch, ownBase], patch)[0];
+        // Ein neuer Vorgang hängt sich an die Spitze seiner Notiz an; ein Konflikt
+        // dieser Notiz blockiert die Einreihung, statt eine Waise zu erzeugen.
+        const tip: NoteWrite = { ...base, id: "w-tip", kind: "edit", baseRevision: 4, status: "pending" };
+        const chainedOntoTip = chainWrite({ ...tip, id: "w-next", createdAt: "2026-11-28T10:05:00.000Z" }, [tip]);
+        let conflictBlocksEnqueue = false;
+        try { chainWrite({ ...tip, id: "w-blocked" }, [{ ...tip, status: "conflict" }]); } catch { conflictBlocksEnqueue = true; }
         const checks = {
           successorReleased: released.length === 1 && released[0].dependsOn === undefined && released[0].baseRevision === 4,
+          discardedCreateRescued: rescued.kind === "create" && rescued.content === "<p>Neuer Text</p>"
+            && rescued.baseRevision === undefined && rescued.color === "#3b82f6" && rescued.isPinned === true,
+          ownBaseKept: keptBase.baseRevision === 5,
+          chainedOntoTip: chainedOntoTip.dependsOn === "w-tip" && chainedOntoTip.baseRevision === undefined,
+          conflictBlocksEnqueue,
           orphanReleased: orphan.dependsOn === undefined,
           metadataConflictRetryable: legacy.status === "error" && describeNoteWrite(legacy).action === "retry",
           textConflictRescued: describeNoteWrite({ ...legacy, kind: "edit", status: "conflict" }).action === "rescue",
@@ -166,9 +188,77 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Verworfene Vorgänge geben Nachfolger frei; Metadatenkonflikte bleiben wiederholbar und werden nie als Textkopie gesichert."
+            ? "Verworfene Vorgänge geben Nachfolger frei; ein verworfener Create führt seinen Text als Create derselben Notiz weiter, eine eigene Basisrevision bleibt erhalten, und Metadatenkonflikte bleiben wiederholbar statt als Textkopie gesichert."
             : `Outbox-Reparatur oder Konfliktbehandlung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks },
+        };
+      },
+    },
+    {
+      id: "offline-outbox-diagnostics", label: "Notizen: Outbox nennt Art, Alter, Fehlerklasse und blockierte Kette", kind: "logic",
+      run: async () => {
+        const createdAt = "2026-12-05T10:00:00.000Z";
+        const base = { scope: "u1:t1", noteId: "n1", title: "Titel", content: "<p>Inhalt</p>", createdAt };
+        const root: NoteWrite = { ...base, id: "w-root", kind: "create", status: "error", error: "network timeout" };
+        const child: NoteWrite = { ...base, id: "w-child", kind: "edit", dependsOn: root.id, status: "pending" };
+        const independent: NoteWrite = { ...base, id: "w-independent", kind: "patch", status: "error", error: "23514 check constraint" };
+        const roots = failedChainRoots([child, root, independent]).map(write => write.id);
+        const chain = chainForWrite([child, root, independent], root).map(write => write.id);
+        const rootError = classifyNoteWriteError(root);
+        const independentError = classifyNoteWriteError(independent);
+        const rootDescription = describeNoteWrite(root);
+        const checks = {
+          rootsOnce: roots.length === 2 && roots.includes(root.id) && roots.includes(independent.id) && !roots.includes(child.id),
+          chainVisible: chain.length === 2 && chain[0] === root.id && chain[1] === child.id,
+          kindNamed: rootDescription.kindLabel === "Neue Notiz" && describeNoteWrite(child).kindLabel === "Textänderung",
+          ageNamed: formatWriteAge(createdAt, Date.parse("2026-12-05T12:00:00.000Z")) === "vor 2 Std.",
+          errorsClassified: rootError.code === "network" && rootError.retryable
+            && independentError.code === "validation" && !independentError.retryable,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Outbox zeigt je Kette eine Wurzel, benennt Vorgangsart und Alter und trennt Verbindungs- von Datenfehlern; Nachfolger bleiben als blockiert sichtbar."
+            : `Outbox-Diagnose weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, roots, chain, rootError, independentError },
+        };
+      },
+    },
+    {
+      id: "offline-sync-telemetry", label: "Notizen: Sync-Telemetrie bleibt ohne Inhalte und IDs", kind: "logic",
+      run: async () => {
+        const now = Date.parse("2026-12-05T12:00:00.000Z");
+        const base = { scope: "u1:t1", noteId: "geheime-notiz", title: "Geheimer Titel", content: "Geheimer Inhalt", createdAt: "2026-12-05T10:00:00.000Z" };
+        const failed: NoteWrite = { ...base, id: "geheime-vorgangs-id", kind: "edit", status: "conflict", error: "NOTE_CONFLICT: interner Fehlertext" };
+        const child: NoteWrite = { ...base, id: "kind-id", kind: "patch", status: "pending", dependsOn: failed.id };
+        const event = buildSyncFailureTelemetry(failed, [failed, child], true, now);
+        const serialized = JSON.stringify(event);
+        const oldPending: NoteWrite = { ...base, id: "alte-id", kind: "create", status: "pending", title: null, content: "" };
+        const justBelow = buildStalledOutboxTelemetry([
+          { ...oldPending, createdAt: new Date(now - OUTBOX_STALLED_AFTER_MS + 1).toISOString() },
+        ], false, now);
+        const atThreshold = buildStalledOutboxTelemetry([
+          { ...oldPending, createdAt: new Date(now - OUTBOX_STALLED_AFTER_MS).toISOString() },
+        ], false, now);
+        const checks = {
+          failureClassified: event?.event === "quick_note.sync_conflict" && event.kind === "edit"
+            && event.errorClass === "conflict" && event.blocked === 1 && event.pending === 1,
+          noContentOrIds: !serialized.includes("Geheimer") && !serialized.includes("geheime")
+            && !serialized.includes("interner Fehlertext") && !serialized.includes("u1:t1"),
+          ageBucketed: event?.age === "1_bis_6_h" && syncAgeBucket("2026-12-05T11:50:00.000Z", now) === "5_bis_15_min",
+          onlyAfterThreshold: justBelow === null && atThreshold?.event === "quick_note.outbox_stalled"
+            && atThreshold.waiting === 1 && atThreshold.oldestAge === "15_bis_60_min",
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Sync-Telemetrie nennt nur Vorgangsart, Fehlerklasse, Altersstufe und Zähler; Inhalte, Titel, IDs und rohe Fehlertexte bleiben draußen, und Stau wird erst ab 15 Minuten gemeldet."
+            : `Sync-Telemetrie weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, event, stalled: atThreshold },
         };
       },
     },
@@ -200,6 +290,35 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Versionen bleiben auf 20 bzw. 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Obergrenzen."
             : `Aufbewahrung oder Längen weichen ab: ${failedChecks.join(", ")}.`,
           details: { checks, oldPlan, recentPlan },
+        };
+      },
+    },
+    {
+      id: "quick-note-quotas", label: "Notizen: Quoten begrenzen Schreibvorgänge, Versionen und Quittungen", kind: "logic",
+      run: async () => {
+        const message = "QUOTA_EXCEEDED: Schreiblimit erreicht – erneut in 12 s";
+        const write: NoteWrite = {
+          id: "w-quota", scope: "u1:t1", noteId: "n1", kind: "edit", title: "Titel",
+          content: "<p>Inhalt</p>", createdAt: "2026-12-05T10:00:00.000Z",
+          status: "error", error: message,
+        };
+        const errorInfo = classifyNoteWriteError(write);
+        const checks = {
+          quotaClassified: errorInfo.code === "quota" && errorInfo.retryable
+            && errorInfo.label === "Auslastung",
+          notValidation: errorInfo.label !== "Datenfehler",
+          versionsBounded: QUICK_NOTE_QUOTAS.versionsPerNote >= QUICK_NOTE_RETENTION.keepVersions,
+          receiptsBounded: QUICK_NOTE_QUOTAS.receiptsPerNote >= QUICK_NOTE_QUOTAS.versionsPerNote,
+          windowBounded: QUICK_NOTE_QUOTAS.windowMinutes > 0 && QUICK_NOTE_QUOTAS.writesPerWindow > 0,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die erschöpfte Serverquote bleibt von Datenfehlern getrennt und wiederholbar; Versionen und Quittungen sind je Notiz begrenzt, das Schreibfenster ist gesetzt."
+            : `Quotenprüfung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, errorInfo },
         };
       },
     },
@@ -255,6 +374,69 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Seiten folgen dem Cursor aus Anheftung, Zeitpunkt und ID: keine Lücken, keine Doppelten, ungültige Cursor werden abgewiesen."
             : `Keyset-Pagination weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, first, second, third, cursor },
+        };
+      },
+    },
+    {
+      id: "quick-note-storage-pages", label: "Archiv/Papierkorb: Cursor bleibt an Sicht, Suche und Filter gebunden", kind: "logic",
+      run: async () => {
+        const cursor = {
+          version: 1 as const, bucket: "archive" as const, q: "Plan", filter: "pinned" as const,
+          at: "2026-12-04T10:00:00.000Z", id: "11111111-1111-4111-8111-111111111111",
+        };
+        const context = { bucket: "archive" as const, query: "  Plan  ", filter: "pinned" as const };
+        const checks = {
+          pageSizeIsFifty: NOTE_ARCHIVE_PAGE_SIZE === 50,
+          queryIsNormalized: normalizeNoteArchiveQuery("  Plan  ") === "Plan",
+          sameContextAccepted: JSON.stringify(parseNoteArchiveCursor(cursor, context)) === JSON.stringify(cursor),
+          foreignQueryRejected: parseNoteArchiveCursor(cursor, { ...context, query: "Schule" }) === null,
+          foreignFilterRejected: parseNoteArchiveCursor(cursor, { ...context, filter: "all" }) === null,
+          foreignBucketRejected: parseNoteArchiveCursor(cursor, { ...context, bucket: "trash" }) === null,
+          invalidTimestampRejected: parseNoteArchiveCursor({ ...cursor, at: "kein Datum" }, context) === null,
+          invalidVersionRejected: parseNoteArchiveCursor({ ...cursor, version: 2 }, context) === null,
+          emptyIdRejected: parseNoteArchiveCursor({ ...cursor, id: "" }, context) === null,
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Archiv und Papierkorb laden 50er-Seiten; ein Cursor aus einer anderen Sicht, Suche oder einem anderen Filter wird verworfen."
+            : `Archiv-/Papierkorb-Cursor weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, cursor, context },
+        };
+      },
+    },
+    {
+      id: "quick-note-search", label: "Notizen: Volltextsuche bleibt beim Cursor und beim Offline-Stand", kind: "logic",
+      run: async () => {
+        const createdAt = "2026-11-20T10:00:00.000Z";
+        const note = (id: string, title: string, content: string) => ({
+          id, tenant_id: "t1", user_id: "u1", revision: 1, title, content,
+          color: null, is_pinned: false, created_at: createdAt, updated_at: createdAt,
+        }) as unknown as QuickNote;
+        const server = [note("s1", "Haushaltsplan", "<p>Der <b>Haushaltsplan</b> 2027</p>")];
+        const local = [note("lokal", "Haushaltsnotiz", "offline erfasst"), note("unrelated", "Schule", "Schulgesetz")];
+        const cursor = { version: 1 as const, q: "Haushaltsplan", rank: 0.4, created_at: createdAt, id: "s1" };
+        const merged = mergeLocalSearchResults(server, local, "Haushaltsplan");
+        const checks = {
+          cursorRoundTrip: JSON.stringify(parseNoteSearchCursor(cursor, "Haushaltsplan")) === JSON.stringify(cursor),
+          foreignCursorRejected: parseNoteSearchCursor(cursor, "Schule") === null
+            && parseNoteSearchCursor({ ...cursor, rank: Number.NaN }, "Haushaltsplan") === null
+            && parseNoteSearchCursor({ ...cursor, version: 2 }, "Haushaltsplan") === null,
+          localCreateFirstAndUnique: merged.map(entry => entry.id).join(",") === "lokal,s1",
+          unrelatedLocalExcluded: !merged.some(entry => entry.id === "unrelated"),
+          localEditMatches: noteMatchesSearch(local[0], "HAUSHALT") && !noteMatchesSearch(local[1], "Haushalt"),
+          snippetMarked: noteSearchSnippet(server[0], "Haushaltsplan").includes("[[[Haushaltsplan]]]"),
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Suche bindet ihren Cursor an den Begriff, ergänzt passende lokale Notizen einmalig und markiert den Ausschnitt."
+            : `Volltextsuche oder Offline-Zusammenführung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks, merged: merged.map(entry => entry.id) },
         };
       },
     },
@@ -403,6 +585,45 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Offline-Kopien verfallen nach 14 Tagen, Entwürfe nach 30 Tagen; Altbestand bleibt lesbar und altert ab der ersten Lesung."
             : `Aufbewahrungsfrist weicht ab: ${failed.join(", ")}.`,
           details: { checks, snapshotDays: SNAPSHOT_MAX_AGE_MS / day, draftDays: DRAFT_MAX_AGE_MS / day },
+        };
+      },
+    },
+    {
+      id: "orphan-draft-cleanup", label: "Notizen: verwaiste Entwürfe bleiben auf Notiz und Arbeitsbereich begrenzt", kind: "logic",
+      run: async (ctx) => {
+        const user = ctx.userId;
+        const tenant = ctx.tenantId;
+        const foreignUser = "selftest-fremdes-konto";
+        const noteId = "__selftest_orphan_note__";
+        const otherId = "__selftest_orphan_other__";
+        const key = (id: string, owner = user, workspace = tenant) => draftStorageKey(owner, workspace, `edit:${id}`);
+        const otherWorkspace = key(noteId, user, "__selftest_other_tenant__");
+        const capture = draftStorageKey(user, tenant, "capture");
+        const foreign = key(noteId, foreignUser, tenant);
+        const keys = [key(noteId), key(otherId), otherWorkspace, capture, foreign, "theme"];
+        // Nur die Auswahl prüfen: Der Schritt schreibt nichts in den Speicher.
+        const exact = planEditDraftRemoval({ userId: user, tenantId: tenant, noteId, draftKeys: keys });
+        const workspace = planEditDraftRemoval({ userId: user, tenantId: tenant, draftKeys: keys });
+        const unknownNote = planEditDraftRemoval({ userId: user, tenantId: tenant, noteId: "nie-gesehen", draftKeys: keys });
+        const incomplete = planEditDraftRemoval({ userId: user, tenantId: "", draftKeys: keys });
+        const checks = {
+          exactOnlyConfirmedNote: exact.length === 1 && exact[0] === key(noteId),
+          workspaceCoversItsEditorDrafts: workspace.length === 2
+            && workspace.includes(key(noteId)) && workspace.includes(key(otherId)),
+          captureAndForeignKept: !workspace.includes(capture)
+            && !workspace.includes(foreign) && !workspace.includes(otherWorkspace)
+            && !workspace.includes("theme"),
+          unknownNoteUntouched: unknownNote.length === 0,
+          incompleteIdentityDoesNothing: incomplete.length === 0,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failed.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die Entwurfsentwertung trifft genau die bestätigte Notiz bzw. den verlorenen Arbeitsbereich; Erfassungsentwürfe, fremde Konten und andere Mandanten bleiben erhalten."
+            : `Entwurfsentwertung greift falsch: ${failed.join(", ")}.`,
+          details: { checks, exact, workspace },
         };
       },
     },
@@ -634,8 +855,17 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const allowedBefore = localWritesAllowed();
         lockLocalWrites(user, "Selbsttest Mehr-Tab");
         const blockedWhileLocked = !localWritesAllowed();
+        // Ein lokaler Schreibversuch während der Sperre ist ein Fehler, kein
+        // stiller Erfolg: Der Editor leert seinen Entwurf erst nach bestätigtem
+        // IndexedDB-Commit.
+        let lockedWriteRejected = false;
+        try { assertLocalWritesAllowed(); } catch (error) {
+          lockedWriteRejected = error instanceof LocalWritesLockedError && /Abmeldung/.test(error.message);
+        }
         unlockLocalWrites();
         const allowedAfter = localWritesAllowed();
+        let unlockedWriteAccepted = true;
+        try { assertLocalWritesAllowed(); } catch { unlockedWriteAccepted = false; }
         // 6. Gescheiterte Abmeldung: Die Sitzung lebt weiter, also fallen Sperre
         //    und Merker dieses Tabs wieder; eine beendete Sitzung behält sie.
         lockLocalWrites(user, "Selbsttest gescheiterte Abmeldung");
@@ -671,6 +901,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
             && accountRules.withoutSessionSkipped && accountRules.otherSessionSkipped
             && accountRules.sameSessionHandled && accountRules.unknownSessionHandled,
           lockBlocksWrites: allowedBefore && blockedWhileLocked && allowedAfter,
+          localWriteFailsLoudly: lockedWriteRejected && unlockedWriteAccepted,
           failedSignOutReleasesLock: releaseRules.keepWhenEnded && releaseRules.keepWhenUnknown
             && releaseRules.releaseWhenFailed && lockReleasedAfterFailure,
         };
@@ -1434,19 +1665,57 @@ export const quickNoteLifecycleScenario: TestScenario = {
     {
       id: "create", label: "Notiz mit Priorität, Farbe und Schlagworten anlegen", critical: true,
       run: async (ctx) => {
-        const payload = { title: `${SELFTEST_PREFIX} Notiz (${ctx.runId})`, content: `<p>${SELFTEST_MARKER} Rückruf Bürgerin wegen Lärmschutz</p>`, user_id: ctx.userId, tenant_id: ctx.tenantId, priority_level: 2, color: "#f59e0b", category: "general", tags: ["selbsttest", "lärmschutz"] };
-        const { data, error } = await supabase.from("quick_notes").insert(payload).select("id").single();
-        if (error || !data) return { ok: false, message: describeError(error) };
-        ctx.trackRecord({ table: "quick_notes", id: data.id });
-        ctx.data.noteId = data.id;
-        return expectFields("quick_notes", data.id, { ...payload, is_pinned: false, is_archived: false }, "Notiz");
+        const title = `${SELFTEST_PREFIX} Notiz (${ctx.runId})`;
+        const content = `<p>${SELFTEST_MARKER} Rückruf Bürgerin wegen Lärmschutz</p>`;
+        const noteId = crypto.randomUUID();
+        // Clients haben seit dem Entzug des INSERT-Rechts (Audit QN-14) keine
+        // Tabellenrechte mehr: Neuanlage ausschließlich über die Speicher-RPC.
+        const created = await supabase.rpc("save_quick_note", {
+          p_tenant_id: ctx.tenantId,
+          p_note_id: noteId,
+          p_operation_id: crypto.randomUUID(),
+          p_actor_id: ctx.userId,
+          p_title: title,
+          p_content: content,
+          p_base_revision: null,
+          p_create: true,
+          p_color: "#f59e0b",
+          p_is_pinned: false,
+        });
+        if (created.error) return { ok: false, message: describeError(created.error) };
+        const revision = (created.data as { revision?: number } | null)?.revision ?? 1;
+        // Priorität, Kategorie und Schlagworte sind Metadaten und laufen wie in
+        // der Oberfläche über update_quick_note mit Revisionsvergleich.
+        const patched = await supabase.rpc("update_quick_note", {
+          p_tenant_id: ctx.tenantId,
+          p_note_id: noteId,
+          p_operation_id: crypto.randomUUID(),
+          p_actor_id: ctx.userId,
+          p_base_revision: revision,
+          p_patch: { priority_level: 2, category: "general", tags: ["selbsttest", "lärmschutz"] },
+        });
+        if (patched.error) return { ok: false, message: describeError(patched.error) };
+        ctx.trackRecord({ table: "quick_notes", id: noteId });
+        ctx.data.noteId = noteId;
+        return expectFields("quick_notes", noteId, {
+          title, content, color: "#f59e0b", priority_level: 2, category: "general",
+          tags: ["selbsttest", "lärmschutz"], is_pinned: false, is_archived: false,
+        }, "Notiz");
       },
     },
     {
-      id: "tenant-boundary", label: "Mandantengrenze: keine fremde Zeile, keine fremde Notiz", kind: "workflow",
+      id: "tenant-boundary", label: "Mandantengrenze und Schreibrechte: keine fremde Zeile, kein direktes INSERT", kind: "workflow",
       run: async (ctx) => {
         const id = ctx.data.noteId as string;
         const foreignTenant = crypto.randomUUID();
+        // Auch im eigenen Mandanten darf die Tabelle nicht direkt beschrieben
+        // werden; das Recht ist entzogen, die Anlage läuft über save_quick_note.
+        const ownInsert = await supabase.from("quick_notes").insert({
+          title: `${SELFTEST_PREFIX} Direkt (${ctx.runId})`,
+          content: `<p>${SELFTEST_MARKER} darf nicht entstehen</p>`,
+          user_id: ctx.userId,
+          tenant_id: ctx.tenantId,
+        }).select("id");
         const foreignInsert = await supabase.from("quick_notes").insert({
           title: `${SELFTEST_PREFIX} Fremd (${ctx.runId})`,
           content: `<p>${SELFTEST_MARKER} darf nicht entstehen</p>`,
@@ -1462,6 +1731,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
         const rlsDenied = (result: { error: { code?: string; message: string } | null }) =>
           Boolean(result.error) && (result.error?.code === "42501" || /row-level security|Kein Zugriff/i.test(result.error?.message ?? ""));
         const checks = {
+          ownInsertDenied: rlsDenied(ownInsert),
           foreignInsertDenied: rlsDenied(foreignInsert),
           foreignUpdateInvisible: !foreignUpdate.error && (foreignUpdate.data ?? []).length === 0,
         };
@@ -1470,11 +1740,15 @@ export const quickNoteLifecycleScenario: TestScenario = {
         return {
           ok,
           message: ok
-            ? "Die restriktive Mandantengrenze weist eine Notiz in einem fremden Mandanten ab und macht Zeilen außerhalb der eigenen Mitgliedschaft unsichtbar."
-            : `Mandantengrenze greift nicht: ${failed.join(", ")}.`,
+            ? "Ein direktes INSERT scheitert am entzogenen Tabellenrecht; die Mandantengrenze weist Notizen in fremden Mandanten ab und macht Zeilen außerhalb der eigenen Mitgliedschaft unsichtbar."
+            : `Mandantengrenze oder Schreibrecht greift nicht: ${failed.join(", ")}. Ein direktes INSERT muss mit 42501 scheitern, fremde Mandanten müssen unsichtbar bleiben.`,
           details: {
             checks,
-            errors: { foreignInsert: foreignInsert.error?.message, foreignUpdate: foreignUpdate.error?.message },
+            errors: {
+              ownInsert: ownInsert.error?.message,
+              foreignInsert: foreignInsert.error?.message,
+              foreignUpdate: foreignUpdate.error?.message,
+            },
           },
         };
       },

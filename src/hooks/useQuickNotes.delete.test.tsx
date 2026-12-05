@@ -1,10 +1,14 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuickNotes } from "./useQuickNotes";
+import { createQuickNoteGateway } from "@/features/quick-notes/gateway";
+import type { QuickNotesRepository } from "@/features/quick-notes/repository";
 import type { QuickNote } from "@/components/shared/QuickNotesList";
 
 const mocks = vi.hoisted(() => ({
-  user: { id: "owner" }, rpc: vi.fn(), error: vi.fn(), success: vi.fn(),
+  user: { id: "owner" }, rpc: vi.fn(), error: vi.fn(), success: vi.fn(), forgetDraft: vi.fn(),
 }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: { id: "tenant" } }) }));
@@ -18,20 +22,35 @@ vi.mock("@/integrations/supabase/client", () => {
   const channel = { on: () => channel, subscribe: () => channel };
   return { supabase: { from: () => query, channel: () => channel, removeChannel: vi.fn(), rpc: mocks.rpc } };
 });
-vi.mock("@/features/quick-notes/useQuickNotesData", () => ({ useQuickNotesData: () => ({
-  notes: [], loading: false, loadNotes: vi.fn(), patchNote: vi.fn(),
-  repository: { scope: { userId: "owner", tenantId: "tenant" }, getSnapshot: () => ({ writes: [] }), removeCachedNote: vi.fn(), getNotes: () => [] },
-}) }));
+vi.mock("@/features/quick-notes/useQuickNotesData", () => ({
+  useQuickNotesData: () => {
+    const repository = {
+      scope: { userId: "owner", tenantId: "tenant" },
+      getSnapshot: () => ({ writes: [] }), removeCachedNote: vi.fn(), forgetEditorDraft: mocks.forgetDraft, getNotes: () => [],
+    };
+    return {
+      notes: [], loading: false, loadNotes: vi.fn(), patchNote: vi.fn(), loadNote: vi.fn(),
+      repository,
+      // Löschen läuft seit QN-11 durch das Gateway.
+      gateway: createQuickNoteGateway(repository as unknown as QuickNotesRepository),
+    };
+  },
+}));
 const note: QuickNote = {
   id: "note", user_id: "owner", title: "Titel", content: "Inhalt", color: null,
   created_at: "", updated_at: "", is_pinned: false,
   task_id: "task", decision_id: "decision", case_item_id: "case", meeting_id: "meeting",
 };
+// useQuickNoteSearch nutzt den Query-Client auch ohne Suchbegriff (enabled:false).
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+);
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
 
 describe("deleting linked notes", () => {
   it("resets all linked-object choices each time a deletion dialog opens", async () => {
-    const { result } = renderHook(() => useQuickNotes());
+    const { result } = renderHook(() => useQuickNotes(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => {
       result.current.setDeleteLinkedTask(true);
@@ -48,7 +67,7 @@ describe("deleting linked notes", () => {
 
   it("keeps the dialog and selection on database failure and reports the actual error", async () => {
     mocks.rpc.mockResolvedValue({ error: { message: "Keine Berechtigung für Aufgabe" } });
-    const { result } = renderHook(() => useQuickNotes());
+    const { result } = renderHook(() => useQuickNotes(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.handleDeleteWithConfirmation(note));
     act(() => result.current.setDeleteLinkedTask(true));
@@ -63,7 +82,7 @@ describe("deleting linked notes", () => {
   it("blocks duplicate submits while awaiting confirmation and closes only after success", async () => {
     let finish!: (value: { error: null }) => void;
     mocks.rpc.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-    const { result } = renderHook(() => useQuickNotes());
+    const { result } = renderHook(() => useQuickNotes(), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.handleDeleteWithConfirmation(note));
     let request!: Promise<void>;
@@ -76,5 +95,6 @@ describe("deleting linked notes", () => {
     expect(result.current.confirmDeleteLinkedNote).toBeNull();
     expect(result.current.deletingLinkedNote).toBe(false);
     expect(mocks.success).toHaveBeenCalledOnce();
+    expect(mocks.forgetDraft).toHaveBeenCalledWith(note.id);
   });
 });

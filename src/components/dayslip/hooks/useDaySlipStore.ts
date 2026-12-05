@@ -21,6 +21,8 @@ import { appendEntries, appendStructuredLines, attachLineToAppointment, carryLin
 import { DAY_SLIP_SCHEMA_VERSION, plainTextFromHtml } from "../daySlipDocument";
 import { applyLocalUndo, localUndoBetween } from "../daySlipLocalUndo";
 import { createExportTarget, isExportTarget } from "../daySlipExport";
+import { createQuickNoteGateway } from "@/features/quick-notes/gateway";
+import { getNotesRepository } from "@/features/quick-notes/repository";
 import { collectLinkedIds, countLinkedIds, reconcileDaySlip, type DaySlipReconcileChanges, type LinkedEntityStates } from "../daySlipReconcile";
 import { loadLinkedStates } from "../daySlipLinkStates";
 import { linkedEntityStatus } from "../daySlipLinkStatus";
@@ -39,6 +41,14 @@ export type DaySlipStoreOptions = {
 
 export function useDaySlipStore(userId: string, tenantId: string, options?: DaySlipStoreOptions) {
   const queryClient = useQueryClient();
+  // Notizen des Tageszettels laufen durch dasselbe Gateway wie die Notizoberfläche (Audit QN-11/QN-14).
+  const notes = useMemo(
+    () => createQuickNoteGateway(getNotesRepository(queryClient, { userId, tenantId })),
+    [queryClient, userId, tenantId],
+  );
+  const noteWriter = useMemo(() => ({
+    createNow: (noteId: string, input: { title: string; content: string }) => notes.createNow(noteId, input, { userId, tenantId }),
+  }), [notes, userId, tenantId]);
   const persistence = useDaySlipPersistence(userId, tenantId);
   const { store, storeRef, setStore, settings, setSettings, ready, flush, mergeVersion, saveLinkStates } = persistence;
   const [resolveMode, setResolveMode] = useState(false);
@@ -313,8 +323,9 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
     return createExportTarget({
       userId, tenantId, dayKey: key, lineId: item.lineId, text: item.text, target: item.target,
       taskOptions: item.taskOptions, entityId: item.entityId, existingSource: storeRef.current[key]?.sources?.[item.lineId],
+      notes: noteWriter,
     });
-  }, [storeRef, userId, tenantId]);
+  }, [storeRef, userId, tenantId, noteWriter]);
 
   const persistResolvedItems = useCallback(async (key = todayKey, onlyLineId?: string): Promise<boolean> => {
     const items = storeRef.current[key]?.resolved ?? [];

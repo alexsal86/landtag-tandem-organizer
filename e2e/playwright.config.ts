@@ -24,6 +24,8 @@ export default defineConfig({
     { name: "admin-mocked", testMatch: "admin-mocked.spec.ts", use: { trace: "off", video: "off" } },
     { name: "election-map", testMatch: "election-map.spec.ts", use: { trace: "retain-on-failure" } },
     { name: "public", testMatch: "public.spec.ts", use: { trace: "retain-on-failure" } },
+    // Offline-Lebenszyklus der Notizen (Audit QN-21): gemockter Server, keine Zugangsdaten.
+    { name: "quick-notes-offline", testMatch: "quick-notes-offline.spec.ts", use: { trace: "retain-on-failure", video: "off" } },
     // Keine Traces/Session-Dateien mit Anmeldung oder JWTs als CI-Artefakte speichern.
     { name: "live", testMatch: "selftest-live.spec.ts", use: { trace: "off", video: "off" } },
   ],

@@ -11,6 +11,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist/index.js';
 
+// Die Spaltenrechte des Live-Stands werden nicht abgeschrieben, sondern aus der
+// Baseline gelesen: der Harness bildet damit denselben Rechtestand ab und
+// meldet eine Abweichung, sobald die Baseline andere Spalten gewährt.
+const baseline = await readFile(
+  new URL('../supabase/migrations/20261130110000_live_schema_baseline.sql', import.meta.url), 'utf8');
+const currentUpdateColumns = [...baseline.matchAll(
+  /GRANT UPDATE\("([a-z_]+)"\) ON TABLE "public"\."quick_notes" TO "authenticated";/g)].map((match) => match[1]).sort();
+assert.ok(currentUpdateColumns.length >= 20,
+  `Die Spaltenrechte der Live-Baseline müssen lesbar sein (gefunden: ${currentUpdateColumns.length})`);
+
 const db = new PGlite();
 const q = async (sql) => (await db.query(sql)).rows;
 const exec = (sql) => db.exec(sql);
@@ -93,6 +103,7 @@ try {
       task_id uuid,
       case_item_id uuid,
       topic_backlog_id uuid,
+      jour_fixe_reserved_meeting_id uuid,
       decision_id uuid,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now());
@@ -229,10 +240,7 @@ try {
   await exec(`
     grant select, insert, references, trigger, truncate, maintain on public.quick_notes to anon, authenticated;
     grant all on public.quick_notes to service_role;
-    grant update (category, color, is_pinned, tags, is_archived, archived_at, meeting_id, meeting_result,
-                  added_to_meeting_at, priority_level, follow_up_date, deleted_at, permanent_delete_at,
-                  pending_for_jour_fixe, decision_id, task_archived_info, decision_archived_info,
-                  meeting_archived_info, color_full_card) on public.quick_notes to authenticated;
+    grant update (${currentUpdateColumns.join(', ')}) on public.quick_notes to authenticated;
     grant all on public.quick_note_shares to anon, authenticated, service_role;
     grant all on public.quick_note_global_shares to anon, authenticated, service_role;
     grant select on public.quick_note_versions to authenticated;
@@ -268,6 +276,27 @@ try {
       for each row execute function public.enforce_quick_note_scope();
     create trigger enforce_quick_note_scope before insert or update on public.quick_note_global_shares
       for each row execute function public.enforce_quick_note_scope();
+  `);
+
+  // Die reguläre Neuanlage läuft seit QN-14 ausschließlich über save_quick_note.
+  // Der Harness installiert dazu die Fassung der Live-Baseline (kein
+  // nachgebauter Rumpf), prüft also "INSERT entzogen" und "Anlage weiter
+  // möglich" gegen denselben Function-Body.
+  await exec(`create schema if not exists private;`);
+  const baselineFunction = (schema, name) => {
+    const start = baseline.indexOf(`CREATE OR REPLACE FUNCTION "${schema}"."${name}"`);
+    assert.ok(start >= 0, `Die Live-Baseline muss ${schema}.${name} definieren`);
+    const end = baseline.indexOf('$$;', start);
+    assert.ok(end > start, `Der Rumpf von ${schema}.${name} muss lesbar sein`);
+    return baseline.slice(start, end + 3);
+  };
+  await exec(`${baselineFunction('private', 'save_quick_note')}\n${baselineFunction('public', 'save_quick_note')}`);
+  await exec(`
+    grant usage on schema private to authenticated, service_role;
+    grant execute on function private.save_quick_note(uuid, uuid, uuid, uuid, text, text, integer, boolean, text, boolean)
+      to authenticated, service_role;
+    grant execute on function public.save_quick_note(uuid, uuid, uuid, uuid, text, text, integer, boolean, text, boolean)
+      to authenticated, service_role;
   `);
 
   // Datenlage: Alice und Dave in A, Carol in B, Bob zunächst in beiden.
@@ -326,8 +355,33 @@ try {
   await asOwner();
   await db.exec(await readFile(
     new URL('../supabase/migrations/20261204009400_quick_note_tenant_boundary.sql', import.meta.url), 'utf8'));
+  // QN-14: danach haben Clients kein direktes INSERT mehr; Neuanlagen laufen
+  // nur noch über public.save_quick_note.
+  await db.exec(await readFile(
+    new URL('../supabase/migrations/20261205090000_quick_note_revoke_direct_insert.sql', import.meta.url), 'utf8'));
 
   // --- Nach der Migration ---
+  await actor(alice);
+  await test('direkter INSERT ist authenticated entzogen', async () => {
+    await assert.rejects(
+      exec(`insert into public.quick_notes (id, user_id, tenant_id, title, content)
+        values ('${uuid(57)}', '${alice}', '${t1}', 'Direkt', 'x')`),
+      (error) => error?.code === '42501' || /permission denied/i.test(error?.message ?? ''),
+      'QN-14: Clients haben kein INSERT-Recht auf quick_notes mehr');
+    await asOwner();
+    assert.equal(await rows(`select count(*)::int as value from public.quick_notes where id = '${uuid(57)}'`), 0);
+  });
+  await test('Neuanlage über save_quick_note bleibt für aktive Mitglieder möglich', async () => {
+    await actor(alice);
+    const created = (await q(`select public.save_quick_note('${t1}','${uuid(58)}','${uuid(77)}','${alice}','Per RPC','<p>Inhalt</p>',null,true,'#10b981',true) as value`))[0].value;
+    assert.equal(created.id, uuid(58), 'Die RPC vergibt die übergebene Notiz-ID');
+    assert.equal(created.title, 'Per RPC');
+    assert.equal(created.color, '#10b981');
+    assert.equal(created.is_pinned, true);
+    await asOwner();
+    assert.equal(await rows(`select count(*)::int as value from public.quick_notes where id = '${uuid(58)}'`), 1);
+    await exec(`delete from public.quick_notes where id = '${uuid(58)}'`);
+  });
   await test('genau eine restriktive Policy schützt quick_notes', async () => {
     const policies = await q(`
       select policyname, permissive, cmd, coalesce(qual, '') as qual
@@ -338,6 +392,14 @@ try {
     assert.match(restrictive[0].qual, /quick_note_member/);
     assert.ok(policies.every((policy) => !/get_shared_note_ids|get_globally_shared_user_ids/.test(policy.qual)),
       'Keine Policy darf mehr die Fan-out-Helfer mit frei wählbarer Nutzerkennung nutzen');
+    assert.deepEqual(policies.map((policy) => policy.policyname).sort(), [
+      'Meeting participants can update note results',
+      'Meeting participants can view linked notes',
+      'Shared users with edit permission can update notes',
+      'Users can manage their own quick notes',
+      'Users can view shared notes',
+      'quick_notes_tenant_boundary',
+    ], 'Der Policy-Satz auf quick_notes muss dem Live-Stand entsprechen');
   });
 
   await actor(dave);
@@ -349,11 +411,14 @@ try {
     assert.equal(updated.length, 0, 'Ohne aktive Mitgliedschaft ist die Zeile auch für UPDATE unsichtbar');
   });
   await test('ausgeschiedenes Mitglied kann keine Notiz mehr anlegen', async () => {
+    // Seit QN-14 ist der direkte INSERT entzogen; die Anlage über den regulären
+    // Schreibpfad scheitert an der fehlenden aktiven Mitgliedschaft.
     await assert.rejects(
-      exec(`insert into public.quick_notes (id, user_id, tenant_id, title, content)
-        values ('${uuid(53)}', '${dave}', '${t1}', 'Zurück', 'x')`),
-      denied,
-      'Die restriktive WITH CHECK verlangt eine aktive Mitgliedschaft');
+      q(`select public.save_quick_note('${t1}','${uuid(53)}','${uuid(76)}','${dave}','Zurück','x',null,true,null,false) as value`),
+      /Kein Zugriff/,
+      'save_quick_note verlangt eine aktive Mitgliedschaft');
+    await asOwner();
+    assert.equal(await rows(`select count(*)::int as value from public.quick_notes where id = '${uuid(53)}'`), 0);
   });
 
   await actor(alice);
@@ -367,9 +432,13 @@ try {
         values ('${uuid(55)}', '${bob}', '${t1}', 'Im fremden Namen', 'x')`),
       denied,
       'Eine Notiz kann nur im eigenen Namen angelegt werden');
+    await assert.rejects(
+      q(`select public.save_quick_note('${t2}','${uuid(56)}','${uuid(75)}','${alice}','Eingeschleust','Fremder Text',null,true,null,false) as value`),
+      /Kein Zugriff/,
+      'Auch der reguläre Schreibpfad weist einen fremden Mandanten ab');
     await asOwner();
     assert.equal(await rows(`select count(*)::int as value from public.quick_notes
-      where id in ('${uuid(54)}', '${uuid(55)}')`), 0);
+      where id in ('${uuid(54)}', '${uuid(55)}', '${uuid(56)}')`), 0);
   });
 
   await actor(alice);
@@ -455,7 +524,9 @@ try {
         has_function_privilege('authenticated', 'public.get_shared_note_ids(uuid)', 'EXECUTE') as helper_shared,
         has_function_privilege('authenticated', 'public.get_globally_shared_user_ids(uuid)', 'EXECUTE') as helper_global,
         has_function_privilege('authenticated', 'public.is_note_owner(uuid,uuid)', 'EXECUTE') as helper_owner,
-        has_table_privilege('authenticated', 'public.quick_notes', 'INSERT') as insert_notes
+        has_table_privilege('authenticated', 'public.quick_notes', 'INSERT') as insert_notes,
+        has_table_privilege('anon', 'public.quick_notes', 'INSERT') as anon_insert_notes,
+        has_table_privilege('service_role', 'public.quick_notes', 'INSERT') as service_insert_notes
     `))[0];
     assert.equal(checks.anon_notes, false);
     assert.equal(checks.anon_shares, false);
@@ -469,8 +540,38 @@ try {
     assert.equal(checks.helper_shared, false, 'Die Fan-out-Helfer beantworten keine fremden Kennungen mehr');
     assert.equal(checks.helper_global, false);
     assert.equal(checks.helper_owner, false);
-    assert.equal(checks.insert_notes, true,
-      'INSERT bleibt bis zur Umstellung der Anlagepfade auf save_quick_note (QN-14) erhalten');
+    assert.equal(checks.insert_notes, false,
+      'QN-14: authenticated hat kein direktes INSERT mehr; Neuanlagen laufen über save_quick_note');
+    assert.equal(checks.anon_insert_notes, false, 'anon darf nicht direkt einfügen');
+    assert.equal(checks.service_insert_notes, true, 'service_role behält das INSERT für Wartung und Selbsttest');
+    const granted = (await q(`
+      select string_agg(attname, ',' order by attname) as value from pg_attribute
+      where attrelid = 'public.quick_notes'::regclass and attnum > 0 and not attisdropped
+        and has_column_privilege('authenticated', 'public.quick_notes', attname, 'UPDATE')`))[0].value
+      .split(',').filter(Boolean).sort();
+    assert.deepEqual(granted, currentUpdateColumns,
+      'Spaltenrechte auf quick_notes müssen dem GRANT-Stand der Live-Baseline entsprechen');
+  });
+
+  await test('Freigabe-, Global- und Versionspolicies tragen die Mandantenprüfung', async () => {
+    const policies = await q(`
+      select tablename, policyname, coalesce(qual, '') as qual, coalesce(with_check, '') as with_check
+      from pg_policies
+      where schemaname = 'public'
+        and tablename in ('quick_note_shares', 'quick_note_global_shares', 'quick_note_versions')
+      order by tablename, policyname`);
+    assert.deepEqual(policies.map((policy) => policy.policyname), [
+      'global_note_share_manage',
+      'global_note_share_read',
+      'note_share_manage',
+      'note_share_read',
+      'note_version_insert',
+      'note_version_read',
+    ], 'Der Policy-Satz der Freigabe- und Versionstabellen muss dem Live-Stand entsprechen');
+    for (const policy of policies) {
+      assert.match(`${policy.qual} ${policy.with_check}`, /quick_note_member/,
+        `Die Policy ${policy.policyname} muss die aktive Mitgliedschaft prüfen`);
+    }
   });
 
   await test('Versionen und Quittungen bleiben lesend und mandantengebunden', async () => {

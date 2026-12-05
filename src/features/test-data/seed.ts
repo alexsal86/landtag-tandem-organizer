@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { Database, Json } from "@/integrations/supabase/types";
 import {
   DEMO_AREA_BY_ID,
   DEMO_ID_RANGE_END,
@@ -30,6 +31,10 @@ import {
 
 type Row = Record<string, unknown>;
 type DbError = { message: string; code?: string } | null;
+// Notizen entstehen seit QN-14 ausschließlich über die Speicher-RPCs; die
+// generierten Typen halten die Argumentnamen exakt fest.
+type SaveQuickNoteArgs = Database["public"]["Functions"]["save_quick_note"]["Args"];
+type UpdateQuickNoteArgs = Database["public"]["Functions"]["update_quick_note"]["Args"];
 type DbResult<T> = PromiseLike<{ data: T; error: DbError }>;
 
 interface DemoFilter<T> extends DbResult<T> {
@@ -502,11 +507,41 @@ async function seedNotes(ctx: SeedContext): Promise<void> {
     { title: demoLabel("Dank an das Team"), content: `<p>${DEMO_MARKER} Kurze Anerkennung für die Unterstützung in der Sprechstunde.</p>`, category: "general", color: "#ec4899", priority_level: 1, tags: ["demo", "team"] },
     { title: demoLabel("Frage an die Verwaltung"), content: `<p>${DEMO_MARKER} Sachstand zur Beleuchtung in der Oststadt erfragen.</p>`, category: "general", color: "#64748b", priority_level: 2, tags: ["demo", "oststadt"] },
   ];
-  await insertMany(ctx, "quick_notes", notes.map((note) => ({
-    ...note,
-    user_id: ctx.userId,
-    tenant_id: ctx.tenantId,
-  })));
+  // Clients haben seit dem Entzug des direkten INSERT-Rechts (Audit QN-14) nur
+  // noch save_quick_note; Kategorie, Priorität, Tags und Wiedervorlage setzt
+  // update_quick_note als Metadaten-Patch auf denselben Datensatz.
+  for (const note of notes) {
+    const noteId = newDemoEntityId(ctx.run.areaId);
+    const created = await db.rpc("save_quick_note", {
+      p_tenant_id: ctx.tenantId,
+      p_note_id: noteId,
+      p_operation_id: crypto.randomUUID(),
+      p_actor_id: ctx.userId,
+      p_title: (note.title as string | null) ?? null,
+      p_content: String(note.content ?? ""),
+      p_base_revision: null,
+      p_create: true,
+      p_color: (note.color as string | null) ?? null,
+      p_is_pinned: Boolean(note.is_pinned),
+    } satisfies SaveQuickNoteArgs);
+    if (created.error) throw new Error(`quick_notes: ${errorMessage(created.error)}`);
+    track(ctx, "quick_notes", noteId);
+
+    const metadata: Row = {};
+    for (const field of ["category", "priority_level", "tags", "follow_up_date"] as const) {
+      if (note[field] !== undefined) metadata[field] = note[field];
+    }
+    const revision = (created.data as { revision?: number } | null)?.revision ?? 1;
+    const patched = await db.rpc("update_quick_note", {
+      p_tenant_id: ctx.tenantId,
+      p_note_id: noteId,
+      p_operation_id: crypto.randomUUID(),
+      p_actor_id: ctx.userId,
+      p_base_revision: revision,
+      p_patch: metadata as Json,
+    } satisfies UpdateQuickNoteArgs);
+    if (patched.error) throw new Error(`quick_notes: ${errorMessage(patched.error)}`);
+  }
 }
 
 async function seedEventPlanning(ctx: SeedContext): Promise<void> {

@@ -13,11 +13,37 @@ Wachstum, Pagination, Aufbewahrung und Suche: [scaling.md](./scaling.md).
   optimistically patch one cached note and roll back that note on failure.
   Realtime reads only the changed note; sharing changes, reconnects and explicit
   external refreshes revalidate access and reload the pages already shown.
+- Die Suche läuft serverseitig über alle berechtigt sichtbaren Notizen
+  (`search_quick_notes`, deutscher Suchvektor mit GIN-Index) und paginiert über
+  einen an den Suchbegriff gebundenen Keyset-Cursor. Der Client entprellt den
+  Begriff, legt wartende Schreibvorgänge über die Treffer und ergänzt lokal
+  angelegte Notizen auf der ersten Seite; ohne Verbindung oder bei einem
+  Netzfehler durchsucht er den lokal gespeicherten Bestand samt Ausgangskorb.
+  Papierkorb, Archiv und fremde Mandanten sind ausgeschlossen (Auftrag 23 /
+  FG-1).
+- Archiv und Papierkorb laden seit Auftrag 27 / QN-19 ebenfalls serverseitig in
+  50er-Keyset-Seiten (`list_quick_notes_archive`, `list_quick_notes_trash`).
+  Suche und Filter laufen in der Datenbank; beide Sichten zeigen weiterhin nur
+  eigene Notizen des gewählten Mandanten. Die RPCs bleiben `security invoker`
+  und ändern keine Policy.
 - Creation, text edits and metadata changes (priority, colour, follow-up date,
   pinning, archiving, trash) commit to an IndexedDB outbox first and reach the
   server through `save_quick_note` or `update_quick_note`. They sync on connection
   recovery, while the app is open, and every 30 seconds. This does not promise
-  background execution after the browser has closed.
+  background execution after the browser has closed. Splitting a note into its
+  bullet points goes through the same outbox: one create per point, so it works
+  offline, a retried write returns its receipt instead of a second note, and the
+  derived title is truncated by grapheme cluster instead of `substring` (QN-07).
+  If queueing fails part-way, the message names how many points were already
+  stored locally.
+- A local commit counts only after the IndexedDB transaction committed:
+  `noteStorage.putWrite` rejects with `LocalWritesLockedError` while the sign-out
+  write lock (R1c) is active instead of returning silently, and `queue` resolves
+  only after that commit. The editor therefore keeps text and dialog when a save
+  is refused, and it never clears a draft that was not durably queued. A save
+  that races a sign-out ends either with a stored outbox entry or with that
+  error, never as a silent success; after an account switch the previous
+  account's repository cannot queue into the new account's scope.
 - A queued metadata change carries its operation ID and base revision. A lost
   response is retried without a second revision; if the note moved on, the patch
   is reapplied once to the newer revision (metadata is field-scoped), while a text
@@ -30,7 +56,27 @@ Wachstum, Pagination, Aufbewahrung und Suche: [scaling.md](./scaling.md).
   the receipt with the write and version snapshot. Retries return the receipt;
   they cannot create duplicate notes or versions. Dependent offline edits are
   rebased only after acknowledgement, in the same IndexedDB transaction that
-  removes the predecessor. Web Locks serialize synchronization across tabs.
+  removes the predecessor. Discarding an unsent write releases its successors in
+  that same transaction: if the discarded write was a create, its text successor
+  becomes a create of the same note (latest text, colour and pinning) instead of
+  ending in a permanent error the UI cannot rescue. If that note nevertheless
+  already exists on the server (lost response), the server rejects the duplicate
+  create and the text stays in the local outbox. A successor keeps its own base
+  revision and never inherits a newer one; with no base revision at all the
+  server refuses the write as a conflict, so the local text stays available   as a rescue copy.
+- Tabs share one IndexedDB outbox, and the outbox itself is the arbiter:
+  predecessor selection, the conflict check and the insert happen in one
+  transaction (`noteStorage.enqueue`), so two tabs editing the same note chain
+  their writes instead of both hanging off the same predecessor. Discarding stays
+  one transaction (`deleteWrite` releases every successor there), rescue creates
+  the copy and removes the failed chain in one transaction and takes the newest
+  local text, including a write another tab appended meanwhile, and
+  acknowledgements are a single transaction (`completeWrite`). A concurrent
+  discard therefore cannot leave an orphan behind, and a parallel tab cannot
+  branch the chain. Synchronization keeps being serialized across tabs through
+  Web Locks; the store serializes overlapping transactions itself. Chains left
+  behind by older builds keep their branch: the second sibling is reported as a
+  conflict and stays rescuable instead of overwriting the first one.
 - Every existing-note write compares its base revision. Realtime changes do not
   silently advance an open editor's base. Only this device's acknowledged causal
   writes can advance that base. Conflicts retain the local text; “Meinen Text als
@@ -39,6 +85,49 @@ Wachstum, Pagination, Aufbewahrung und Suche: [scaling.md](./scaling.md).
   Ctrl/Cmd+Enter commits locally and closes the editor. Local drafts preserve the
   base revision across reloads. Legacy drafts without a revision can be rescued
   as a new note, rather than silently overwriting current server content.
+- Ein Editor-Entwurf wird nur entwertet, wenn der Server die Löschung bestätigt
+  (Papierkorb, endgültiges Löschen oder `deleted_at` in Echtzeit) oder den
+  Zugriff ausdrücklich mit `42501` verweigert. Eine Notiz, die nur auf der
+  geladenen Seite fehlt, ein Offline-Stand und ein Netzfehler löschen keinen
+  Entwurf; auch Erfassungsentwürfe bleiben unberührt (QN-15).
+- Eine erschöpfte Serverquote (`PT429`/`QUOTA_EXCEEDED`, siehe
+  [scaling.md](./scaling.md) Stufe 1.6) ist kein Fehler des Vorgangs: Er bleibt
+  wartend, die Meldung nennt eine Wartezeit, und der nächste Abgleich
+  (30-Sekunden-Zeitgeber, Verbindungsaufbau oder manuelles Neuladen) überträgt
+  ihn erneut. Eine Wiederholung mit vorhandener Quittung verbraucht kein
+  Kontingent und liefert weiterhin die Quittung; ein Konflikt wird vor der Quote
+  geprüft und bleibt `PT409` (QN-16).
+- Bestehende Notizen dürfen vollständig geleert werden: Ein leerer Titel wird
+  zu `NULL`, der leere Inhalt als `''` gespeichert, und der Autosave nach 1,2 s
+  sowie der Speichern-Button übernehmen diesen Stand samt Versionszeile (QN-06).
+  Neuanlagen bleiben davon getrennt und verlangen weiterhin Titel oder Inhalt –
+  Schnellnotiz, Erfassung und „Als neue Notiz sichern“ lehnen einen vollständig
+  leeren Text ab.
+- Link metadata follows the same path: removing or adding a task, decision, case
+  item or meeting link and the Jour-fixe flag are `repository.patch` writes through
+  the outbox, so they work offline and are visible immediately. The success toast
+  only appears after the local commit; a rejected or unknown note reports an error
+  instead. Creating the task or case item itself stays the atomic server RPC
+  `create_note_work`, which still refuses notes with unsent local changes (QN-08).
+- Restoring an archived note is a normal metadata write again: it goes through
+  `repository.patch` (outbox, revision compare, receipt), so it works offline and
+  reports success only after the local commit. Restoring from the trash and
+  changing the delete deadline stay narrow column updates, because
+  `update_quick_note` only accepts notes that are not in the trash; both now filter
+  by owner and tenant and require that a row was actually changed before a success
+  message appears. Permanent deletion remains the atomic
+  `purge_quick_note_with_links` RPC, which checks ownership and the trash state
+  server-side (QN-08).
+- Every quick-note write goes through one gateway,
+  `src/features/quick-notes/gateway.ts`: text and metadata through the outbox,
+  and the business RPCs (`create_note_work`, `delete_quick_note_with_links`,
+  `purge_quick_note_with_links`) keep their server-side transaction and
+  permission checks unchanged. Hooks and components no longer write to
+  `quick_notes` themselves; an architecture test
+  (`gateway.architecture.test.ts`) scans `src` and fails on direct write chains or
+  write RPCs outside the gateway. Its explicit exceptions (deadline snooze/day-slip
+  creation, meeting unlink and protocol result, self-test, demo data) carry a
+  reason and must still be needed, so the list cannot rot silently (QN-11).
 - New checklist nodes use Lexical CheckListPlugin and structured list HTML.
   Existing `[ ]` / `[x]` notes remain readable and are converted on editor import.
   Data attributes preserve list type across HTML sanitization.
@@ -234,7 +323,11 @@ einen **eigenen** BroadcastChannel `landtagsos:signout` (nicht den Notiz-Kanal):
   der Tab gibt Sperre und Merker sofort wieder frei
   (`shouldReleaseLocalWritesAfterSignOut`) – sonst würde er still keine
   Entwürfe und Tageszettel mehr speichern. Ein unbekannter Ausgang bleibt
-  gesperrt, weil bereits gelöscht worden sein könnte. Geprüft wird sie
+  gesperrt, weil bereits gelöscht worden sein könnte. Ein Schreibversuch in den
+  Ausgangskorb der Notizen wird in dieser Zeit abgelehnt (`LocalWritesLockedError`)
+  statt still verworfen: `queue` löst erst nach bestätigtem IndexedDB-Commit auf,
+  und der Editor behält Entwurf und Dialog, wenn der Vorgang nicht durabel
+  gespeichert wurde (Audit QN-24). Geprüft wird sie
   in den zentralen Schreibern: `safeSetItem`/`safeStringify`, Offline-Kopien und
   Ausgangskorb der Notizen, Tageszettel-Cache, Notiz-, Büro-Feedback- und
   Wahlkreis-Entwürfe, eigener Benachrichtigungston und die Matrix-Zuordnung samt
@@ -566,6 +659,58 @@ geprüft: ein echter Kontowechsel im Browser mit sichtbaren Resten des vorherige
 Kontos; Cache und Kanäle werden über injizierte Schritte geprüft, nicht gegen
 einen laufenden Supabase-Client.
 
+#### Repository-eigene Caches (QN-13/QN-27)
+
+Der Notiz-Client hielt zwei Caches ohne Obergrenze: `knownNotes` (letzter Stand
+je gesehener Notiz, für „Archivieren rückgängig“) und `ownRevisions` (Ketten
+eigener bestätigter Revisionen). Beide wuchsen mit jeder Notiz und jeder
+Bearbeitung einer langen Sitzung weiter; die Registry `getNotesRepository` gab
+Instanzen eines Kontos oder Arbeitsbereichs nie frei.
+
+Seit `src/features/quick-notes/cacheBridge.ts` (mit den Grenzen aus
+`boundedCache.ts`) gilt:
+
+- `knownNotes` hält die 200 zuletzt gesehenen Notizen (LRU). „Rückgängig“
+  betrifft die zuletzt bearbeitete Notiz; die geladene Liste bleibt vollständig.
+- `ownRevisions` hält höchstens 200 Notizen mit je 20 jüngsten Sprüngen
+  Basisstand → bestätigte Revision. Ältere Sprünge fallen heraus; ein unbekannter
+  Basisstand bleibt unverändert, statt geraten zu werden.
+- Die Registry hält höchstens 8 Arbeitsbereiche je Query-Client und gibt zuerst
+  inaktive Instanzen frei (keine Konsumenten mehr). `dispose()` schließt Kanal,
+  BroadcastChannel und Zeitgeber, leert Listener und Caches; die Instanz liefert
+  danach keinen Cache mehr und schreibt keine Offline-Kopie.
+- Abmeldung: Die Schreibsperre (`lockLocalWrites`) gibt die Instanzen des
+  betroffenen Kontos sofort frei, auch aus einem anderen Tab. Mandantenwechsel:
+  `synchronizeScope` in `useTenant` meldet alle übrigen Instanzen ab
+  (`releaseNotesRepositories`).
+- Ausstehende Offline-Änderungen überleben: Sie liegen im lokalen Ausgangskorb
+  (`noteStorage`), nicht in der Instanz. Eine neue Instanz überlagert sie beim
+  nächsten Lesen; erst die Abmeldebereinigung (R1) entfernt sie.
+
+Geprüft in `src/features/quick-notes/boundedCache.test.ts` (Grenzen, LRU,
+Kettenlänge, Zyklus), `cacheBridge.test.ts` (Freigabe, Schreibsperre,
+Offline-Kopie) und `repository.test.ts` (Freigabe bei Sperre, kein Cache
+nach Freigabe, Registry-Grenze, Freigabe nur fremder Arbeitsbereiche, erhaltener
+Ausgangskorb). Nicht geprüft: Speicherverbrauch im laufenden Browser über lange
+Sitzungen; belegt sind die Cache-Größen, keine Heap-Messungen.
+
+#### Modulgrenzen des Notiz-Repositories (QN-12)
+
+`QuickNotesRepository` enthält nur noch die fachlichen Abläufe; die einzeln
+testbaren Regeln liegen daneben und werden von dort delegiert:
+
+- `pagination.ts`: `NotePagination` hält Cursor, Seitenzahl, `hasMore` und die
+  Serialisierung von Neuladen und Nachladen.
+- `outbox.ts`: Aufbau eines lokalen Vorgangs, Sendbarkeitsregel und
+  Wiederholbarkeit.
+- `conflict.ts`: Klassifikation eines Fehlschlags, einmaliger Metadaten-Rebase
+  und die Meldung für einen wiederholbaren Metadatenkonflikt.
+- `cacheBridge.ts`: Query-Cache, begrenzte Sitzungs-Caches, Offline-Kopie und
+  die Freigabe-/Schreibsperren.
+
+Die öffentliche Schnittstelle und das Verhalten bleiben unverändert; die
+Regressionstests der Module laufen neben `repository.test.ts`.
+
 ### R1i – Synchronisation wirklich abbrechen
 
 Das Abmelde-Budget beendete bisher nur das **Warten** auf den Flush; der
@@ -586,7 +731,11 @@ die erwartete (eine noch nicht beobachtete Sitzung blockiert den Start nicht).
 `syncWriteAllowedNow` verbindet das mit dem Abbruchsignal und der Schreibsperre;
 Notiz-Synchronisation und Tageszettel fragen es **vor jedem Schreibvorgang** –
 auch nach einer Serverantwort, bevor sie den Ausgangskorb leeren, den Cache
-aktualisieren oder die lokale Kopie schreiben.
+aktualisieren oder die lokale Kopie schreiben. Der Rebase eines
+Metadatenvorgangs (`rebasePatch`) reicht dasselbe Signal bis in `fetchNotes`
+weiter, prüft den Sitzungszustand nach der Serverabfrage erneut und schreibt
+nach einem Abbruch weder in den Ausgangskorb noch in Cache oder Offline-Kopie
+(QN-25).
 - **Sitzungsende bricht ab.** `useAuth` meldet jede beobachtete Sitzung an
 `noteActiveSessionUser`; `null` (Abmeldung, abgelaufenes Token, widerrufene
 Sitzung) bricht alle laufenden Aufträge über `abortActiveLocalSync` ab. Ein
@@ -664,8 +813,10 @@ ausgestrahlt wird (kein reines Sperr-Signal im Kanal).
 - Ein verlorenes Gerät wird über den Sitzungsentzug im Backend behandelt; die
   lokale Kopie lässt sich von hier aus **nicht** löschen. Das ist die in
   „Offline application shell“ beschriebene Grenze: ein Berechtigungsentzug
-  erreicht ein bereits gespeichertes Gerät nicht. Deshalb begrenzen R1 und R3
-  die Lebensdauer der Kopie, statt sie für unbegrenzt zu halten.
+  erreicht die Offline-Kopie eines bereits gespeicherten Geräts nicht. Deshalb
+  begrenzen R1 und R3 die Lebensdauer der Kopie, statt sie für unbegrenzt zu
+  halten. Ein Editor-Entwurf verschwindet dagegen, sobald der Server den
+  Zugriff bei einem Lese- oder Schreibversuch ausdrücklich mit `42501` ablehnt.
 - Bildschirmsperre und Geräteverschlüsselung bleiben vorausgesetzt; die App
   ersetzt sie nicht.
 
@@ -674,13 +825,36 @@ ausgestrahlt wird (kein reines Sperr-Signal im Kanal).
 | Lokale Daten | Frist | Verhalten |
 | --- | --- | --- |
 | Offline-Kopie des Serverstands (IndexedDB-Snapshot) | 14 Tage | Beim Lesen verworfen und gelöscht; ohne Verbindung erscheint die Notizliste leer. |
-| Editor-Entwurf (localStorage) | 30 Tage nach letzter Änderung | Beim Öffnen des Editors gelöscht; der Entwurf wird nicht mehr angeboten. |
+| Editor-Entwurf (localStorage) | 30 Tage nach letzter Änderung | Beim Öffnen des Editors gelöscht; der Entwurf wird nicht mehr angeboten. Zusätzlich nach bestätigter Löschung oder ausdrücklicher Serverablehnung (`42501`) der betroffenen Notiz; eine fehlende Seite oder ein Offline-Stand genügt nicht. |
 | Wartende Schreibvorgänge (Outbox) | keine automatische Frist | Sie sind ungesendete Arbeit. Sie verschwinden nur durch erfolgreiche Synchronisierung, ausdrückliche Bestätigung bei der Abmeldung oder „Lokale Kopie löschen“. |
 
 Bestände aus der Zeit vor dieser Regel haben keinen Zeitstempel. Sie bleiben
 lesbar und erhalten bei der ersten Lesung einen Zeitstempel, altern also ab
 diesem Moment. Nach einem erfolgreichen Online-Laden wird die Kopie ohnehin neu
 geschrieben.
+
+**Verwaiste Editor-Entwürfe (QN-15).** Ein Entwurf ist an
+`quick-note-draft:<userId>:<tenantId>:edit:<noteId>` gebunden. Entfernt wird er
+nur durch ein bestätigtes Serverereignis:
+
+- eine erfolgreiche Lösch-RPC (`delete_quick_note_with_links`,
+  `purge_quick_note_with_links`) oder die Serverquittung einer über den
+  Ausgangskorb übertragenen `deleted_at`-Änderung;
+- ein Echtzeit-Ereignis, das `deleted_at` setzt oder die Zeile endgültig
+  löscht;
+- eine ausdrückliche Serverablehnung mit `42501` beim Schreiben oder gezielten
+  Laden einer Notiz. Lehnt die mandantenweite Lese-RPC ab, werden alle
+  Editor-Entwürfe dieses Arbeitsbereichs entfernt.
+
+Eine unvollständige Seite, ein leerer Offline-Snapshot oder ein Netzfehler sind
+kein Löschbeweis und lösen nichts aus. Erfassungsentwürfe (`capture`) und
+Entwürfe anderer Konten oder Mandanten bleiben erhalten. Wartende
+Outbox-Vorgänge werden nicht gelöscht; ihr Text bleibt als ungesendete Arbeit
+verfügbar. Ein nur über eine geänderte Freigabeliste erkannter Entzug bleibt bis
+zur nächsten Serverablehnung oder zum 30-Tage-Ablauf unentdeckt. Geprüft wird
+das in `localRetention.test.ts`, `repository.test.ts`, `gateway.test.ts` und im
+Selbsttest-Schritt `orphan-draft-cleanup`; ein echter Mehrgeräte- oder
+Offline-Browserlauf ist nicht automatisiert.
 
 ### R3a – Serverseitige Aufbewahrung und Grenzen
 
@@ -864,9 +1038,97 @@ Revisionsstand muss `PT409` liefern.
 
 Der Harness vergleicht zusätzlich die tatsächlich gewährten Update-Spalten
 (`has_column_privilege` für `authenticated`) mit dem `allowed`-Array der
-installierten `update_quick_note`-Fassung. Beide Listen müssen exakt gleich
-sein; ein Tabellenrecht auf `UPDATE` oder `DELETE` darf daneben nicht bestehen.
-So fallen neue Spalten in der einen Liste auf, bevor sie in der anderen fehlen.
+installierten `update_quick_note`-Fassung und mit den `GRANT UPDATE(...)`-Zeilen
+der Live-Baseline. Alle drei Listen müssen exakt gleich sein; ein Tabellenrecht
+auf `UPDATE` oder `DELETE` darf daneben nicht bestehen, und seit
+`20261205090000_quick_note_revoke_direct_insert.sql` hat `authenticated` (wie
+`anon`) auch kein `INSERT` mehr (Audit QN-14): Neuanlagen laufen ausschließlich
+über `save_quick_note`. Beide Harnesses prüfen dieses Recht und legen eine
+Notiz weiterhin regulär über die RPC an. So fallen neue Spalten in der einen
+Liste auf, bevor sie in der anderen fehlen.
+
+Beide Datenbank-Harnesses prüfen denselben Schemastand (Audit QN-28):
+`verify-quick-notes-db.mjs` spielt die Migrationskette bis
+`20261205090000_quick_note_revoke_direct_insert.sql` ein, ruft `save_quick_note` mit
+der vollständigen aktuellen Signatur (inklusive `p_color` und `p_is_pinned`) auf
+und liest die erwarteten RPC-Signaturen aus der Live-Baseline
+(`20261130110000_live_schema_baseline.sql`). Je Funktion darf genau eine Fassung
+bestehen, und ihre Argumenttypen müssen der Baseline entsprechen; eine alte
+Überladung wie `update_quick_note(uuid, uuid, integer, jsonb)` würde den Lauf
+abbrechen. `test-quick-note-tenant-boundary.mjs` entnimmt die Spaltenrechte
+ebenfalls der Baseline und prüft nach der Migration die Policy-Namen auf
+`quick_notes` sowie auf den Freigabe- und Versionstabellen. Ein Signatur- oder
+Rechtewechsel in der Baseline schlägt damit in beiden Harnesses fehl, statt in
+einer veralteten Kopie zu bestehen.
+
+### Integrationstest des Schreibpfads (QN-01/QN-21)
+
+`src/features/quick-notes/writePath.integration.test.ts` fährt den Schreibpfad
+ohne Attrappen im Anwendungscode: `QuickNotesRepository.queue` → echter
+IndexedDB-Ausgangskorb (`storage.ts`) → `sendWrite` → echter
+`@supabase/supabase-js`-Client über HTTP. Auf der Gegenseite antwortet
+`src/test/postgrestRpcDouble.ts` auf `POST /rest/v1/rpc/<funktion>` mit dem
+PostgREST-Umschlag und den Regeln der SQL-RPCs: Revisionsvergleich,
+`PT409`/`NOTE_CONFLICT`, eine Quittung je `p_operation_id` und eine
+Versionszeile vor jeder Inhaltsänderung.
+
+Geprüft werden Anlegen (mit den vollständigen zehn Argumenten von
+`save_quick_note`, `apikey`-Kopfzeile und `p_color`/`p_is_pinned`), Bearbeiten
+mit Basisrevision, Checklistenänderung, eine veraltete Basisrevision als
+Konflikt ohne Textverlust, die Wiederholung einer quittierten Operation nach
+verlorener Antwort (keine zweite Revision) und eine Kette aus Anlegen und zwei
+Bearbeitungen, nach der die Outbox leer ist.
+
+```sh
+npx vitest run src/features/quick-notes/writePath.integration.test.ts
+```
+
+Grenze: Das Doppel ersetzt den PostgREST-Prozess, nicht die Regeln. Die SQL-Seite
+derselben Fälle prüft `scripts/verify-quick-notes-db.mjs` gegen eine echte
+PostgreSQL-Engine (PGlite). Ein echter PostgREST-Prozess und eine echte
+Supabase-Instanz stehen in dieser Umgebung nicht zur Verfügung.
+
+### RPC-Namen und Argumente gegen die Database-Args (QN-01)
+
+`scripts/check-supabase-rpc-types.mjs` prüft neben dem Funktionsnamen jetzt auch
+die Argumentnamen statisch lesbarer Aufrufe gegen `Functions[name].Args` in
+`types.ts`:
+
+- **fehlendes Pflichtargument**: In der Signatur ohne `?` deklariert, im
+  Objekt-Literal aber nicht vorhanden.
+- **falsch benannt**: unbekannter Name, der einem erlaubten Namen bis auf zwei
+  Zeichen ähnelt (ohne `p_`, Unterstriche und Groß-/Kleinschreibung); der
+  Befund nennt den erwarteten Namen. Derselbe Aufruf wird dann nicht zusätzlich
+  als „fehlend“ gemeldet.
+- **unbekannt**: Name, der in keiner Signatur der Funktion vorkommt (z. B. ein
+  Argument, das die SQL-Funktion nicht kennt – PostgREST lehnt den Aufruf ab).
+- Überladungen (Union mehrerer Signaturen) werden konservativ zusammengeführt:
+  Pflicht ist nur, was in jeder Signatur fehlt; erlaubt ist die Vereinigung
+  aller Namen. Das vermeidet falsche Fehlende-Meldungen bei Aufrufen, die eine
+  der Varianten bedienen.
+- Nicht prüfbar und deshalb **gesondert, ohne Fehlerstatus** berichtet:
+  dynamische Funktionsnamen, Argumente ohne Objekt-Literal, Objekt-Literale mit
+  Spread oder berechnetem Namen (dort wird bewusst keine Fehlend-Prüfung
+  durchgeführt, weil die Liste unvollständig ist) und `Args`, die kein Literal
+  sind.
+
+Vorbestehende Abweichungen stehen mit Begründung in
+`scripts/supabase-rpc-args-baseline.json`. Sie bleiben im Bericht sichtbar,
+zählen aber nicht als neuer Befund; ein Baseline-Eintrag ohne aktuellen Befund
+lässt den Lauf fehlschlagen, damit die Datei nicht veraltet. Derzeit
+dokumentiert: `request_birthday_congratulations` schickt zusätzlich `_action`
+und `advance_appointment_briefing` zusätzlich `_note`, obwohl die SQL-Signaturen
+diese Argumente nicht kennen (beide außerhalb der Notizen; offen ist, ob der
+Aufruf korrigiert oder die Signatur per Migration erweitert wird).
+
+Aktueller Stand: 342 RPC-Namen aus 574 Aufrufen abgebildet, 551 Argumentlisten
+geprüft, 0 neue Abweichungen, 8 dynamische Namen und 27 nicht statisch
+aulösbare Argumentlisten bleiben ungeprüft.
+
+```sh
+npm run check:supabase-rpc-types
+npm run test:supabase-rpc-types
+```
 
 ## Offline application shell
 
@@ -947,8 +1209,9 @@ baseline; `20261204009400_quick_note_tenant_boundary.sql` restores it there:
   `quick_note_global_shares`; `TRUNCATE`/`REFERENCES`/`TRIGGER`/`MAINTAIN` are
   revoked from `authenticated`, and the fan-out helpers
   (`get_shared_note_ids`, `get_globally_shared_user_ids`, `is_note_owner`) are
-  only executable by `service_role`. `INSERT` on `quick_notes` stays granted
-  until every create path uses `save_quick_note` (audit QN-14).
+  only executable by `service_role`. `INSERT` on `quick_notes` is revoked from
+  `authenticated` and `anon` (audit QN-14); every create path uses
+  `save_quick_note`, and a direct insert fails with `42501`.
 
 Shares that already point at non-members are retained but invisible; the
 migration reports their count as a warning so an administrator can review them.
@@ -974,3 +1237,99 @@ node scripts/test-quick-note-tenant-boundary.mjs
 # With Playwright and Chromium installed locally:
 QUICK_NOTES_CHROMIUM=/usr/bin/chromium node scripts/verify-quick-notes-browser.mjs /path/to/playwright/index.mjs
 ```
+
+### Outbox-Diagnose und Einzelreparatur (Audit FG-3)
+
+Die Synchronisationsanzeige beschreibt jeden fehlgeschlagenen Vorgang jetzt mit
+Vorgangsart („Neue Notiz“, „Textänderung“, „Eigenschaften“), relativem Alter und
+Fehlerklasse (Konflikt, Berechtigung, Verbindung, Datenfehler, Nicht gefunden,
+Unbekannt). Die Einordnung liegt in `syncStatus.ts` und ändert weder den
+Outbox-Inhalt noch die Serverregeln; sie liest nur den gespeicherten Vorgang und
+seine Fehlermeldung.
+
+Eine blockierte Kette erscheint als **eine** Karte an ihrer fehlgeschlagenen
+Wurzel. Die Karte nennt den Vorgänger, auf den gewartet wird, und listet die
+blockierten Nachfolger mit Art und Status. Dadurch entstehen keine mehreren,
+scheinbar unabhängigen Reparaturknöpfe für dieselbe Kette. Fehlgeschlagene
+Nachfolger einer fehlgeschlagenen Wurzel erscheinen in deren Kette, nicht als
+eigene Wurzel.
+
+Die vorhandenen Aktionen bleiben Einzelreparaturen: „Erneut versuchen“ startet
+den ausgewählten Vorgang (bei einer Kette die Wurzel, damit die Nachfolger
+danach freigegeben werden), „Änderung verwerfen“ betrifft nur den gewählten
+Vorgang, und „Meine Fassung als Kopie sichern“ bleibt die Konfliktauflösung für
+Text. Es gibt weiterhin keinen globalen Outbox-Reset. Verwerfen gibt Nachfolger
+nach den bestehenden Regeln frei; der Serverstand anderer Notizen und die übrige
+Outbox bleiben unverändert.
+
+Geprüft durch `src/features/quick-notes/syncStatus.test.ts` (Art, Alter,
+Fehlerklassen, Kettenwurzel) und `QuickNotesSyncStatus.test.tsx` (eine Karte je
+Kette, Kettenknopf). Selbsttest-Schritt: `offline-outbox-diagnostics`.
+
+Grenzen: Die Fehlerklasse ist eine heuristische Einordnung des gespeicherten
+Fehlertexts, keine erneute Serverdiagnose. Ein unbekannter Fehler bleibt als
+„Unbekannt“ sichtbar und kann erneut versucht werden. Die Anzeige ersetzt keine
+Konfliktentscheidung beim Text und keine Berechtigungs- oder Datenkorrektur.
+
+### Synchronisations-Telemetrie (Audit QN-20)
+
+Die Sync-Telemetrie nutzt den bestehenden Logging-Kanal `debugConsole` und
+schreibt strukturierte Ereignisse mit dem Präfix `[quick-notes:sync-telemetry]`.
+Sie ist keine neue Netzwerk- oder Analyse-Abhängigkeit: Ohne aktivierten
+Debug-Kanal (`matrix_debug_console=true`) entsteht keine Ausgabe.
+
+Drei Ereignisse werden unterschieden:
+
+- `quick_note.sync_failed` und `quick_note.sync_conflict` nennen Vorgangsart,
+  Fehlerklasse, Wiederholbarkeit, Altersstufe, Zahl wartender Vorgänge, Zahl
+  blockierter Nachfolger und den Online-Zustand.
+- `quick_note.outbox_stalled` nennt die Zahl seit mindestens 15 Minuten
+  wartender Vorgänge, die Gesamtzahl wartender Vorgänge, die älteste Altersstufe
+  und den Online-Zustand. Unveränderte Stau-Ereignisse werden je
+  Repository-Instanz dedupliziert; der 30-Sekunden-Takt erzeugt keine
+  Wiederholungsserie.
+
+Nicht enthalten sind Notizinhalte, Titel, Notiz- oder Vorgangs-IDs, Benutzer-
+oder Mandantenkennungen, Zeitstempel und rohe Fehlermeldungen. Die Ereignisse
+entstehen nur aus den Metadaten des lokalen Ausgangskorbs und werden nicht über
+Mandantengrenzen zusammengeführt. Die Feldgrenze ist in
+`syncTelemetry.test.ts` und im Selbsttest-Schritt `offline-sync-telemetry`
+geprüft; die 15-Minuten-Schwelle liegt als `OUTBOX_STALLED_AFTER_MS` an einer
+Stelle.
+
+Grenzen: `debugConsole` ist ein lokales Diagnosewerkzeug, kein zentraler
+Telemetrie-Dienst; die Ereignisse werden nicht automatisch an einen Server
+übertragen. Die Fehlerklasse bleibt eine Heuristik des gespeicherten
+Fehlertexts. Netzwerkfehler, die nicht zu einem gespeicherten Vorgang führen,
+werden nicht als eigenes Ereignis erfasst – ein längerer Ausfall erscheint über
+den Stau-Hinweis, sobald wartende Vorgänge die Schwelle erreichen.
+
+### Offline-Lebenszyklus im Browser (Audit QN-21)
+
+`e2e/quick-notes-offline.spec.ts` fährt die echte Notizoberfläche gegen ein
+Backend-Doppel (`e2e/quick-notes-offline.mock.ts`): keine Instanz, keine
+Zugangsdaten, keine Anfrage außerhalb des Browsers. Geprüft werden drei
+zusammenhängende Abläufe:
+
+- offline erfassen (Karte meldet „Auf diesem Gerät gespeichert“, der Server kennt
+  die Notiz noch nicht), Browserneustart bei weiterhin unterbrochener Verbindung
+  (lokale Kopie erscheint), Wiederverbindung (derselbe Vorgang wird mit derselben
+  ID übertragen, der Wartestatus verschwindet),
+- Textkonflikt mit einem anderen Gerät: der lokale Text bleibt erhalten, das
+  Konfliktband erscheint, „Meine Fassung als Kopie sichern“ legt eine eigene
+  Notiz an und lässt den Serverstand unverändert,
+- fehlgeschlagene Metadatenänderung (Archivieren): „Nicht übertragen“ mit
+  „Erneut versuchen“, danach ist die Notiz auf dem Server archiviert.
+
+```sh
+npm --prefix e2e ci
+npm --prefix e2e exec playwright install --with-deps chromium
+npm --prefix e2e test -- --project=quick-notes-offline
+```
+
+Der Lauf braucht Chromium samt Systembibliotheken. In CI hängt er als eigener
+nicht-blockierender Job `e2e-quick-notes-offline` an der bestehenden
+E2E-Kette (wie die übrigen Browserprüfungen); zusätzlich prüft
+`npx tsc --noEmit -p e2e/tsconfig.json` die Specs. Der ältere
+`verify-quick-notes-browser.mjs` bleibt als schmale Speicher- und
+Service-Worker-Prüfung daneben bestehen.
