@@ -82,25 +82,28 @@ export function AppointmentRequestList({ mode, hideWhenEmpty, readOnly = false, 
         const recommendation = r.recommendation ? recommendationDisplay[r.recommendation] : null;
         const recommendationColor = getDecisionRecommendationStyle(recommendation?.color);
         return (
-          <li key={r.id} className={cn(decisionPanel ? "py-3" : "flex items-center gap-3 py-2")}>
-            <button type="button" className={cn("min-w-0 text-left", decisionPanel ? "flex w-full items-start gap-3" : "flex-1")}
+          <li key={r.id} className={cn(decisionPanel ? "py-4 first:pt-0 last:pb-0" : "flex items-center gap-3 py-2")}>
+            <button type="button" className={cn("min-w-0 text-left", decisionPanel ? "flex w-full items-start justify-between gap-3" : "flex-1")}
               aria-expanded={decisionPanel ? expanded : undefined}
               aria-controls={decisionPanel ? detailsId : undefined}
               onClick={() => decisionPanel ? decisionPanel.onToggle(r.id) : openAppointmentRequestDetail(r.id)}>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className={cn("font-medium", decisionPanel ? "break-words text-body-lg" : "truncate")}>{r.title}</span>
-                  {showUrgency && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0">Eilig</Badge>}
-                </div>
-                <div className={cn("text-xs text-muted-foreground tabular-nums", decisionPanel ? "mt-1" : "truncate")}>
-                  {format(requestStart(r), r.requested_time ? "EEE d.MM., HH:mm" : "EEE d.MM.", { locale: de })}
+                <span className={cn("block font-medium", decisionPanel ? "break-words text-body-lg" : "truncate")}>{r.title}</span>
+                <div className={cn("text-muted-foreground tabular-nums", decisionPanel ? "mt-1 text-meta" : "truncate text-xs")}>
+                  {decisionPanel ? `Terminanfrage: ${format(requestStart(r), r.requested_time ? "dd.MM.yyyy, HH:mm 'Uhr'" : "dd.MM.yyyy", { locale: de })}` : format(requestStart(r), r.requested_time ? "EEE d.MM., HH:mm" : "EEE d.MM.", { locale: de })}
                   {r.requester ? ` · ${r.requester}` : ""}
                   {!decisionPanel && r.recommendation ? ` · ${RECOMMENDATION_LABELS[r.recommendation]}` : ""}
                 </div>
               </div>
-              {decisionPanel && recommendation && <span style={recommendationColor} className="ml-auto max-w-[45%] shrink-0 rounded-full bg-(--recommendation-background) px-2.5 py-1 text-caption font-medium text-(color:--recommendation-text)">
-                Büro: {recommendation.label}
+              {decisionPanel && <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
+                {showUrgency && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0 text-caption">
+                  {r.response_deadline ? `Eilig bis ${format(new Date(`${r.response_deadline.slice(0, 10)}T00:00:00`), "dd.MM.yyyy", { locale: de })}` : "Eilig"}
+                </Badge>}
+                {recommendation && <span style={recommendationColor} className="shrink-0 rounded-full bg-(--recommendation-background) px-2.5 py-1 text-caption font-medium text-(color:--recommendation-text)">
+                  Büro: {recommendation.label}
+                </span>}
               </span>}
+              {!decisionPanel && showUrgency && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0">Eilig</Badge>}
               {decisionPanel && <ChevronRight className={cn("mt-1 size-4 shrink-0 transition-transform motion-reduce:transition-none", expanded && "rotate-90")} aria-hidden="true" />}
             </button>
             {(decisionPanel || mayDecide) && <div id={decisionPanel ? detailsId : undefined} hidden={!!decisionPanel && !expanded}
