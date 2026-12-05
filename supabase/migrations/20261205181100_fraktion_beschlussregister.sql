@@ -28,7 +28,12 @@
 -- 1. Umsetzungsverfolgung
 -- ---------------------------------------------------------------------------
 
-create table public.fraktion_decision_umsetzung (
+-- Existing objects may predate their migration-history entry. Accept only
+-- an exact structural match; never silently skip an incompatible table.
+DO $schema_guard$
+DECLARE actual oid; expected oid;
+BEGIN
+  CREATE TEMP TABLE fraktion_decision_umsetzung (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   decision_id uuid not null references public.task_decisions(id) on delete cascade,
@@ -52,10 +57,64 @@ create table public.fraktion_decision_umsetzung (
   constraint fraktion_decision_umsetzung_erledigt_check
     check ((status = 'erledigt') = (erledigt_am is not null)),
   constraint fraktion_decision_umsetzung_name_key
-    unique (tenant_id, decision_id, bezeichnung)
-);
+    unique (tenant_id, decision_id, bezeichnung)) ON COMMIT DROP;
+  expected := 'pg_temp.fraktion_decision_umsetzung'::regclass;
+  actual := to_regclass('public.fraktion_decision_umsetzung');
+  IF actual IS NULL THEN
+    CREATE TABLE public.fraktion_decision_umsetzung (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  decision_id uuid not null references public.task_decisions(id) on delete cascade,
+  bezeichnung text not null,
+  status text not null default 'offen'
+    check (status in ('offen', 'laufend', 'erledigt', 'verworfen')),
+  faellig_am date,
+  verantwortlich_user_id uuid references auth.users(id) on delete set null,
+  notiz text,
+  erledigt_am timestamptz,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint fraktion_decision_umsetzung_bezeichnung_check
+    check (length(btrim(bezeichnung)) between 1 and 200
+      and bezeichnung !~ '[[:cntrl:]&&[^\n\t]]'),
+  constraint fraktion_decision_umsetzung_notiz_check
+    check (notiz is null
+      or (length(btrim(notiz)) between 1 and 2000
+        and notiz !~ '[[:cntrl:]&&[^\n\t]]')),
+  constraint fraktion_decision_umsetzung_erledigt_check
+    check ((status = 'erledigt') = (erledigt_am is not null)),
+  constraint fraktion_decision_umsetzung_name_key
+    unique (tenant_id, decision_id, bezeichnung));
+  ELSE
+    IF EXISTS (
+      WITH columns AS (
+        SELECT attrelid, attnum, attname, atttypid, atttypmod, attnotnull,
+               attidentity, attgenerated, attcollation,
+               pg_get_expr(d.adbin, d.adrelid) AS default_expr
+        FROM pg_attribute a LEFT JOIN pg_attrdef d
+          ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+        WHERE attrelid IN (actual, expected) AND attnum > 0 AND NOT attisdropped
+      ), a AS (SELECT attnum, attname, atttypid, atttypmod, attnotnull, attidentity, attgenerated, attcollation, default_expr FROM columns WHERE attrelid = actual),
+      e AS (SELECT attnum, attname, atttypid, atttypmod, attnotnull, attidentity, attgenerated, attcollation, default_expr FROM columns WHERE attrelid = expected)
+      (SELECT * FROM a EXCEPT SELECT * FROM e) UNION ALL
+      (SELECT * FROM e EXCEPT SELECT * FROM a)
+    ) OR EXISTS (
+      WITH a AS (SELECT contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = actual),
+      e AS (SELECT contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = expected)
+      (SELECT * FROM a EXCEPT SELECT * FROM e) UNION ALL
+      (SELECT * FROM e EXCEPT SELECT * FROM a)
+    ) THEN
+      RAISE EXCEPTION 'Existing public.fraktion_decision_umsetzung differs from the migration schema; reconcile explicitly before deployment';
+    END IF;
+  END IF;
+  DROP TABLE pg_temp.fraktion_decision_umsetzung;
+END
+$schema_guard$;
+DROP INDEX IF EXISTS public.fraktion_decision_umsetzung_decision_idx;
 create index fraktion_decision_umsetzung_decision_idx
   on public.fraktion_decision_umsetzung (tenant_id, decision_id, status);
+DROP INDEX IF EXISTS public.fraktion_decision_umsetzung_due_idx;
 create index fraktion_decision_umsetzung_due_idx
   on public.fraktion_decision_umsetzung (tenant_id, faellig_am)
   where status <> 'erledigt';
@@ -68,7 +127,12 @@ revoke all on public.fraktion_decision_umsetzung
 -- 2. Ausdrückliche Übernahme als lokale Büroaufgabe
 -- ---------------------------------------------------------------------------
 
-create table public.fraktion_decision_task_adoptions (
+-- Existing objects may predate their migration-history entry. Accept only
+-- an exact structural match; never silently skip an incompatible table.
+DO $schema_guard$
+DECLARE actual oid; expected oid;
+BEGIN
+  CREATE TEMP TABLE fraktion_decision_task_adoptions (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   decision_id uuid not null references public.task_decisions(id) on delete restrict,
@@ -83,8 +147,52 @@ create table public.fraktion_decision_task_adoptions (
   constraint fraktion_decision_adoption_tenant_key unique (tenant_id, decision_id),
   constraint fraktion_decision_adoption_task_key unique (task_id),
   constraint fraktion_decision_adoption_idempotency_key
-    unique (tenant_id, idempotency_key)
-);
+    unique (tenant_id, idempotency_key)) ON COMMIT DROP;
+  expected := 'pg_temp.fraktion_decision_task_adoptions'::regclass;
+  actual := to_regclass('public.fraktion_decision_task_adoptions');
+  IF actual IS NULL THEN
+    CREATE TABLE public.fraktion_decision_task_adoptions (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  decision_id uuid not null references public.task_decisions(id) on delete restrict,
+  decision_tenant_id uuid not null references public.tenants(id) on delete restrict,
+  task_id uuid not null references public.tasks(id) on delete restrict,
+  package_id uuid not null references public.fraktion_exchange_packages(id) on delete restrict,
+  idempotency_key text not null,
+  adopted_by uuid not null references auth.users(id),
+  adopted_at timestamptz not null default now(),
+  constraint fraktion_decision_adoption_key_check
+    check (length(btrim(idempotency_key)) between 8 and 120),
+  constraint fraktion_decision_adoption_tenant_key unique (tenant_id, decision_id),
+  constraint fraktion_decision_adoption_task_key unique (task_id),
+  constraint fraktion_decision_adoption_idempotency_key
+    unique (tenant_id, idempotency_key));
+  ELSE
+    IF EXISTS (
+      WITH columns AS (
+        SELECT attrelid, attnum, attname, atttypid, atttypmod, attnotnull,
+               attidentity, attgenerated, attcollation,
+               pg_get_expr(d.adbin, d.adrelid) AS default_expr
+        FROM pg_attribute a LEFT JOIN pg_attrdef d
+          ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+        WHERE attrelid IN (actual, expected) AND attnum > 0 AND NOT attisdropped
+      ), a AS (SELECT attnum, attname, atttypid, atttypmod, attnotnull, attidentity, attgenerated, attcollation, default_expr FROM columns WHERE attrelid = actual),
+      e AS (SELECT attnum, attname, atttypid, atttypmod, attnotnull, attidentity, attgenerated, attcollation, default_expr FROM columns WHERE attrelid = expected)
+      (SELECT * FROM a EXCEPT SELECT * FROM e) UNION ALL
+      (SELECT * FROM e EXCEPT SELECT * FROM a)
+    ) OR EXISTS (
+      WITH a AS (SELECT contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = actual),
+      e AS (SELECT contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = expected)
+      (SELECT * FROM a EXCEPT SELECT * FROM e) UNION ALL
+      (SELECT * FROM e EXCEPT SELECT * FROM a)
+    ) THEN
+      RAISE EXCEPTION 'Existing public.fraktion_decision_task_adoptions differs from the migration schema; reconcile explicitly before deployment';
+    END IF;
+  END IF;
+  DROP TABLE pg_temp.fraktion_decision_task_adoptions;
+END
+$schema_guard$;
+DROP INDEX IF EXISTS public.fraktion_decision_adoption_decision_idx;
 create index fraktion_decision_adoption_decision_idx
   on public.fraktion_decision_task_adoptions (decision_id, tenant_id);
 
