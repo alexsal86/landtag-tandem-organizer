@@ -533,6 +533,7 @@
           "tables": [
             "appointments",
             "appointment_preparations",
+            "appointment_preparation_history",
             "appointment_feedback"
           ],
           "features": [
