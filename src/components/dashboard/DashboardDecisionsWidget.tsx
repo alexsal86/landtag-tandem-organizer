@@ -1,3 +1,6 @@
+import { AppointmentRequestList } from "@/features/appointment-requests/AppointmentRequestList";
+import { isUrgent, sortByEarliest } from "@/features/appointment-requests/logic";
+import { useNextJourFixeDate, useOpenAppointmentRequests } from "@/features/appointment-requests/useAppointmentRequests";
 import { useWorkspaceView } from "@/contexts/WorkspaceViewContext";
 import { DECISION_NUDGE_VISIBILITY_MS, decisionNudgePriority, decisionNudgeSummary, decisionNudgeTime, isDecisionNudgeVisible } from "@/features/decisions/dashboardNudges";
 import { useDeputyDashboardDecisions, type DeputyDashboardDecision } from "@/features/decisions/useDeputyDashboardDecisions";
@@ -243,6 +246,8 @@ export function DashboardDecisionsWidget() {
     try { window.localStorage.setItem(key, at); } catch { /* Keep the dismissal for this session. */ }
   };
   const { isDeputyView } = useWorkspaceView();
+  const requests = useOpenAppointmentRequests();
+  const nextJourFixe = useNextJourFixeDate();
   const navigate = useNavigate();
   const { decisions, setDecisions, loading, error, loadDecisions } = useMyWorkDecisionsData(user?.id);
   const [showAll, setShowAll] = useState(false);
@@ -298,8 +303,26 @@ export function DashboardDecisionsWidget() {
       })
       .slice(0, showAll ? undefined : 3);
 
-  const currentExpandedId = expandedId === null ? null
-    : items.some(item => item.id === expandedId) ? expandedId : items[0]?.id;
+  const urgentRequestError = isDeputyView && (requests.isError || nextJourFixe.isError);
+  const urgentRequests = isDeputyView && !urgentRequestError
+    ? sortByEarliest((requests.data ?? []).filter(request => isUrgent(request, nextJourFixe.data ?? null)))
+    : [];
+  const firstUrgentRequest = urgentRequests[0];
+  const requestedRowExists = urgentRequests.some(request => `request:${request.id}` === expandedId)
+    || items.some(item => item.id === expandedId);
+  const defaultExpandedId = firstUrgentRequest ? `request:${firstUrgentRequest.id}` : items[0]?.id;
+  const currentExpandedId = expandedId === null || requestedRowExists ? expandedId : defaultExpandedId;
+  const toggle = (id: string) => setExpandedId(currentExpandedId === id ? null : id);
+  const urgentSection = urgentRequestError ? (
+    <ErrorState description="Terminanfragen konnten nicht geladen werden."
+      onRetry={() => { void requests.refetch(); void nextJourFixe.refetch(); }} />
+  ) : firstUrgentRequest ? (
+    <AppointmentRequestList mode="urgent" hideWhenEmpty showUrgency
+      decisionPanel={{
+        expandedRequestId: currentExpandedId?.startsWith("request:") ? currentExpandedId.slice("request:".length) : undefined,
+        onToggle: id => toggle(`request:${id}`),
+      }} />
+  ) : null;
 
   const hiddenCount = Math.max(0, eligibleDecisions.length - items.length);
 
@@ -307,31 +330,35 @@ export function DashboardDecisionsWidget() {
     navigate(`/mywork?tab=decisions&highlight=${id}`);
   };
 
-  if (loading) return <div className="animate-pulse h-32 bg-muted rounded-lg" />;
+  if (loading) return <>{urgentSection}<div className="animate-pulse h-32 bg-muted rounded-lg" /></>;
 
   if (error) {
     return (
-      <ErrorState
-        description="Entscheidungen konnten nicht geladen werden. Das heißt nicht, dass nichts zu entscheiden ist."
-        onRetry={() => { void loadDecisions(); }}
-      />
+      <>
+        {urgentSection}
+        <ErrorState
+          description="Entscheidungen konnten nicht geladen werden. Das heißt nicht, dass nichts zu entscheiden ist."
+          onRetry={() => { void loadDecisions(); }}
+        />
+      </>
     );
   }
 
   if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">Keine ausstehenden Entscheidungen.</p>;
+    return urgentSection ?? <p className="text-sm text-muted-foreground">Keine ausstehenden Entscheidungen.</p>;
   }
 
   return (
     <div>
-      <div className="divide-y divide-border">
+      {urgentSection}
+      <div className={cn("divide-y divide-border", urgentSection && "border-t border-border")}>
         {isDeputyView && nudges.isError && <p role="status" className="pb-3 text-xs text-muted-foreground">Anstups-Hinweise konnten nicht geladen werden.</p>}
         {items.map((d) => (
           <DecisionRow
             key={d.id}
             decision={d}
             expanded={currentExpandedId === d.id}
-            onToggle={() => setExpandedId(currentExpandedId === d.id ? null : d.id)}
+            onToggle={() => toggle(d.id)}
             nudge={visibleNudges.get(d.id)}
             now={renderTime}
             onDismissNudge={at => dismissNudge(d.id, at)}

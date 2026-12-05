@@ -159,20 +159,13 @@ function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
 }
 
 /** Only appears when a request cannot wait for the next Jour fixe. */
-function UrgentRequestsWidget({ inline = false }: { inline?: boolean }) {
+function UrgentRequestsWidget() {
   const requests = useOpenAppointmentRequests();
   const nextJourFixe = useNextJourFixeDate();
   const data = requests.data ?? [];
   const nextJf = nextJourFixe.data ?? null;
   const hasError = requests.isError || nextJourFixe.isError;
   if (!hasError && !data.some((r) => isUrgent(r, nextJf))) return null;
-  if (inline) return (
-    <div className="mb-3 border-b border-border pb-3">
-      {hasError ? <ErrorState description="Terminanfragen konnten nicht geladen werden."
-        onRetry={() => { void requests.refetch(); void nextJourFixe.refetch(); }} />
-        : <AppointmentRequestList mode="urgent" hideWhenEmpty showUrgency />}
-    </div>
-  );
   return (
     <DashboardWidgetContainer
       icon={CalendarClock} title="Eilige Terminanfragen"
@@ -229,7 +222,6 @@ export function MyWorkDashboardTab() {
             icon={Vote} title={isDeputyView ? "Braucht deine Entscheidung" : "Entscheidungen"} animationDelay={60}
             errorMessage="Entscheidungen konnten nicht geladen werden."
           >
-            {isDeputyView && <UrgentRequestsWidget inline />}
             <ErrorBoundary fallback={<ErrorState description="Entscheidungen konnten nicht geladen werden." />}>
               <DashboardDecisionsWidget />
             </ErrorBoundary>
