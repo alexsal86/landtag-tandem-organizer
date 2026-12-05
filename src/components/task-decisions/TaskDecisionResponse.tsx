@@ -13,7 +13,11 @@ import SimpleRichTextEditor from "@/components/ui/SimpleRichTextEditor";
 import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
 import { notify } from "@/lib/notify";
-import { getDecisionRecommendationStyle } from "./recommendationStyle";
+import {
+  DECISION_RECOMMENDATION_BUTTON_CLASS,
+  getDecisionButtonStyle,
+  getDecisionRecommendationStyle,
+} from "./recommendationStyle";
 import { markDecisionNotificationsRead, respondToDecision, type DecisionRequestContext } from "@/features/decisions/api";
 import { useTenant } from "@/hooks/useTenant";
 
@@ -382,9 +386,9 @@ export const TaskDecisionResponse = ({
     const solidColorClasses = getSolidColorClasses(option.color);
     const isSelected = selectedResponseKey === option.key;
 
-    const recommendationStyle = option.recommended ? getDecisionRecommendationStyle(option.color) : undefined;
+    const recommendationStyle = getDecisionButtonStyle(option);
     const baseButtonClasses = recommendationStyle
-      ? "border-(--recommendation-border) text-(color:--recommendation-text) ring-4 ring-(--recommendation-background) hover:bg-(--recommendation-background) hover:text-(color:--recommendation-text) focus-visible:ring-2 focus-visible:ring-(--recommendation-border)"
+      ? DECISION_RECOMMENDATION_BUTTON_CLASS
       : isSelected
         ? `${solidColorClasses} border`
         : `${colorClasses.textClass} ${colorClasses.borderClass} hover:${colorClasses.bgClass}`;
@@ -476,12 +480,16 @@ export const TaskDecisionResponse = ({
   if (isSingleAcknowledgement) {
     const opt = responseOptions[0];
     const colorClasses = getColorClasses(opt.color);
+    const approvalStyle = getDecisionButtonStyle(opt);
     return (
       <div className="space-y-2">
         <Button
           onClick={() => handleResponse(opt.key)}
           disabled={isLoading}
-          className={`w-full ${colorClasses.bgClass} hover:opacity-90 text-white`}
+          style={approvalStyle}
+          className={approvalStyle
+            ? `w-full ${DECISION_RECOMMENDATION_BUTTON_CLASS}`
+            : `w-full ${colorClasses.bgClass} hover:opacity-90 text-white`}
         >
           {decisionOptionIcon(opt.icon)}
           <span className="ml-1">{isLoading ? "Sende..." : opt.label}</span>

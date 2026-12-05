@@ -2,6 +2,7 @@ import { forwardRef } from "react";
 import { Check, Circle, MessageCircle, Star, X } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { getColorClasses, type ResponseOption } from "@/lib/decisionTemplates";
+import { DECISION_RECOMMENDATION_BUTTON_CLASS, getDecisionButtonStyle } from "./recommendationStyle";
 
 export const decisionOptionIcon = (iconName?: string) => {
   switch (iconName) {
@@ -19,15 +20,19 @@ export const decisionOptionIcon = (iconName?: string) => {
 };
 
 type Props = Omit<ButtonProps, "variant" | "size" | "asChild"> & {
-  option: Pick<ResponseOption, "label" | "color" | "icon">;
+  option: Pick<ResponseOption, "key" | "label" | "color" | "icon" | "outcome" | "recommended">;
 };
 
 export const DecisionOptionButton = forwardRef<HTMLButtonElement, Props>(
-  ({ option, className, children, ...props }, ref) => {
+  ({ option, className, children, style, ...props }, ref) => {
     const color = getColorClasses(option.color);
+    const approvalStyle = getDecisionButtonStyle(option);
     return (
       <Button ref={ref} type="button" variant="outline" size="sm"
-        className={className ?? `${color.textClass} ${color.borderClass} hover:${color.bgClass}`} {...props}>
+        style={style ?? approvalStyle}
+        className={className ?? (approvalStyle
+          ? DECISION_RECOMMENDATION_BUTTON_CLASS
+          : `${color.textClass} ${color.borderClass} hover:${color.bgClass}`)} {...props}>
         {decisionOptionIcon(option.icon)}
         <span className="ml-1">{option.label}</span>
         {children}

@@ -439,7 +439,7 @@ Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den 
 - Keine.
 
 ### `decisions.vote` — Abstimmen
-Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile exklusiv (FOR UPDATE; die Phase- und Ergebnis-Trigger aktualisieren die Entscheidung in derselben Transaktion), ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent).
+Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile exklusiv (FOR UPDATE; die Phase- und Ergebnis-Trigger aktualisieren die Entscheidung in derselben Transaktion), ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent). Zustimmende Antwortoptionen (Beschlusswert accept) tragen in Dashboard, Entscheidungsseite und Details dieselbe grüne Zusage-Hervorhebung; ausdrücklich empfohlene Ablehnungen und Rückfragen behalten ihre Antwortfarbe.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -475,6 +475,7 @@ Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgaben
 - supabase/migrations/20261202010000_decision_single_vote_write_path.sql
 - supabase/migrations/20261202050000_decision_vote_idempotency.sql
 - supabase/migrations/20261202310000_decision_lock_ordering.sql
+- src/components/task-decisions/recommendationStyle.ts
 
 **Bekannte Einschränkungen**
 
