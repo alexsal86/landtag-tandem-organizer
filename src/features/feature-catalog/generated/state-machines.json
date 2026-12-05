@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1283,
+    "migrationCount": 1285,
     "tsModules": [
       "src/components/letters/types.ts"
     ]

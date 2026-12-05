@@ -357,6 +357,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `quicknotes.manage`
 
+- Die Eigentümerprüfung quick_note_owned ist für authenticated ausführbar und nutzt SECURITY INVOKER: Eigentümer und aktive Mitgliedschaft bleiben erforderlich, anon bleibt gesperrt. 27 isolierte Datenbankprüfungen einschließlich reproduziertem Rechtefehler bestanden am 05.12.2026; die angemeldete Live-Oberfläche wurde mangels Testsitzung nicht geprüft.
 - Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.
 - authenticated und anon haben kein direktes INSERT-Recht auf quick_notes; Neuanlagen laufen ausschließlich über save_quick_note (Mandant, Mitgliedschaft, Quittung). Ein direkter INSERT scheitert mit 42501 und wird im Selbsttest sowie in beiden Datenbank-Harnesses geprüft (QN-14).
 - Verknüpfungen zu Aufgabe, Beschluss, Vorgang und Sitzung sowie die Jour-fixe-Vormerkung laufen als Metadaten über update_quick_note (Ausgangskorb, Revisionsvergleich, Quittung) und können Inhalt, Eigentümer, Mandant und Revision nicht ändern. Das Erzeugen von Aufgabe oder Vorgang bleibt der atomare RPC create_note_work, der Notizen mit ungesendeten Änderungen ablehnt (QN-08).

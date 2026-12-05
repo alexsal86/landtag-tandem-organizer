@@ -110,11 +110,16 @@ export async function sendWrite(scope: NoteScope, write: NoteWrite, signal?: Abo
   }
   const args = {
     p_actor_id: scope.userId, p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
-    p_title: write.title, p_content: write.content, p_create: write.kind === "create",
+    // @ts-expect-error Generated RPC types omit SQL nullability; NULL titles are supported.
+    p_title: write.title,
+    p_content: write.content, p_create: write.kind === "create",
     // PostgREST verlangt jeden Parameter ohne SQL-Standardwert. Beim Anlegen gibt es
     // keinen Basisstand (die Datenbank ignoriert ihn im Create-Zweig), beim Bearbeiten ist er gesetzt.
+    // @ts-expect-error Generated RPC types omit SQL nullability; creates have no base revision.
     p_base_revision: write.baseRevision ?? null,
-    p_color: write.color ?? null, p_is_pinned: write.isPinned ?? false,
+    // @ts-expect-error Generated RPC types omit SQL nullability; NULL means default color.
+    p_color: write.color ?? null,
+    p_is_pinned: write.isPinned ?? false,
   } satisfies SaveQuickNoteArgs;
   let request = supabase.rpc("save_quick_note", args);
   if (signal) request = request.abortSignal(signal);
