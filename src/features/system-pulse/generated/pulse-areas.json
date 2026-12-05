@@ -1680,9 +1680,12 @@
           "tables": [
             "task_decisions",
             "fraktion_arbeitskreise",
-            "task_decision_participants"
+            "task_decision_participants",
+            "fraktion_decision_umsetzung",
+            "fraktion_decision_task_adoptions"
           ],
           "features": [
+            "decisions.register",
             "fraktion.startseite"
           ],
           "steps": [
@@ -1701,6 +1704,10 @@
             {
               "id": "kennzahlen",
               "label": "Kennzahlen ohne zweite Engine"
+            },
+            {
+              "id": "beschlussregister",
+              "label": "Vollständige Registerprojektion und Umsetzung"
             }
           ]
         }
@@ -1992,6 +1999,7 @@
             "decisions.outcome-rules",
             "decisions.participants",
             "decisions.phase-model",
+            "decisions.register",
             "decisions.remind",
             "decisions.result-summary",
             "decisions.search-pagination",

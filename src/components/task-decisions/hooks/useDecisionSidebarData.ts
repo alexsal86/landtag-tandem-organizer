@@ -82,7 +82,17 @@ export function useDecisionSidebarData(decisions: DecisionForSidebar[], currentU
         .select("user_id, display_name, badge_color, avatar_url")
         .in("user_id", userIds);
 
-      const profileMap = new Map<string, SidebarProfile>((profiles ?? []).map((profile: Record<string, any>) => [profile.user_id, profile]));
+      const profileMap = new Map<string, SidebarProfile>();
+      for (const profile of profiles ?? []) {
+        if (profile.user_id) {
+          profileMap.set(profile.user_id, {
+            user_id: profile.user_id,
+            display_name: profile.display_name ?? null,
+            badge_color: profile.badge_color ?? null,
+            avatar_url: profile.avatar_url ?? null,
+          });
+        }
+      }
 
       setRecentDiscussionActivities(
         comments.map((comment: Record<string, any>) => ({

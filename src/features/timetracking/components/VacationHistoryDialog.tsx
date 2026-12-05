@@ -17,7 +17,6 @@ interface VacationHistoryEntry {
   total_taken: number | null;
   carry_over_to_next: number | null;
   expired_days: number | null;
-  notes: string | null;
 }
 
 interface VacationHistoryDialogProps {

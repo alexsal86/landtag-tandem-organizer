@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DecisionOverview } from "@/components/task-decisions/DecisionOverview";
+import { Beschlussregister } from "./Beschlussregister";
 import { MyWorkTasksTab } from "@/components/my-work/MyWorkTasksTab";
 import { KnowledgeWorkspace } from "@/features/knowledge";
 import { LawCatalog } from "@/features/knowledge/laws/components/LawCatalog";
@@ -141,7 +141,7 @@ export function FraktionWorkspace() {
 
         <TabsContent value="entscheidungen" className="mt-0">
           {decisions.allowed
-            ? <DecisionOverview />
+            ? <Beschlussregister />
             : <AccessNotice>Für Entscheidungen fehlt die ausdrückliche Fraktionsfreigabe.</AccessNotice>}
         </TabsContent>
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { loadDecisionPage, loadFraktionDecisionVersions } from "@/features/decisions/api";
+import { loadDecisionStartOverview } from "@/features/decisions/api";
 import { useActionPermission } from "@/hooks/useActionPermission";
 import { useAuth } from "@/hooks/useAuth";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
@@ -40,31 +40,11 @@ export function useFraktionStartseite() {
   const beraterPerm = useActionPermission("fraktion.berater.read");
   const kreisePerm = useActionPermission("fraktion.arbeitskreise.read");
 
+  // Vollständige serverseitige Projektion statt der früheren 50-Zeilen-Abfrage.
   const register = useQuery({
     queryKey: ["fraktion-startseite-register", tenantId, user?.id],
     enabled: Boolean(tenantId && user?.id && decisionsPerm.allowed),
-    queryFn: async (): Promise<RegisterEintrag[]> => {
-      const page = await loadDecisionPage({ tenantId, bucket: "open", limit: 50 });
-      const versions = await loadFraktionDecisionVersions(
-        page.decisions.map((decision) => decision.id),
-        { tenantId },
-      );
-      const kinds = new Map(versions.map((version) => [version.decisionId, version.kind]));
-      return page.decisions.map((decision) => ({
-        id: decision.id,
-        title: decision.title,
-        status: decision.status,
-        procedure_kind: kinds.get(decision.id),
-        response_deadline: decision.response_deadline,
-        isParticipant: decision.isParticipant,
-        hasResponded: decision.hasResponded,
-        priority: decision.priority,
-        task: decision.task,
-        decided_at: decision.decided_at,
-        followUpPending: decision.followUpPending,
-        followUpFailed: decision.followUpFailed,
-      }));
-    },
+    queryFn: () => loadDecisionStartOverview({ tenantId: tenantId! }),
   });
 
   const vorgaenge = useQuery({
@@ -79,7 +59,20 @@ export function useFraktionStartseite() {
     queryFn: () => fetchArbeitskreisUebersicht(tenantId!),
   });
 
-  const decisions = register.data ?? [];
+  const decisions: RegisterEintrag[] = (register.data?.laufende ?? []).map((decision) => ({
+    id: decision.id,
+    title: decision.title,
+    status: decision.status,
+    procedure_kind: decision.verfahrensart ?? undefined,
+    response_deadline: decision.response_deadline,
+    isParticipant: decision.is_participant,
+    hasResponded: decision.has_responded,
+    priority: decision.priority,
+    task: decision.task,
+    decided_at: decision.decided_at,
+    followUpPending: decision.follow_up_pending,
+    followUpFailed: decision.follow_up_failed,
+  }));
   const vorhaben = vorgaenge.data ?? [];
   const arbeitskreise = uebersicht.data?.arbeitskreise ?? [];
 
@@ -109,6 +102,13 @@ export function useFraktionStartseite() {
       decisions,
       vorgaenge: vorhaben,
       uebersicht: uebersicht.data,
+      entscheidungen: register.data?.kennzahlen
+        ? {
+            mitzeichnungen: register.data.kennzahlen.mitzeichnungen,
+            beschluesse: register.data.kennzahlen.beschluesse,
+            folgeaufgaben: register.data.kennzahlen.folgeaufgaben,
+          }
+        : undefined,
     }),
     isLoading: register.isLoading || vorgaenge.isLoading || uebersicht.isLoading,
     error: register.isError || vorgaenge.isError || uebersicht.isError,

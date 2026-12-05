@@ -9,7 +9,7 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
 - Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **6**, davon ohne Ausnahme: **0**
+- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -1437,3 +1437,8 @@ Ausnahmen liegen versioniert in `src/features/feature-catalog/exceptions.json`; 
 | rpc | `storage_folder_uuid` | Technische UUID-Hilfsfunktion aus dem generierten Schema. Im Repository ist kein fachlicher Client-Aufruf belegt. |
 | rpc | `law_provision_notes_guard_published_version` | Triggerfunktion auf law_provision_notes; sie verhindert Notizen an unveröffentlichten Fassungen und ist kein aufrufbarer Endpunkt. Geprüft in scripts/test-legal-security-hardening.mjs. |
 | rpc | `private.law_fraktion_note_context` | Interner Resolver für den Fraktions-Fachvermerk; löst Fraktion, verknüpftes Büro und Schreibrolle serverseitig auf. Kein öffentlicher Endpunkt, sondern ausschließlich von den drei Fach-RPCs aufgerufen. |
+| rpc | `private.beschlussregister_allowed` | Interner Freigabehelfer des Beschlussregisters; prüft Freischaltung, Mitgliedschaft und Mandantenkontext serverseitig. Kein aufrufbarer Endpunkt, sondern von den Register-RPCs verwendet. |
+| rpc | `private.beschlussregister_filter` | Interner Filtervalidator des Beschlussregisters; normalisiert und prüft die Filter-Whitelist. Wird ausschließlich von get_fraktion_decision_register aufgerufen. |
+| rpc | `private.beschlussregister_item` | Interne Projektion eines Registereintrags; setzt Fassung, Runden, Zuständigkeiten, Veröffentlichungen, Folgeaufgaben und Umsetzung zusammen. Kein öffentlicher Endpunkt. |
+| rpc | `private.beschlussregister_rows` | Interne Zeilenquelle für Zählungen und Keyset-Pagination des Registers; wendet Suche, Filter und Zugriffsprüfung an. Wird nur von get_fraktion_decision_register aufgerufen. |
+| rpc | `private.beschlussveroeffentlichungen` | Interne Projektion der veröffentlichten Beschlusszusammenfassungen über Beratungsvorgang und Austauschpaket. Wird ausschließlich von den Registerfunktionen aufgerufen; das Paket besitzt keine decision_id. |

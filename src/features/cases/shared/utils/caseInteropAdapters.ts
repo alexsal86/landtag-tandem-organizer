@@ -1,29 +1,30 @@
 import type { CaseItemFormData } from "@/features/cases/items/hooks/useCaseItems";
+import type { Database } from "@/integrations/supabase/types";
+import { toJson } from "@/components/administration/jsonValue";
 
 type PostgrestError = { message: string; details?: string; hint?: string; code?: string };
 type CaseFile = Record<string, unknown>;
 type CaseFileTask = Record<string, unknown>;
 
-export type CaseItemUpdatePayload = Partial<CaseItemFormData> & {
-  intake_payload: CaseItemFormData["intake_payload"] | null;
-};
-
-export type CaseItemInteractionInsertPayload = Readonly<Record<string, unknown>> & {
-  created_by: string;
-};
+export type CaseItemUpdatePayload = Database["public"]["Tables"]["case_items"]["Update"];
+export type CaseItemInteractionInsertPayload = Database["public"]["Tables"]["case_item_interactions"]["Insert"];
 
 const toRecord = (value: unknown): Record<string, unknown> | null => {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 };
 
 export const buildCaseItemUpdatePayload = (data: Partial<CaseItemFormData>): CaseItemUpdatePayload => {
-  return { ...data, intake_payload: data.intake_payload ?? null };
+  const { topic_ids: _topicIds, intake_payload, ...fields } = data;
+  return {
+    ...fields,
+    ...(intake_payload !== undefined ? { intake_payload: toJson(intake_payload) } : {}),
+  };
 };
 
 export const buildCaseItemInteractionInsertPayload = (
-  interaction: Readonly<Record<string, unknown>>,
+  interaction: Omit<CaseItemInteractionInsertPayload, "created_by">,
   createdBy: string,
-): ReadonlyArray<CaseItemInteractionInsertPayload> => {
+): CaseItemInteractionInsertPayload[] => {
   return [{ ...interaction, created_by: createdBy }];
 };
 

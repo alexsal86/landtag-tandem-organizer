@@ -11,7 +11,7 @@ Stand 3. Dezember 2026
 | `src/components/emails/EmailComposer.tsx` | 202 | `sanitizeRichHtml(...)` |
 | `src/components/emails/EmailHistory.tsx` | 576 | `sanitizeRichHtml(...)` |
 | `src/components/letter-templates/TemplateGrid.tsx` | 65 | `sanitizeRichHtml(...)` |
-| `src/components/letters/ArchivedLetterDetails.tsx` | 233 | `sanitizeRichHtml(...)` |
+| `src/components/letters/ArchivedLetterDetails.tsx` | 235 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 531 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 613 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 671 | `sanitizeRichHtml(...)` |

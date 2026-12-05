@@ -42,7 +42,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | 9 | 6 | — |
 | `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | 5 | 8 | — |
 | `fraktion-fachvermerke` | Strukturierte Fachvermerke der Fraktion | 6 | 6 | — |
-| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | 3 | 5 | — |
+| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | 5 | 5 | — |
 
 ## Selbsttest-Schritte
 
@@ -59,6 +59,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `fraktion-startseite` | `registerauswahl` | Mitzeichnungen, Beschlüsse und Folgeaufgaben | logic | — |
 | `fraktion-startseite` | `arbeitskreise-und-wiedervorlagen` | Fristen, Zuständigkeiten und Wiedervorlagen | logic | — |
 | `fraktion-startseite` | `kennzahlen` | Kennzahlen ohne zweite Engine | logic | — |
+| `fraktion-startseite` | `beschlussregister` | Vollständige Registerprojektion und Umsetzung | logic | — |
 
 ## Deklarierter Prüfumfang
 

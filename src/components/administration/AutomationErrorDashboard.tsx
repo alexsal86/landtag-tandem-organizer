@@ -67,8 +67,14 @@ export function AutomationErrorDashboard({ onRetrigger }: AutomationErrorDashboa
     }
 
     setFailedRuns(
-      (runs || []).map((r: { rule_id: string; [k: string]: unknown }) => ({
-        ...r,
+      (runs || []).map((r) => ({
+        id: r.id,
+        rule_id: r.rule_id,
+        error_message: r.error_message,
+        started_at: r.started_at,
+        finished_at: r.finished_at,
+        retry_count: r.retry_count,
+        max_retries: r.max_retries,
         rule_name: ruleMap[r.rule_id] || r.rule_id.slice(0, 8) + "…",
       }))
     );

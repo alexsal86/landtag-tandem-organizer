@@ -15,14 +15,20 @@ import { Users, Plus, Mail, Send, Check, X, AlertCircle, Clock, Bell, MessageSqu
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
 import { useTenant } from '@/hooks/useTenant';
 import { ContactSelector } from '@/features/contacts/components/ContactSelector';
 import { debugConsole } from '@/utils/debugConsole';
 import { notify } from "@/lib/notify";
 
+type JsonObject = { [key: string]: Json | undefined };
+
+const isJsonObject = (value: Json): value is JsonObject =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 interface EventRSVP {
   id: string;
-  email: string;
+  email: string | null;
   name: string;
   status: string;
   comment?: string | null;
@@ -32,7 +38,7 @@ interface EventRSVP {
   invitation_sent: boolean;
   reminder_sent_at?: string | null;
   reminder_count: number;
-  notes_sent: ReadonlyArray<Record<string, unknown>>;
+  notes_sent: ReadonlyArray<JsonObject>;
   custom_message?: string | null;
   created_at?: string | null;
 }
@@ -175,15 +181,25 @@ export const EventRSVPManager = ({ eventPlanningId, eventTitle }: EventRSVPManag
 
       if (error) throw error;
 
-      const nextRsvps = (data || []).map((r: Record<string, any>) => ({
-        ...r,
+      const nextRsvps: EventRSVP[] = (data || []).map((r) => ({
+        id: r.id,
+        email: r.email,
+        name: r.name ?? '',
+        status: r.status,
+        comment: r.comment,
+        responded_at: r.responded_at,
+        invited_at: r.invited_at,
+        token: r.token,
         invitation_sent: r.invitation_sent ?? false,
+        reminder_sent_at: r.reminder_sent_at,
         reminder_count: r.reminder_count ?? 0,
-        notes_sent: (Array.isArray(r.notes_sent) ? r.notes_sent : []) as ReadonlyArray<Record<string, unknown>>,
+        notes_sent: Array.isArray(r.notes_sent) ? r.notes_sent.filter(isJsonObject) : [],
+        custom_message: r.custom_message,
+        created_at: r.created_at,
       }));
 
       setRsvps(nextRsvps);
-      await loadPublicLinks(nextRsvps.map((r: Record<string, any>) => r.id));
+      await loadPublicLinks(nextRsvps.map((r) => r.id));
     } catch (error) {
       debugConsole.error('Error loading RSVPs:', error);
     } finally {
@@ -311,13 +327,23 @@ export const EventRSVPManager = ({ eventPlanningId, eventTitle }: EventRSVPManag
     if (pendingInvites.length === 0) return;
     setSending(true);
     try {
-      const rsvpData = pendingInvites.map((p) => ({
+      const tenantId = currentTenant?.id;
+      if (!tenantId) {
+        notify.error('Fehler', { description: 'Der Mandant der Veranstaltung fehlt.' });
+        return;
+      }
+      const rsvpData = pendingInvites.flatMap((p) => p.email ? ({
         event_planning_id: eventPlanningId,
         email: p.email,
         name: p.name,
-        tenant_id: currentTenant?.id,
+        tenant_id: tenantId,
         invitation_sent: false,
-      }));
+      }) : []);
+
+      if (rsvpData.length === 0) {
+        notify.error('Fehler', { description: 'Für die ausgewählten Gäste ist keine E-Mail-Adresse hinterlegt.' });
+        return;
+      }
 
       const { error: insertError } = await supabase.from('event_rsvps').insert(rsvpData);
       if (insertError) throw insertError;
@@ -344,13 +370,24 @@ export const EventRSVPManager = ({ eventPlanningId, eventTitle }: EventRSVPManag
       if (!idsToSend) {
         if (pendingInvites.length === 0) return;
 
-        const rsvpData = pendingInvites.map((p) => ({
+        const tenantId = currentTenant?.id;
+        if (!tenantId) {
+          notify.error('Fehler', { description: 'Der Mandant der Veranstaltung fehlt.' });
+          return;
+        }
+
+        const rsvpData = pendingInvites.flatMap((p) => p.email ? ({
           event_planning_id: eventPlanningId,
           email: p.email,
           name: p.name,
-          tenant_id: currentTenant?.id,
+          tenant_id: tenantId,
           invitation_sent: false,
-        }));
+        }) : []);
+
+        if (rsvpData.length === 0) {
+          notify.error('Fehler', { description: 'Für die ausgewählten Gäste ist keine E-Mail-Adresse hinterlegt.' });
+          return;
+        }
 
         const { data: insertedRsvps, error: insertError } = await supabase.from('event_rsvps').insert(rsvpData).select();
         if (insertError) throw insertError;

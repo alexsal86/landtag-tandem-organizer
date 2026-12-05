@@ -1950,6 +1950,69 @@
         "JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.",
         "Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen."
       ]
+    },
+    {
+      "id": "decisions.register",
+      "subarea": "Beschlussregister",
+      "name": "Parlamentarisches Beschlussregister",
+      "description": "Zeigt laufende und abgeschlossene Beschlüsse mit Ergebnis, verbindlicher Fassung, Rundenhistorie, Zuständigkeiten, Veröffentlichungen und Folgeaufgaben. Suche, Filter und Keyset-Pagination liegen serverseitig; die Fraktionsstartseite nutzt eine vollständige Projektion statt einer 50-Zeilen-Grenze. Eine veröffentlichte Beschlusszusammenfassung kann ausdrücklich und idempotent als lokale Büroaufgabe übernommen werden; der Bearbeitungsstand wird nicht automatisch an die Fraktion zurückgemeldet.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "supabase/migrations/20261204009400_fraktion_beschlussregister.sql",
+        "scripts/test-fraktion-register.mjs",
+        "src/features/selftest/scenarios/fraktion-startseite.ts",
+        "src/features/fraktion/registerModel.ts",
+        "src/features/fraktion/Beschlussregister.tsx",
+        "docs/fraktion-beschlussregister.md"
+      ],
+      "routes": [],
+      "components": [
+        "src/features/fraktion/Beschlussregister.tsx",
+        "src/features/exchange/ExchangeWorkspace.tsx"
+      ],
+      "hooks": [
+        "src/features/fraktion/startseite/useFraktionStartseite.ts"
+      ],
+      "rpcs": [
+        "get_fraktion_decision_register",
+        "get_fraktion_decision_start_overview",
+        "fraktion_decision_umsetzung_save",
+        "adopt_fraktion_decision_task",
+        "list_fraktion_decision_adoptions"
+      ],
+      "tables": [
+        "task_decisions",
+        "fraktion_berater_vorgaenge",
+        "fraktion_berater_runden",
+        "fraktion_arbeitskreis_verknuepfungen",
+        "fraktion_arbeitskreis_zustaendigkeiten",
+        "fraktion_exchange_packages",
+        "decision_follow_up_jobs",
+        "decision_follow_up_effects",
+        "fraktion_decision_umsetzung",
+        "fraktion_decision_task_adoptions",
+        "tasks"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "scenarios": [
+        "fraktion-startseite",
+        "decision-lifecycle"
+      ],
+      "docs": [
+        "docs/fraktion-beschlussregister.md",
+        "docs/fraktion-decisions.md"
+      ]
     }
   ]
 }

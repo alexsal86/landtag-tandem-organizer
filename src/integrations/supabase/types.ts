@@ -943,6 +943,42 @@ export type Database = {
           },
         ]
       }
+      appointment_preparation_history: {
+        Row: {
+          actor_id: string | null
+          changed_at: string
+          changed_fields: string[]
+          id: string
+          preparation_id: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          changed_at?: string
+          changed_fields: string[]
+          id?: string
+          preparation_id: string
+          tenant_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          changed_at?: string
+          changed_fields?: string[]
+          id?: string
+          preparation_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_preparation_history_preparation_id_fkey"
+            columns: ["preparation_id"]
+            isOneToOne: false
+            referencedRelation: "appointment_preparations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointment_preparation_templates: {
         Row: {
           created_at: string
@@ -3965,6 +4001,8 @@ export type Database = {
       }
       contacts: {
         Row: {
+          industry: string | null
+          main_contact_person: string | null
           address: string | null
           archive_reason: string | null
           archived_at: string | null
@@ -4064,6 +4102,8 @@ export type Database = {
         }
         ComputedFields: "contacts_secured"
         Insert: {
+          industry?: string | null
+          main_contact_person?: string | null
           address?: string | null
           archive_reason?: string | null
           archived_at?: string | null
@@ -4113,6 +4153,8 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          industry?: string | null
+          main_contact_person?: string | null
           address?: string | null
           archive_reason?: string | null
           archived_at?: string | null
@@ -4515,6 +4557,7 @@ export type Database = {
           id: string
           instruction: string
           introduction: string
+          details_block_template: string
           question_prompt: string
           signature: string
           subject: string
@@ -4529,6 +4572,7 @@ export type Database = {
           id?: string
           instruction?: string
           introduction?: string
+          details_block_template?: string
           question_prompt?: string
           signature?: string
           subject?: string
@@ -4542,6 +4586,7 @@ export type Database = {
           id?: string
           instruction?: string
           introduction?: string
+          details_block_template?: string
           question_prompt?: string
           signature?: string
           subject?: string
@@ -21389,6 +21434,140 @@ export type Database = {
           },
         ]
       }
+      fraktion_decision_task_adoptions: {
+        Row: {
+          adopted_at: string
+          adopted_by: string
+          decision_id: string
+          decision_tenant_id: string
+          id: string
+          idempotency_key: string
+          package_id: string
+          task_id: string
+          tenant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          adopted_at?: string
+          adopted_by: string
+          decision_id: string
+          decision_tenant_id: string
+          id?: string
+          idempotency_key: string
+          package_id: string
+          task_id: string
+          tenant_id: string
+        }
+        Update: {
+          adopted_at?: string
+          adopted_by?: string
+          decision_id?: string
+          decision_tenant_id?: string
+          id?: string
+          idempotency_key?: string
+          package_id?: string
+          task_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_decision_tenant_id_fkey"
+            columns: ["decision_tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "fraktion_exchange_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: true
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_task_adoptions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fraktion_decision_umsetzung: {
+        Row: {
+          bezeichnung: string
+          created_at: string
+          created_by: string
+          decision_id: string
+          erledigt_am: string | null
+          faellig_am: string | null
+          id: string
+          notiz: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+          verantwortlich_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bezeichnung: string
+          created_at?: string
+          created_by: string
+          decision_id: string
+          erledigt_am?: string | null
+          faellig_am?: string | null
+          id?: string
+          notiz?: string | null
+          status?: string
+          tenant_id: string
+          updated_at?: string
+          verantwortlich_user_id?: string | null
+        }
+        Update: {
+          bezeichnung?: string
+          created_at?: string
+          created_by?: string
+          decision_id?: string
+          erledigt_am?: string | null
+          faellig_am?: string | null
+          id?: string
+          notiz?: string | null
+          status?: string
+          tenant_id?: string
+          updated_at?: string
+          verantwortlich_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fraktion_decision_umsetzung_decision_id_fkey"
+            columns: ["decision_id"]
+            isOneToOne: false
+            referencedRelation: "task_decisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fraktion_decision_umsetzung_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fraktion_exchange_audit: {
         Row: {
           action: string
@@ -27875,6 +28054,26 @@ export type Database = {
           user_id: string
         }[]
       }
+      adopt_fraktion_decision_task: {
+        Args: { _faellig_am?: string; _idempotency_key: string; _package_id: string; _tenant_id: string }
+        Returns: Json
+      }
+      fraktion_decision_umsetzung_save: {
+        Args: { _bezeichnung: string; _decision_id: string; _faellig_am?: string; _id?: string; _notiz?: string; _status?: string; _tenant_id: string; _verantwortlich_user_id?: string }
+        Returns: string
+      }
+      get_fraktion_decision_register: {
+        Args: { p_bereich?: string; p_cursor?: string; p_filter?: Json; p_limit?: number; p_search?: string; p_tenant_id: string }
+        Returns: Json
+      }
+      get_fraktion_decision_start_overview: {
+        Args: { p_tenant_id: string }
+        Returns: Json
+      }
+      list_fraktion_decision_adoptions: {
+        Args: { _decision_ids?: string[]; _tenant_id: string }
+        Returns: Json
+      }
       get_fraktion_decision_versions: {
         Args: { p_tenant_id: string; p_decision_ids?: string[] }
         Returns: {
@@ -28655,9 +28854,9 @@ export type Database = {
           p_description: string
           p_ends_at: string
           p_frequency: string
-          p_id: string
+          p_id: string | null
           p_location: string
-          p_repeat_until: string
+          p_repeat_until: string | null
           p_starts_at: string
           p_tenant_id: string
           p_title: string
@@ -28707,7 +28906,7 @@ export type Database = {
       save_team_question: {
         Args: {
           p_active: boolean
-          p_id: string
+          p_id: string | null
           p_question: string
           p_tenant: string
         }
@@ -28715,9 +28914,9 @@ export type Database = {
       }
       save_team_ritual_profile: {
         Args: {
-          p_birth_year: number
-          p_birthday: string
-          p_joined_on: string
+          p_birth_year: number | null
+          p_birthday: string | null
+          p_joined_on: string | null
           p_opted_in: boolean
           p_show_events: boolean
           p_tenant: string

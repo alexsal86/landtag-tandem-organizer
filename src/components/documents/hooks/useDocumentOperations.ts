@@ -356,7 +356,7 @@ export function useDocumentOperations({
     try {
       const { error } = await supabase
         .from("letters")
-        .update({ status: "draft", archived_at: null, archived_by: null })
+        .update({ status: "draft", archived_document_id: null })
         .eq("id", letterId);
       if (error) throw error;
       notify.success("Brief wiederhergestellt");

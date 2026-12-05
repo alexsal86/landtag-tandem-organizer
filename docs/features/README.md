@@ -8,15 +8,15 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kennzahl | Wert |
 |---|---:|
-| Erfasste Funktionen | 335 |
+| Erfasste Funktionen | 336 |
 | Funktionsbereiche | 18 |
-| Unterbereiche | 131 |
-| Implementiert | 326 |
+| Unterbereiche | 132 |
+| Implementiert | 327 |
 | Teilweise implementiert | 1 |
 | Deaktiviert | 1 |
 | Potenziell verwaist | 0 |
 | Prüfkandidaten (offene Punkte) | 64 |
-| Funktionen mit Selbsttest | 207 |
+| Funktionen mit Selbsttest | 208 |
 | Funktionen mit Unit-Test | 108 |
 | Funktionen mit Integrationstest | 27 |
 | Funktionen mit Browser-Test | 4 |
@@ -25,7 +25,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen ohne Dokumentationsverweis | 180 |
 | Funktionen mit bekannten Einschränkungen | 161 |
 | Nicht nachweisbar eingebundene Funktionen | 3 |
-| Technische Zuordnungen | 2208 |
+| Technische Zuordnungen | 2216 |
 
 ## Funktionsbereiche
 
@@ -35,7 +35,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | [Aufgaben & Stafette](./aufgaben.md) | 13 | 21 | 20 | 3 | 12 |
 | [Automatisierung & Workflows](./automation.md) | 8 | 15 | 15 | 9 | 8 |
 | [Dokumente, Briefe & Annotationen](./dokumente.md) | 3 | 18 | 18 | 2 | 14 |
-| [Entscheidungen](./entscheidungen.md) | 18 | 36 | 35 | 1 | 5 |
+| [Entscheidungen](./entscheidungen.md) | 19 | 37 | 36 | 1 | 5 |
 | [Externe Schnittstellen](./schnittstellen.md) | 7 | 10 | 10 | 6 | 5 |
 | [Fachlicher Austausch](./austausch.md) | 1 | 1 | 1 | 0 | 0 |
 | [Fraktionsarbeitsplatz](./fraktion.md) | 4 | 4 | 4 | 0 | 0 |
@@ -54,7 +54,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Kategorie | Funktionen |
 |---|---:|
-| fachlich | 231 |
+| fachlich | 232 |
 | administrativ | 32 |
 | automatisiert | 22 |
 | integration | 27 |
@@ -65,7 +65,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Status | Funktionen |
 |---|---:|
-| implementiert | 326 |
+| implementiert | 327 |
 | teilweise | 1 |
 | deaktiviert | 1 |
 | verwaist | 0 |
@@ -79,7 +79,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 |---|---:|
 | UI | 170 |
 | systemseitig | 42 |
-| rollenabhängig | 115 |
+| rollenabhängig | 116 |
 | Feature Flag | 1 |
 | ohne Einbindung | 3 |
 | ungeprüft | 0 |
@@ -89,7 +89,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 | Abdeckung | Funktionen |
 |---|---:|
-| Selbsttest | 180 |
+| Selbsttest | 181 |
 | Unit-Test | 49 |
 | Integrationstest | 6 |
 | Browser-Test | 0 |

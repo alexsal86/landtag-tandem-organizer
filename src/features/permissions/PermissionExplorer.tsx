@@ -133,7 +133,7 @@ async function loadExplanation(
     _actions: question.actions,
     _features: question.features,
     _fields: question.fields as unknown as Json,
-    _simulate_role: simulateRole,
+    _simulate_role: simulateRole ?? undefined,
   });
   if (error) throw error;
   return parsePermissionExplanation(data, question);

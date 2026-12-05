@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import { toJson, toJsonObject } from "@/components/administration/jsonValue";
 import type { MyWorkTask } from "@/hooks/useMyWorkTasksData";
+import type { Database } from "@/integrations/supabase/types";
 import { notify } from "@/lib/notify";
 import { EmptyState } from "@/components/ui-patterns";
 import { Command as CommandIcon, Gauge, Inbox, ListChecks, ListTodo } from "lucide-react";
@@ -240,13 +241,13 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
 
   const save = async (task: MyWorkTask, patch: TaskPatch) => {
     const { note } = patch;
-    const fields: Partial<MyWorkTask> = {};
+    const fields: Database["public"]["Tables"]["tasks"]["Update"] = {};
     if ("stafette_resume_on" in patch) fields.stafette_resume_on = patch.stafette_resume_on;
     if ("ball_accepted_at" in patch) fields.ball_accepted_at = patch.ball_accepted_at;
     if ("priority" in patch) fields.priority = patch.priority;
     if ("due_date" in patch) fields.due_date = patch.due_date;
     if ("description" in patch) fields.description = patch.description;
-    if ("ball_owner" in patch) fields.ball_owner = patch.ball_owner;
+    if ("ball_owner" in patch && patch.ball_owner) fields.ball_owner = patch.ball_owner;
     const externalLabel = patch.ball_owner && patch.ball_owner !== "external" ? null : patch.ball_external_label;
     if (externalLabel !== undefined && externalLabel !== (task.ball_external_label ?? null)) {
       fields.ball_external_label = externalLabel;
@@ -256,7 +257,7 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     if ("next_action_due" in patch) fields.next_action_due = patch.next_action_due;
     if ("reminder_at" in patch) fields.reminder_at = patch.reminder_at;
     if ("reminder_note" in patch) fields.reminder_note = patch.reminder_note;
-    if ("checklist" in patch) fields.checklist = patch.checklist;
+    if ("checklist" in patch && patch.checklist) fields.checklist = toJsonObject(patch.checklist);
     const after = { ...task, ...fields };
     const events: StafetteEvent[] = stafetteEvents(task, after, { actorName: nameOf(userId), nameOf: (id) => nameOf(id) });
     if ("checklist" in patch) {
@@ -268,10 +269,10 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
     const timeline = [...parseTaskTimeline(task.timeline), ...events];
     const { checklist, ...rest } = fields;
     const handover = "ball_owner" in fields || "ball_assignee_id" in fields || "ball_accepted_at" in fields;
-    const update = {
+    const update: Database["public"]["Tables"]["tasks"]["Update"] = {
       ...rest,
-      ...(checklist !== undefined ? { checklist: checklist as Json } : {}),
-      ...(!handover && events.length ? { timeline: timeline as unknown as Json } : {}),
+      ...(checklist !== undefined ? { checklist: toJsonObject(checklist) } : {}),
+      ...(!handover && events.length ? { timeline: toJsonObject(timeline) } : {}),
     };
     setLocal((l) => ({ ...l, [task.id]: { ...l[task.id], ...fields, timeline } }));
     const request = supabase.from("tasks").update(update).eq("id", task.id);
@@ -449,7 +450,7 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
                 onSave={async (p) => { await save(selected, p); }}
                 onComplete={async () => {
                   const evts = stafetteEvents(selected, { ...selected, status: "completed" }, { actorName: nameOf(userId) });
-                  const { error } = await supabase.from("tasks").update({ timeline: [...parseTaskTimeline(selected.timeline), ...evts] as unknown as Json }).eq("id", selected.id);
+                  const { error } = await supabase.from("tasks").update({ timeline: toJsonObject([...parseTaskTimeline(selected.timeline), ...evts]) }).eq("id", selected.id);
                   if (error) {
                     notify.warning("Abschluss gespeichert, Verlaufseintrag fehlt", {
                       description: "Die Aufgabe wurde abgeschlossen, der Verlaufseintrag fehlt aber. Öffnen Sie die Aufgabe erneut, um den Eintrag zu ergänzen.",

@@ -53,7 +53,17 @@ export function useSocialCampaigns() {
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      setCampaigns((data || []).map((row: Record<string, any>) => ({ ...row, status: normalizeStatus(row.status) })));
+      setCampaigns((data ?? []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        objective: row.objective,
+        target_audience: row.target_audience,
+        message_house: row.message_house,
+        start_date: row.start_date,
+        end_date: row.end_date,
+        owner_id: row.owner_id,
+        status: normalizeStatus(row.status),
+      })));
     } catch (error) {
       console.error("Error loading social campaigns:", getErrorMessage(error), error);
       setCampaigns([]);

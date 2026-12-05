@@ -256,12 +256,18 @@ function AutomationRulesContent({ view, onShowHistory }: { view: "rules" | "hist
     });
   }, [runs, runStatusFilter, runModuleFilter, runOwnerFilter, runRuleFilter, runTimeFilter]);
 
-  const runModules = useMemo(
-    () => Array.from(new Set(runs.map((run: { result_payload?: { module?: string; owner_id?: string }; input_payload?: { module?: string; owner_id?: string } }) => String(run.result_payload?.module ?? run.input_payload?.module ?? "unknown")))) as string[],
+  const runModules = useMemo<string[]>(
+    () => Array.from(new Set(runs.map((run) => {
+      const module = run.result_payload?.module ?? run.input_payload?.module;
+      return typeof module === "string" ? module : "unknown";
+    }))),
     [runs],
   );
-  const runOwners = useMemo(
-    () => Array.from(new Set(runs.map((run: { result_payload?: { owner_id?: string }; input_payload?: { owner_id?: string } }) => String(run.result_payload?.owner_id ?? run.input_payload?.owner_id ?? "unassigned")))) as string[],
+  const runOwners = useMemo<string[]>(
+    () => Array.from(new Set(runs.map((run) => {
+      const owner = run.result_payload?.owner_id ?? run.input_payload?.owner_id;
+      return typeof owner === "string" ? owner : "unassigned";
+    }))),
     [runs],
   );
 

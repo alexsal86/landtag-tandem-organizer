@@ -201,8 +201,8 @@ export function ConfigurableTypeSettings({
           _table: tableName,
           _id: editingItem.id,
           _label: editingItem.label,
-          _color: hasColor ? editingItem.color : null,
-          _icon: hasIcon ? (editingItem.icon ?? null) : null,
+          _color: hasColor ? editingItem.color : undefined,
+          _icon: hasIcon ? editingItem.icon ?? undefined : undefined,
           _set_color: hasColor,
           _set_icon: hasIcon,
         });

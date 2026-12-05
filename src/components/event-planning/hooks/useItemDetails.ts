@@ -107,9 +107,9 @@ export function useItemDetails({
 
   const loadItemSubtasks = async (itemId: string) => {
     try {
-      const { data, error } = await supabase.from('planning_item_subtasks').select('id, planning_item_id, title, is_completed, order_index, created_at').eq('planning_item_id', itemId).order('order_index', { ascending: true });
+      const { data, error } = await supabase.from('planning_item_subtasks').select('id, planning_item_id, user_id, description, assigned_to, due_date, is_completed, order_index, created_at, updated_at, result_text, completed_at').eq('planning_item_id', itemId).order('order_index', { ascending: true });
       if (error) throw error;
-      setItemSubtasks(prev => ({ ...prev, [itemId]: (data || []) as PlanningSubtask[] }));
+      setItemSubtasks(prev => ({ ...prev, [itemId]: data || [] }));
     } catch (error) { handleAppError(error, { context: 'loadItemSubtasks' }); }
   };
 

@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 431,
-    "scenario": 172,
+    "total": 433,
+    "scenario": 174,
     "deferred": 117,
     "excluded": 142,
     "missing": 0,
@@ -1604,7 +1604,9 @@
       "touches": [
         "task_decisions",
         "fraktion_arbeitskreise",
-        "task_decision_participants"
+        "task_decision_participants",
+        "fraktion_decision_umsetzung",
+        "fraktion_decision_task_adoptions"
       ],
       "features": [
         "fraktion"
@@ -4651,6 +4653,22 @@
       "status": "scenario",
       "scenarios": [
         "access-boundaries"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_decision_task_adoptions",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-startseite"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_decision_umsetzung",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-startseite"
       ],
       "exception": null
     },

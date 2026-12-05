@@ -138,12 +138,12 @@ export const useCaseFileTypes = () => {
 
   const updateOrder = async (items: CaseFileType[]) => {
     try {
-      const reorderPayload = items.map((item) => ({ id: item.id, order_index: item.order_index }));
-      const { error } = await supabase
+      const results = await Promise.all(items.map((item) => supabase
         .from('case_file_types')
-        .upsert(reorderPayload as TablesUpdate<"case_file_types">[], { onConflict: 'id' });
-
-      if (error) throw error;
+        .update({ order_index: item.order_index })
+        .eq('id', item.id)));
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw failed.error;
 
       setCaseFileTypes(items);
       return true;

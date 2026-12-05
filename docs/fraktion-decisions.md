@@ -109,6 +109,18 @@ Die bestehende Oberfläche nutzt die zentralen Funktionen in `src/features/decis
 Fraktionsmitgliedschaft und den ausdrücklichen `x-tenant-id`-Kontext; sie
 erweitern keine Schreibrechte.
 
+## Beschlussregister, Umsetzung und Büroübernahme
+
+Die Migration `20261204009400` ergänzt das vollständige Beschlussregister auf den vorhandenen Entscheidungs-, Beratungs-, Arbeitskreis-, Fassungs- und Rundendaten. Details stehen in [fraktion-beschlussregister.md](fraktion-beschlussregister.md).
+
+- `get_fraktion_decision_register` ersetzt die auf 50 offene Entscheidungen begrenzte Registerabfrage: Suche, Filter, serverseitige Keyset-Pagination und vollständige Zählungen für laufende und abgeschlossene Beschlüsse.
+- `get_fraktion_decision_start_overview` liefert der Fraktionsstartseite die vollständige Liste der laufenden Beschlüsse und die serverseitigen Kennzahlen.
+- `fraktion_decision_umsetzung_save` verfolgt Umsetzungsschritte je Beschluss; `fraktion_decision_umsetzung` ist die einzige neue Arbeitsliste.
+- `adopt_fraktion_decision_task` übernimmt eine veröffentlichte Beschlusszusammenfassung ausdrücklich und idempotent als lokale Büroaufgabe. Es gibt keine automatische Rückübermittlung des Bearbeitungsstands.
+- Veröffentlichungen werden ausschließlich über `fraktion_berater_vorgaenge.package_id` gelesen; das Austauschpaket besitzt keine `decision_id`.
+
+Der PGlite-Test `scripts/test-fraktion-register.mjs` prüft diese Pfade mit Stellvertretertabellen; reale JWT-/RLS-Sitzungen, Browserlauf und Realtime bleiben offen.
+
 ## Verbindliche Abnahme vor Freischaltung
 
 - Reale JWT-Sitzungen in Fraktion F sowie Büro A und B, einschließlich Mehrfachmitgliedschaft, Kontextkonflikten und Mitgliedschaftsentzug.

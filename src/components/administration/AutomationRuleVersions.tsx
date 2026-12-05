@@ -86,9 +86,9 @@ export function AutomationRuleVersions({
         description: version.description,
         module: version.module,
         trigger_type: version.trigger_type,
-        trigger_config: version.trigger_config,
-        conditions: version.conditions,
-        actions: version.actions,
+        trigger_config: version.trigger_config ?? {},
+        conditions: version.conditions ?? {},
+        actions: version.actions ?? [],
         enabled: version.enabled,
       })
       .eq("id", ruleId);

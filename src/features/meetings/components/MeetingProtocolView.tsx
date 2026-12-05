@@ -122,6 +122,8 @@ export function MeetingProtocolView({
         .eq("id", meetingId)
         .single();
       if (meetingError) throw meetingError;
+      const tenantId = meetingData.tenant_id;
+      if (!tenantId) throw new Error("Besprechung ohne Mandant.");
 
       // Load agenda items with hierarchy fields
       const { data: agendaData, error: agendaError } = await supabase
@@ -137,7 +139,7 @@ export function MeetingProtocolView({
       const { data: profilesData } = await supabase
         .from("profiles")
         .select("user_id, display_name, avatar_url")
-        .eq("tenant_id", meetingData.tenant_id);
+        .eq("tenant_id", tenantId);
 
       // Load participants
       const { data: participantsData } = await supabase.rpc("get_meeting_protocol_participants", { _meeting_id: meetingId });
@@ -199,7 +201,7 @@ export function MeetingProtocolView({
         const { data: decisionsData, error } = await supabase
           .from("task_decisions")
           .select("id, title, status, response_deadline, meeting_result")
-          .eq("tenant_id", meetingData.tenant_id)
+          .eq("tenant_id", tenantId)
           .in("id", decisionIds);
         if (error) throw error;
         for (const decision of decisionsData ?? [])

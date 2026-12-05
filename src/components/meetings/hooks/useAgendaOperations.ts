@@ -1,6 +1,6 @@
 import { resolveAgendaDrop } from "../agenda-editor/agendaDrop";
 import type { AgendaResult } from "../AgendaResultEditor";
-import type { TablesUpdate } from "@/integrations/supabase/types";
+import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTenant } from "@/hooks/useTenant";
 import { newlyCompletedMeetingCases } from "@/features/cases/items/workflow";
@@ -11,6 +11,87 @@ import type { MeetingsDataReturn } from "./useMeetingsData";
 import type { DropResult } from "@hello-pangea/dnd";
 import { debugConsole } from "@/utils/debugConsole";
 import { toast } from "@/hooks/use-toast";
+
+type AgendaItemUpdate = TablesUpdate<'meeting_agenda_items'>;
+
+const asJson = (value: unknown): Json => {
+  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(asJson);
+  if (typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, asJson(entry)]));
+  }
+  return null;
+};
+
+const asNullableString = (value: unknown): string | null =>
+  typeof value === 'string' ? value : value == null ? null : String(value);
+
+const asNullableNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+const asNullableStringArray = (value: unknown): string[] | null =>
+  Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : null;
+
+const toAgendaItemUpdate = (field: keyof AgendaItem, value: unknown): AgendaItemUpdate => {
+  switch (field) {
+    case 'title':
+      return { title: typeof value === 'string' ? value : String(value ?? '') };
+    case 'description':
+      return { description: asNullableString(value) };
+    case 'assigned_to':
+      return { assigned_to: asNullableStringArray(value) };
+    case 'notes':
+      return { notes: asNullableString(value) };
+    case 'is_completed':
+      return { is_completed: Boolean(value) };
+    case 'is_recurring':
+      return { is_recurring: Boolean(value) };
+    case 'duration_minutes':
+      return { duration_minutes: asNullableNumber(value) };
+    case 'result_text':
+      return { result_text: asNullableString(value) };
+    case 'result_html':
+      return { result_html: asNullableString(value) };
+    case 'order_index':
+      return { order_index: typeof value === 'number' ? value : Number(value ?? 0) };
+    case 'task_id':
+      return { task_id: asNullableString(value) };
+    case 'parent_id':
+      return { parent_id: asNullableString(value) };
+    case 'carry_over_to_next':
+      return { carry_over_to_next: value == null ? null : Boolean(value) };
+    case 'is_optional':
+      return { is_optional: value == null ? null : Boolean(value) };
+    case 'is_visible':
+      return { is_visible: value == null ? null : Boolean(value) };
+    case 'system_type':
+      return { system_type: asNullableString(value) };
+    case 'timer_started_at':
+      return { timer_started_at: asNullableString(value) };
+    case 'actual_minutes':
+      return { actual_minutes: typeof value === 'number' ? value : Number(value ?? 0) };
+    case 'file_path':
+      return { file_path: asNullableString(value) };
+    case 'icon_config':
+      return { icon_config: value == null ? null : asJson(value) };
+    case 'carried_over_from':
+      return { carried_over_from: asNullableString(value) };
+    case 'carryover_notes':
+      return { carryover_notes: asNullableString(value) };
+    case 'original_meeting_date':
+      return { original_meeting_date: asNullableString(value) };
+    case 'original_meeting_title':
+      return { original_meeting_title: asNullableString(value) };
+    case 'source_meeting_id':
+      return { source_meeting_id: asNullableString(value) };
+    case 'meeting_id':
+      return { meeting_id: String(value ?? '') };
+    default:
+      throw new Error(`Feld ${String(field)} kann nicht direkt gespeichert werden.`);
+  }
+};
 
 type AgendaOpsDeps = Pick<MeetingsDataReturn,
   'selectedMeeting' | 'activeMeeting' | 'agendaItems' | 'setAgendaItems' | 'setActiveMeeting' |
@@ -179,7 +260,7 @@ export function useAgendaOperations(deps: AgendaOpsDeps) {
         const persistUpdate = async () => {
           const { error } = await supabase
             .from('meeting_agenda_items')
-            .update({ [field]: dbValue })
+            .update(toAgendaItemUpdate(field, dbValue))
             .eq('id', updated[index].id!);
           if (error) throw error;
         };

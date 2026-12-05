@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 433 Tabellen haben 174 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -36,7 +36,7 @@ Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | fraktion_arbeitskreise, fraktion_arbeitskreis_themen, fraktion_arbeitskreis_mitglieder, fraktion_arbeitskreis_sprecher, fraktion_arbeitskreis_verknuepfungen, fraktion_arbeitskreis_zustaendigkeiten, fraktion_arbeitskreis_fristen, fraktion_arbeitskreis_wiedervorlagen, fraktion_arbeitskreis_audit |
 | `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | fraktion_berater_vorgaenge, fraktion_berater_entwuerfe, fraktion_berater_runden, fraktion_berater_veroeffentlichungen, fraktion_berater_audit |
 | `fraktion-fachvermerke` | Strukturierte Fachvermerke der Fraktion | fraktion_fachvermerke, fraktion_fachvermerk_versionen, fraktion_fachvermerk_quellen, fraktion_fachvermerk_pruefungen, fraktion_fachvermerk_freigaben, fraktion_fachvermerk_uebernahmen |
-| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | task_decisions, fraktion_arbeitskreise, task_decision_participants |
+| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | task_decisions, fraktion_arbeitskreise, task_decision_participants, fraktion_decision_umsetzung, fraktion_decision_task_adoptions |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
@@ -261,6 +261,8 @@ Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `fraktion_berater_veroeffentlichungen` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_berater_vorgaenge` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_buero_links` | Szenario vorhanden | access-boundaries |
+| `fraktion_decision_task_adoptions` | Szenario vorhanden | fraktion-startseite |
+| `fraktion_decision_umsetzung` | Szenario vorhanden | fraktion-startseite |
 | `fraktion_exchange_audit` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_exchange_deliveries` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_exchange_packages` | Ausstehend bis 2027-06-30 | — |

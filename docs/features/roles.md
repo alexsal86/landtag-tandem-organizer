@@ -247,7 +247,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `bueroleitung` — 283 Funktionen
+### `bueroleitung` — 284 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -352,6 +352,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -533,7 +534,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `mitarbeiter` — 244 Funktionen
+### `mitarbeiter` — 245 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -625,6 +626,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -1003,22 +1005,24 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
-### `fraktionsgeschaeftsfuehrer` — 8 Funktionen
+### `fraktionsgeschaeftsfuehrer` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 9 Funktionen
+### `parlamentarischer_berater` — 10 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
@@ -1026,22 +1030,24 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
-### `fraktionsverwaltung` — 8 Funktionen
+### `fraktionsverwaltung` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `fraktionsmitglied` — 8 Funktionen
+### `fraktionsmitglied` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
@@ -1185,6 +1191,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.outcome-rules` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.phase-model` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
+| `decisions.register` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `bueroleitung`, `mitarbeiter` |
 | `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.search-pagination` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |

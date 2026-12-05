@@ -4,24 +4,24 @@ export type ContactSelectableType = 'person' | 'organization';
 
 export interface ContactListItem {
   id: string;
-  user_id?: string;
-  tenant_id?: string;
+  user_id?: string | null;
+  tenant_id?: string | null;
   name: string;
-  organization?: string;
-  email?: string;
-  phone?: string;
+  organization?: string | null;
+  email?: string | null;
+  phone?: string | null;
   contact_type: ContactSelectableType;
-  category?: ContactCategory | string;
+  category?: ContactCategory | string | null;
   avatar_url?: string;
-  is_favorite?: boolean;
+  is_favorite?: boolean | null;
   usage_count?: number;
-  last_used_at?: string;
-  business_street?: string;
-  business_house_number?: string;
-  business_postal_code?: string;
-  business_city?: string;
-  business_country?: string;
-  address?: string;
+  last_used_at?: string | null;
+  business_street?: string | null;
+  business_house_number?: string | null;
+  business_postal_code?: string | null;
+  business_city?: string | null;
+  business_country?: string | null;
+  address?: string | null;
 }
 
 export interface ContactListItemWithAddress extends ContactListItem {

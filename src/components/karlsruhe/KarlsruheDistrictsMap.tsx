@@ -1,3 +1,4 @@
+/// <reference path="../../types/leaflet-plugins.d.ts" />
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import L from '@/lib/leafletRuntime';
 import 'leaflet/dist/leaflet.css';
