@@ -255,6 +255,12 @@ export class QuickNotesRepository {
             if (!syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
             if (write.status !== "pending" || write.dependsOn || writes.some(other => other.noteId === write.noteId && other.status !== "pending")) continue;
             try {
+              // Ein freigegebener Metadatenvorgang kann ohne Basisstand in der Outbox
+              // liegen (verworfener Vorgänger, Altbestand): einmal den Serverstand holen.
+              if (write.kind === "patch" && write.baseRevision === undefined) {
+                if (await this.rebasePatch(write)) { progress = true; continue; }
+                throw new Error("Serverstand der Notiz nicht erreichbar – erneut versuchen lädt ihn neu.");
+              }
               const saved = await sendWrite(this.scope, write, abortSignal);
               // Die Antwort eines abgebrochenen Laufs darf nichts mehr schreiben.
               if (!syncWriteAllowedNow(this.scope.userId, abortSignal)) return;
@@ -285,22 +291,26 @@ export class QuickNotesRepository {
               // Stand einmalig übernehmen und dieselbe Änderung erneut setzen,
               // statt den Nutzer mit einem Konflikt ohne Textentscheidung zu
               // blockieren. Textänderungen bleiben echte Konflikte.
-              if (conflict && write.kind === "patch" && !write.rebased) {
-                const fresh = await fetchNotes(this.scope.tenantId, write.noteId).catch(() => null);
-                const latest = fresh?.find(note => note.id === write.noteId);
-                if (latest?.revision !== undefined && latest.revision !== write.baseRevision) {
-                  await noteStorage.putWrite({ ...write, baseRevision: latest.revision, rebased: true });
-                  this.setNotes(old => [...old.filter(note => note.id !== write.noteId), latest]);
-                  await this.persist();
-                  progress = true;
-                  continue;
-                }
+              if (conflict && write.kind === "patch" && !write.rebased && await this.rebasePatch(write)) {
+                progress = true;
+                continue;
               }
-              const failed: NoteWrite = { ...write, status: conflict ? "conflict" : "error", error: message };
+              // Ein Metadatenkonflikt ist keine Textentscheidung: Er bleibt als
+              // wiederholbarer Fehler stehen, damit „Erneut versuchen“ den aktuellen
+              // Stand übernimmt und kein rescue eine zweite Notiz anlegt.
+              const metadataConflict = conflict && write.kind === "patch";
+              const failureMessage = metadataConflict
+                ? "Die Eigenschaften wurden an anderer Stelle geändert. Erneut versuchen übernimmt den aktuellen Stand."
+                : message;
+              const failed: NoteWrite = {
+                ...write,
+                status: conflict && !metadataConflict ? "conflict" : "error",
+                error: failureMessage,
+              };
               await noteStorage.putWrite(failed);
               const pending = await this.refreshWrites();
               this.setNotes(old => overlayWrites(old, pending, this.scope));
-              this.emit({ error: message });
+              this.emit({ error: failureMessage });
             }
           }
         }
@@ -313,9 +323,21 @@ export class QuickNotesRepository {
       .finally(() => { this.running = null; this.syncController = null; unlink(); untrack(); });
     return this.running;
   };
+  /** Hebt einen Metadatenvorgang auf den aktuellen Serverstand; `false`, wenn keiner erreichbar ist. */
+  private async rebasePatch(write: NoteWrite): Promise<boolean> {
+    const fresh = await fetchNotes(this.scope.tenantId, write.noteId).catch(() => null);
+    const latest = fresh?.find(note => note.id === write.noteId);
+    if (latest?.revision === undefined || latest.revision === write.baseRevision) return false;
+    await noteStorage.putWrite({ ...write, baseRevision: latest.revision, rebased: true });
+    this.setNotes(old => [...old.filter(note => note.id !== write.noteId), latest]);
+    await this.persist();
+    return true;
+  }
   async retry(write: NoteWrite) {
-    if (write.scope !== this.scopeId || write.status === "conflict") return;
-    await noteStorage.putWrite({ ...write, status: "pending", error: undefined });
+    // Textkonflikte brauchen eine Entscheidung über den Text; Metadaten sind wiederholbar.
+    if (write.scope !== this.scopeId || (write.status === "conflict" && write.kind !== "patch")) return;
+    // Ein erneuter Versuch darf den Serverstand wieder frisch einlesen.
+    await noteStorage.putWrite({ ...write, status: "pending", error: undefined, rebased: false });
     await this.refreshWrites();
     await this.sync();
   }
@@ -325,9 +347,14 @@ export class QuickNotesRepository {
     await noteStorage.deleteWrite(write.id);
     await this.refreshWrites();
     if (navigator.onLine) await this.refreshNote(write.noteId).catch(() => {});
+    // Freigegebene Nachfolger sollen nicht bis zum nächsten Zeitgeber warten.
+    void this.sync();
   }
   async rescue(write: NoteWrite) {
     if (write.scope !== this.scopeId) return;
+    // Metadaten haben keinen eigenen Text: Eine Kopie würde die Notiz
+    // duplizieren, statt den Konflikt zu lösen.
+    if (write.kind === "patch") throw new Error("Metadatenänderungen werden nicht als neue Notiz gesichert.");
     const related = (await this.refreshWrites()).filter(item => item.noteId === write.noteId);
     const latest = related[related.length - 1] ?? write;
     await this.queue({ title: latest.title, content: latest.content, color: latest.color });

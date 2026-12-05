@@ -28664,18 +28664,21 @@ export type Database = {
         }
         Returns: string
       }
+      // p_title, p_base_revision und p_color sind NULL-fähig: private.save_quick_note schreibt
+      // sie beim Anlegen direkt in die nullable Spalten quick_notes.title/color, vergleicht den
+      // Titel per IS DISTINCT FROM und ignoriert p_base_revision im Create-Zweig.
       save_quick_note: {
         Args: {
           p_actor_id: string
-          p_base_revision: number
-          p_color: string
+          p_base_revision: number | null
+          p_color: string | null
           p_content: string
           p_create: boolean
           p_is_pinned: boolean
           p_note_id: string
           p_operation_id: string
           p_tenant_id: string
-          p_title: string
+          p_title: string | null
         }
         Returns: Json
       }
