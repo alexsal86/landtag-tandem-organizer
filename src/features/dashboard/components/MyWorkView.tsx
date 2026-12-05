@@ -211,7 +211,7 @@ export function MyWorkView() {
       )}
 
       {activeTab === "capture" && (
-        <ErrorBoundary fallback={tabError("Quick Notes")}>
+        <ErrorBoundary fallback={tabError("Notizen")}>
           <Suspense fallback={tabFallback}>
             <QuickNotesWorkspace />
           </Suspense>

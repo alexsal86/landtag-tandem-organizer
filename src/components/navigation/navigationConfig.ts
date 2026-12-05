@@ -1,6 +1,7 @@
+import { PencilSparkles } from "@/components/icons/PencilSparkles";
 import {
   NotebookTabs, Newspaper, MessageSquare, Calendar, CheckSquare, Briefcase,
-  Users, MapPin, Database, CalendarPlus, Vote, FileText, Calculator, StickyNote, Tags,
+  Users, MapPin, Database, CalendarPlus, Vote, FileText, Calculator, Tags,
   Shield, Settings, ArrowLeftRight, Clock, type LucideIcon,
 } from "lucide-react";
 import { MODULE_ROUTES } from "@/lib/tenant-modules";
@@ -35,7 +36,7 @@ export const navigationSections: {
     { id: "calendar", label: "Kalender", route: "/calendar", icon: Calendar, iconName: "Calendar", keywords: "Termin Terminkalender Sprechstunde", preview: "calendar",
       create: { label: "Neuer Termin", route: "/calendar?action=create-appointment" } },
     { id: "chat", label: "Chat", route: "/chat", icon: MessageSquare, iconName: "MessageSquare", keywords: "Matrix Nachrichten Kommunikation", preview: "communication" },
-    { id: "notes", label: "Notizen", route: "/notes", icon: StickyNote, iconName: "StickyNote", keywords: "Notiz Quick Note" },
+    { id: "notes", label: "Notizen", route: "/notes", icon: PencilSparkles, iconName: "PencilSparkles", keywords: "Notiz Quick Note" },
   ] },
   { id: "parliament", label: "Parlament & Vorgänge", items: [
     { id: "casefiles", label: "Fallakten", route: "/casefiles", icon: Briefcase, iconName: "Briefcase", keywords: "Akte Akten Vorgang Anliegen Fälle", preview: "files",

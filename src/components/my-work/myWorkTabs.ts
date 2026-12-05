@@ -54,7 +54,7 @@ export interface MyWorkTabConfig {
 
 export const MY_WORK_TABS: MyWorkTabConfig[] = [
   { value: "dashboard", label: "", icon: Home, isLogo: true },
-  { value: "capture", label: "Quick Notes", icon: PencilSparkles },
+  { value: "capture", label: "Notizen", icon: PencilSparkles },
   { value: "cases", label: "Vorgänge", icon: Briefcase, countKey: "cases" },
   { value: "tasks", label: "Aufgaben", icon: CheckSquare, countKey: "tasks" },
   { value: "decisions", label: "Entscheidungen", icon: Vote, countKey: "decisions" },
