@@ -534,7 +534,8 @@
             "channel",
             "requester",
             "location",
-            "notes"
+            "notes",
+            "urgent_override"
           ]
         }
       ],

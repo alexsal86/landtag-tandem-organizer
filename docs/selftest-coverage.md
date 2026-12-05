@@ -565,7 +565,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - appointment-lifecycle: `appointments`: title, description, start_time, end_time, location, category, priority, status, is_all_day, user_id, tenant_id, reminder_minutes
 - appointment-lifecycle: `appointment_preparations`: appointment_id, tenant_id, created_by, title, status, preparation_data, checklist_items, notes
 - appointment-lifecycle: `appointment_feedback`: appointment_id, user_id, tenant_id, feedback_status, notes, event_type, completed_at
-- appointment-request-lifecycle: `appointment_requests`: title, tenant_id, requested_date, requested_time, duration_minutes, channel, requester, location, notes
+- appointment-request-lifecycle: `appointment_requests`: title, tenant_id, requested_date, requested_time, duration_minutes, channel, requester, location, notes, urgent_override
 - case-file-lifecycle: `case_files`: title, description, case_type, case_scale, status, priority, reference_number, start_date, target_date, user_id, tenant_id, visibility, processing_status, current_status_note
 - case-file-lifecycle: `case_file_participants`: case_file_id, user_id, role
 - case-file-lifecycle: `case_file_status_history`: case_file_id, content, user_id, user_display_name
