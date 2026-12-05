@@ -104,7 +104,7 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
             ))}
           </div>
         )}
-        {showTeamRituals && <TeamRitualDashboardCard className="mt-0" />}
+        {showTeamRituals && <TeamRitualDashboardCard />}
       </div>
     </div>
   );
