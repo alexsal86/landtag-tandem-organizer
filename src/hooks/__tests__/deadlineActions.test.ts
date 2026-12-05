@@ -37,7 +37,10 @@ describe('deadline mutations', () => {
   });
   it('archives completed decisions through the tenant-scoped status RPC', async () => {
     mockQuery();
-    const rpc = vi.fn().mockResolvedValue({ data: {}, error: null });
+    const scoped = {
+      setHeader: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    };
+    const rpc = vi.fn().mockReturnValue(scoped);
     Object.defineProperty(supabase, 'rpc', { configurable: true, value: rpc });
     await changeDeadline({ ...base, type: 'decision' }, 'complete');
     expect(rpc).toHaveBeenCalledWith('set_decision_status', {
@@ -45,6 +48,7 @@ describe('deadline mutations', () => {
       _status: 'archived',
       _tenant_id: 'tenant',
     });
+    expect(scoped.setHeader).toHaveBeenCalledWith('x-tenant-id', 'tenant');
   });
   it('closes a case deadline with the completion note the database requires', async () => {
     const query = mockQuery();
