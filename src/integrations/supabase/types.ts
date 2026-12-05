@@ -13755,8 +13755,6 @@ export type Database = {
           paragraph_label: string | null
           provision_id: string
           quote: string
-          quote_end: number | null
-          quote_start: number | null
           tenant_id: string
           updated_at: string
           user_id: string
@@ -13772,8 +13770,6 @@ export type Database = {
           paragraph_label?: string | null
           provision_id: string
           quote: string
-          quote_end?: number | null
-          quote_start?: number | null
           tenant_id: string
           updated_at?: string
           user_id: string
@@ -13788,8 +13784,6 @@ export type Database = {
           paragraph_label?: string | null
           provision_id?: string
           quote?: string
-          quote_end?: number | null
-          quote_start?: number | null
           tenant_id?: string
           updated_at?: string
           user_id?: string
@@ -13972,7 +13966,6 @@ export type Database = {
       legal_act_versions: {
         Row: {
           act_id: string
-          archived_at: string | null
           change_kind: string
           completeness: string
           content_hash: string
@@ -14008,7 +14001,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           act_id: string
-          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash: string
@@ -14043,7 +14035,6 @@ export type Database = {
         }
         Update: {
           act_id?: string
-          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash?: string
@@ -14170,78 +14161,6 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
-      }
-      legal_hyphenation_reports: {
-        Row: {
-          act_id: string
-          actor: string | null
-          correction_version_id: string | null
-          created_at: string
-          id: string
-          new_hash: string
-          note: string
-          old_hash: string
-          provision_id: string
-          provision_version_id: string
-          version_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          act_id: string
-          actor?: string | null
-          correction_version_id?: string | null
-          created_at?: string
-          id?: string
-          new_hash: string
-          note: string
-          old_hash: string
-          provision_id: string
-          provision_version_id: string
-          version_id: string
-        }
-        Update: {
-          act_id?: string
-          actor?: string | null
-          correction_version_id?: string | null
-          created_at?: string
-          id?: string
-          new_hash?: string
-          note?: string
-          old_hash?: string
-          provision_id?: string
-          provision_version_id?: string
-          version_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "legal_hyphenation_reports_act_fkey"
-            columns: ["act_id"]
-            isOneToOne: false
-            referencedRelation: "legal_acts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "legal_hyphenation_reports_provision_fkey"
-            columns: ["provision_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provisions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "legal_hyphenation_reports_provision_version_fkey"
-            columns: ["provision_version_id"]
-            isOneToOne: false
-            referencedRelation: "legal_provision_versions"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "legal_hyphenation_reports_version_fkey"
-            columns: ["version_id"]
-            isOneToOne: false
-            referencedRelation: "legal_act_versions"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       legal_import_conflict_events: {
         Row: {
@@ -14507,20 +14426,17 @@ export type Database = {
       }
       legal_norm_daily_views: {
         Row: {
-          last_counted_at: string
           provision_id: string
           view_count: number
           view_date: string
         }
         ComputedFields: never
         Insert: {
-          last_counted_at?: string
           provision_id: string
           view_count?: number
           view_date?: string
         }
         Update: {
-          last_counted_at?: string
           provision_id?: string
           view_count?: number
           view_date?: string
@@ -27388,8 +27304,8 @@ export type Database = {
       }
       law_catalog_list: {
         Args: {
-          p_cursor?: Json
           p_limit?: number
+          p_offset?: number
           p_pinned?: boolean
           p_query?: string
           p_tenant: string
@@ -27397,8 +27313,6 @@ export type Database = {
         }
         Returns: {
           items: Json
-          limit_cap: number
-          next_cursor: Json
           total_count: number
         }[]
       }
@@ -27408,25 +27322,19 @@ export type Database = {
       }
       law_chronology: {
         Args: {
-          p_cursor?: Json
-          p_from?: string | null
+          p_from?: string
           p_kind?: string
           p_law: string
           p_limit?: number
-          p_provision?: string | null
+          p_offset?: number
+          p_provision?: string
           p_tenant: string
           p_to?: string
         }
         Returns: {
           items: Json
-          limit_cap: number
-          next_cursor: Json
           total_count: number
         }[]
-      }
-      law_fraktion_note_context: {
-        Args: { p_tenant: string }
-        Returns: Json
       }
       law_fraktion_note_delete: {
         Args: { p_act: string; p_provision: string; p_tenant: string }
@@ -27446,15 +27354,11 @@ export type Database = {
         }
         Returns: Json
       }
-      law_change_impact_list: {
-        Args: { p_law: string; p_tenant: string; p_version?: string }
-        Returns: Json
-      }
       law_knowledge_list: {
         Args: {
-          p_cursor?: Json
           p_law: string
           p_limit?: number
+          p_offset?: number
           p_provision?: string
           p_provision_mode?: string
           p_status?: string
@@ -27462,9 +27366,7 @@ export type Database = {
         }
         Returns: {
           items: Json
-          limit_cap: number
           needs_review_count: number
-          next_cursor: Json
           open_count: number
           provisions: Json
           total_count: number
@@ -27575,18 +27477,16 @@ export type Database = {
       }
       law_proceeding_list: {
         Args: {
-          p_cursor?: Json
           p_law: string
           p_legislature?: number
           p_limit?: number
+          p_offset?: number
           p_relation_type?: string
           p_tenant: string
         }
         Returns: {
           items: Json
           legislature_counts: Json
-          limit_cap: number
-          next_cursor: Json
           relation_counts: Json
           total_count: number
           visible_count: number
@@ -27711,11 +27611,9 @@ export type Database = {
           p_act: string
           p_after?: string
           p_before?: string
-          p_end?: number
           p_paragraph?: string
           p_provision: string
           p_quote: string
-          p_start?: number
           p_tenant: string
           p_version: string
         }
@@ -28119,45 +28017,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      legal_corpus_hyphenation_correct: {
-        Args: { p_provision_version: string; p_reason: string; p_revision: number; p_text: string }
-        Returns: Json
-      }
-      legal_corpus_hyphenation_history: {
-        Args: { p_limit?: number; p_offset?: number }
-        Returns: {
-          act_short_title: string | null
-          act_title: string
-          actor: string | null
-          correction_version_id: string | null
-          created_at: string
-          note: string
-          provision_label: string
-          report_id: string
-        }[]
-      }
-      legal_corpus_hyphenation_provision: { Args: { p_provision_version: string }; Returns: Json }
-      legal_corpus_hyphenation_scan: {
-        Args: { p_include_unpublished?: boolean; p_limit?: number; p_offset?: number; p_reason?: string }
-        Returns: {
-          act_id: string
-          act_short_title: string | null
-          act_title: string
-          canonical_key: string
-          heading: string | null
-          is_published: boolean
-          issue: string
-          label: string
-          matched: string
-          provision_id: string
-          provision_version_id: string
-          snippet: string
-          version_id: string
-          version_label: string
-        }[]
-      }
-      legal_corpus_hyphenation_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
-      legal_corpus_norm_view_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
       legal_corpus_import_read: { Args: { p_run: string }; Returns: Json }
       legal_corpus_purge_selftest: {
         Args: Record<PropertyKey, never>
