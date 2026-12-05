@@ -13760,6 +13760,7 @@ export type Database = {
       legal_act_versions: {
         Row: {
           act_id: string
+          archived_at: string | null
           change_kind: string
           completeness: string
           content_hash: string
@@ -13795,6 +13796,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           act_id: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash: string
@@ -13829,6 +13831,7 @@ export type Database = {
         }
         Update: {
           act_id?: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash?: string
@@ -28878,7 +28881,7 @@ export type Database = {
       }
       save_day_slip: {
         Args: {
-          p_base_revision: number
+          p_base_revision: number | null
           p_data: Json
           p_day_key: string
           p_tenant_id: string
