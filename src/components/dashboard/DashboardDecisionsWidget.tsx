@@ -57,9 +57,10 @@ interface DecisionRowProps {
   onPromptClose: (id: string) => void;
   onUndoConfirmed: (id: string) => void;
   forcePrompt?: { color: string } | null;
+  precededByUrgentRequest?: boolean;
 }
 
-function DecisionRow({ decision, expanded, onToggle, nudge, now, onDismissNudge, onDismissConfirmed, onOpen, onPromptOpen, onPromptClose, onUndoConfirmed, forcePrompt }: DecisionRowProps) {
+function DecisionRow({ decision, expanded, onToggle, nudge, now, onDismissNudge, onDismissConfirmed, onOpen, onPromptOpen, onPromptClose, onUndoConfirmed, forcePrompt, precededByUrgentRequest }: DecisionRowProps) {
   const recommendation = decision.response_options?.find(option => option.recommended);
   const recommendationColor = getDecisionRecommendationStyle(recommendation?.color);
   const { label, isOverdue } = formatDeadline(decision.response_deadline);
@@ -136,7 +137,7 @@ function DecisionRow({ decision, expanded, onToggle, nudge, now, onDismissNudge,
 
   return (
     <div
-      className={cn("dashboard-decision-exit", expanded ? "py-4 first:pt-0 last:pb-0" : "py-3", exiting && "pointer-events-none opacity-0")}
+      className={cn("dashboard-decision-exit", expanded ? "py-4 last:pb-0" : "py-3", expanded && !precededByUrgentRequest && "first:pt-0", exiting && "pointer-events-none opacity-0")}
       style={{ transform: exiting ? "translateX(24px)" : undefined }}
     >
       {expanded && nudge?.nudged_at && <div className="relative mb-3 animate-fade-up rounded-xl bg-[#eee9f9] py-2 pl-3 pr-9 text-xs">
@@ -368,6 +369,7 @@ export function DashboardDecisionsWidget() {
             onPromptClose={handlePromptClose}
             onUndoConfirmed={handleUndoConfirmed}
             forcePrompt={pendingIds.has(d.id) && d.hasResponded ? { color: 'green' } : null}
+            precededByUrgentRequest={!!urgentSection}
           />
         ))}
       </div>
