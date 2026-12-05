@@ -517,11 +517,11 @@ export const DashboardAppointments = ({ data, now, focusAppointmentId }: Props) 
     <div className={cn("flex flex-wrap items-center gap-2 pt-3", {
       "border-amber-500/20": conflict && upcoming.after,
       "border-border": !conflict || !upcoming.after,
-    })}">
+    })}>
       <p className={cn("text-sm font-semibold", {
         "text-amber-600": conflict && upcoming.after,
         "text-muted-foreground": !conflict || !upcoming.after,
-      })}">
+      })}>
         {nextAppointmentLabel(fallbackNext)}
       </p>
       {conflict && upcoming.after && (
