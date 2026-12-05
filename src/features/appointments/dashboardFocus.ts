@@ -22,18 +22,24 @@ export function appointmentFocusMode(appointment: FocusAppointment, ready: boole
   return appointment.category === "intern" && duration > 0 && duration <= 30 * 60_000 ? "hint" : "compact";
 }
 
-export function pickFocusAppointment<T extends FocusAppointment>(appointments: T[], now: Date) {
+export function pickFocusAppointment<T extends FocusAppointment>(appointments: T[], now: Date, { includeRunning = true } = {}) {
   const current = now.getTime();
   const candidates = [...new Map(appointments.map(appointment => [appointment.id, appointment])).values()]
     .filter(appointment => !appointment.is_all_day && appointment.category !== "blocked" && appointment.category !== "birthday"
       && !["cancelled", "canceled"].includes(appointment.status ?? ""))
     .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
   const next = candidates.filter(appointment => Date.parse(appointment.start_time) > current);
-  const running = candidates.filter(appointment => Date.parse(appointment.start_time) <= current
-    && Date.parse(appointment.end_time ?? "") > current).at(-1);
+  const running = includeRunning ? candidates.filter(appointment => Date.parse(appointment.start_time) <= current
+    && Date.parse(appointment.end_time ?? "") > current).at(-1) : undefined;
   // Der Anschlusstermin ist auch beim kommenden Termin bekannt (für Konflikte),
   // angezeigt als „Danach“ wird er nur während eines laufenden Termins.
   return { appointment: running ?? next[0], running: !!running, after: running ? next[0] : next[1] };
+}
+
+const FOCUS_LOOKAHEAD_MS = 6 * 60 * 60_000;
+
+export function isWithinFocusWindow(start: string, now: Date): boolean {
+  return Date.parse(start) - now.getTime() <= FOCUS_LOOKAHEAD_MS;
 }
 
 /**

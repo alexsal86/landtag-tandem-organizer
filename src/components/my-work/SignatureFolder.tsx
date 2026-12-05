@@ -63,7 +63,8 @@ function SignatureFolderContent({ tenantId, userId, onNavigate }: { tenantId: st
     setFilter("all");
     setExpanded(entryKey(entry));
   }, [hash, search, query.data, onNavigate]);
-  const filtered = filter === "all" ? entries : entries.filter(entry => entry.type === filter);
+  const activeFilter = entries.some(entry => entry.type === filter) ? filter : "all";
+  const filtered = activeFilter === "all" ? entries : entries.filter(entry => entry.type === activeFilter);
   return (
     <Card className={cn("min-w-0 gap-0", onNavigate ? "border-0 shadow-none" : "rounded-dashboard-card shadow-dashboard-card")}>
       {!onNavigate && <CardHeader className="px-4 pb-3 pt-5 sm:px-5">
@@ -72,7 +73,6 @@ function SignatureFolderContent({ tenantId, userId, onNavigate }: { tenantId: st
             aria-controls={listId} onClick={() => { setVisible(!visible); setExpanded(null); }}>
             <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             Unterschriftenmappe
-            {query.data && <span className="ml-auto text-sm font-normal text-muted-foreground">{entries.length}</span>}
           </button>
         </h3>
       </CardHeader>}
@@ -80,15 +80,15 @@ function SignatureFolderContent({ tenantId, userId, onNavigate }: { tenantId: st
         {query.isPending ? <LoadingState variant="list" rows={3} /> :
           query.isError ? <ErrorState description="Die Unterschriftenmappe konnte nicht geladen werden." onRetry={() => void query.refetch()} /> :
           <>
-            <div role="group" aria-label="Vorgänge filtern" className="flex flex-wrap gap-1.5 pb-2">
-              {[{ id: "all", filter: "Alle" } as const, ...folderTypes].map(category => (
-                <button key={category.id} type="button" aria-pressed={filter === category.id}
-                  className={cn(compactPill, filter === category.id ? "bg-[#17212b] text-white" : muted)}
+            {entries.length > 0 && <div role="group" aria-label="Vorgänge filtern" className="flex flex-wrap gap-1.5 pb-2">
+              {[{ id: "all", filter: "Alle" } as const, ...folderTypes.filter(category => entries.some(entry => entry.type === category.id))].map(category => (
+                <button key={category.id} type="button" aria-pressed={activeFilter === category.id}
+                  className={cn(compactPill, activeFilter === category.id ? "bg-[#17212b] text-white" : muted)}
                   onClick={() => { setFilter(category.id); setExpanded(null); }}>
                   {category.filter} {category.id === "all" ? entries.length : entries.filter(entry => entry.type === category.id).length}
                 </button>
               ))}
-            </div>
+            </div>}
             {filtered.length === 0 && <p className="border-t py-4 text-sm text-muted-foreground">Keine offenen Vorgänge in dieser Ansicht.</p>}
             {filtered.map(entry => {
               const key = entryKey(entry);

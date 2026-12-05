@@ -1,9 +1,11 @@
 import { useWorkspaceView } from "@/contexts/WorkspaceViewContext";
-import { decisionNudgePriority, decisionNudgeSummary } from "@/features/decisions/dashboardNudges";
+import { DECISION_NUDGE_VISIBILITY_MS, decisionNudgePriority, decisionNudgeSummary, decisionNudgeTime, isDecisionNudgeVisible } from "@/features/decisions/dashboardNudges";
 import { useDeputyDashboardDecisions, type DeputyDashboardDecision } from "@/features/decisions/useDeputyDashboardDecisions";
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect, useReducer, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronRight, MessageSquare, Undo2 } from 'lucide-react';
+import { ChevronRight, MessageSquare, ThumbsUp, Undo2, X } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useTenant } from '@/hooks/useTenant';
 import { useAuth } from '@/hooks/useAuth';
 import { berlinDateShort, berlinDaysSince, berlinWeekday, berlinWeekdayDate } from '@/utils/berlinDate';
 import { useMyWorkDecisionsData } from '@/hooks/useMyWorkDecisionsData';
@@ -44,6 +46,8 @@ interface DecisionRowProps {
   expanded: boolean;
   onToggle: () => void;
   nudge?: DeputyDashboardDecision;
+  now: Date;
+  onDismissNudge: (at: string) => void;
   onDismissConfirmed: (id: string) => void;
   onOpen: (id: string) => void;
   onPromptOpen: (id: string) => void;
@@ -52,7 +56,7 @@ interface DecisionRowProps {
   forcePrompt?: { color: string } | null;
 }
 
-function DecisionRow({ decision, expanded, onToggle, nudge, onDismissConfirmed, onOpen, onPromptOpen, onPromptClose, onUndoConfirmed, forcePrompt }: DecisionRowProps) {
+function DecisionRow({ decision, expanded, onToggle, nudge, now, onDismissNudge, onDismissConfirmed, onOpen, onPromptOpen, onPromptClose, onUndoConfirmed, forcePrompt }: DecisionRowProps) {
   const recommendation = decision.response_options?.find(option => option.recommended);
   const recommendationColor = getDecisionRecommendationStyle(recommendation?.color);
   const { label, isOverdue } = formatDeadline(decision.response_deadline);
@@ -132,11 +136,21 @@ function DecisionRow({ decision, expanded, onToggle, nudge, onDismissConfirmed, 
       className={cn("dashboard-decision-exit", expanded ? "py-4 first:pt-0 last:pb-0" : "py-3", exiting && "pointer-events-none opacity-0")}
       style={{ transform: exiting ? "translateX(24px)" : undefined }}
     >
-      {expanded && nudge?.nudged_at && <div className="animate-fade-up mb-3 rounded-xl bg-[#eee9f9] px-3 py-2 text-xs" role="status">
-        <p className="flex items-center gap-1.5 text-meta font-medium text-[#8b5cf6]">
-          <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span>{decisionNudgeSummary(nudge.nudged_by_name, nudge.nudge_count, nudge.nudged_at)}</span>
+      {expanded && nudge?.nudged_at && <div className="relative mb-3 animate-fade-up rounded-xl bg-[#eee9f9] py-2 pl-3 pr-9 text-xs">
+        <p className="flex items-center gap-1.5 text-meta font-medium text-[#7652bc]" role="status">
+          <ThumbsUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span tabIndex={0}>{decisionNudgeSummary(nudge.nudged_by_name, nudge.nudge_count, nudge.nudged_at, now, false)}</span>
+            </TooltipTrigger>
+            <TooltipContent>{decisionNudgeTime(nudge.nudged_at)} Uhr</TooltipContent>
+          </Tooltip>
         </p>
+        <button type="button" aria-label="Anstups-Hinweis ausblenden"
+          className="absolute right-1 top-1 grid size-6 place-items-center rounded-full text-black hover:bg-black/10"
+          onClick={() => { if (nudge.nudged_at) onDismissNudge(nudge.nudged_at); }}>
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
         {nudge.nudge_note && <p className="mt-1 whitespace-pre-wrap text-meta font-normal text-[#18202b]">{nudge.nudge_note}</p>}
       </div>}
       <button
@@ -154,6 +168,7 @@ function DecisionRow({ decision, expanded, onToggle, nudge, onDismissConfirmed, 
         {recommendation && <span style={recommendationColor} className="ml-auto max-w-[45%] shrink-0 rounded-full bg-(--recommendation-background) px-2.5 py-1 text-caption font-medium text-(color:--recommendation-text)">
           Büro: {recommendation.label}
         </span>}
+        {!expanded && nudge && <ThumbsUp className="mt-1 size-4 shrink-0 text-[#7652bc]" aria-label="Angestupst" />}
         <ChevronRight className={cn("mt-1 h-4 w-4 shrink-0 transition-transform duration-500 motion-reduce:transition-none", expanded && "rotate-90")} aria-hidden="true" />
       </button>
       <div
@@ -218,6 +233,15 @@ function DecisionRow({ decision, expanded, onToggle, nudge, onDismissConfirmed, 
 
 export function DashboardDecisionsWidget() {
   const { user } = useAuth();
+  const { currentTenant } = useTenant();
+  const [, refreshNudgeVisibility] = useReducer((tick: number) => tick + 1, 0);
+  const [dismissedNudges, setDismissedNudges] = useState<Partial<Record<string, string>>>({});
+  const dismissalKey = (id: string) => `dashboard-nudge-dismissed:${currentTenant?.id}:${user?.id}:${id}`;
+  const dismissNudge = (id: string, at: string) => {
+    const key = dismissalKey(id);
+    setDismissedNudges(previous => ({ ...previous, [key]: at }));
+    try { window.localStorage.setItem(key, at); } catch { /* Keep the dismissal for this session. */ }
+  };
   const { isDeputyView } = useWorkspaceView();
   const navigate = useNavigate();
   const { decisions, setDecisions, loading, error, loadDecisions } = useMyWorkDecisionsData(user?.id);
@@ -248,13 +272,24 @@ export function DashboardDecisionsWidget() {
     needsOwnDecision(decision, pendingIds.has(decision.id))), [decisions, pendingIds]);
   const nudgeDecisionIds = useMemo(() => isDeputyView ? eligibleDecisions.map(decision => decision.id) : [], [isDeputyView, eligibleDecisions]);
   const nudges = useDeputyDashboardDecisions(nudgeDecisionIds);
-  const items = useMemo(() => {
-    const byDecision = new Map<string, string | null>((nudges.data ?? []).flatMap(nudge =>
-      nudge.decision_id ? [[nudge.decision_id, nudge.nudged_at] as const] : []));
-    const now = new Date();
-    return [...eligibleDecisions]
+  const renderTime = new Date();
+  const visibleNudges = new Map((nudges.data ?? []).flatMap(nudge => {
+    if (!isDeputyView || !nudge.decision_id || !nudge.nudged_at) return [];
+    const key = dismissalKey(nudge.decision_id);
+    let dismissedAt = dismissedNudges[key] ?? null;
+    try { dismissedAt ??= window.localStorage.getItem(key); } catch { /* Storage is optional. */ }
+    return isDecisionNudgeVisible(nudge.nudged_at, dismissedAt, renderTime) ? [[nudge.decision_id, nudge] as const] : [];
+  }));
+  const nextExpiry = Math.min(...[...visibleNudges.values()].map(nudge => Date.parse(nudge.nudged_at!) + DECISION_NUDGE_VISIBILITY_MS));
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(refreshNudgeVisibility, Math.max(0, nextExpiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry]);
+
+  const items = [...eligibleDecisions]
       .sort((a, b) => {
-        const nudgeDifference = decisionNudgePriority(byDecision.get(b.id), now) - decisionNudgePriority(byDecision.get(a.id), now);
+        const nudgeDifference = decisionNudgePriority(visibleNudges.get(b.id)?.nudged_at, renderTime) - decisionNudgePriority(visibleNudges.get(a.id)?.nudged_at, renderTime);
         if (nudgeDifference) return nudgeDifference;
         if (!a.response_deadline && !b.response_deadline) return 0;
         if (!a.response_deadline) return 1;
@@ -262,7 +297,6 @@ export function DashboardDecisionsWidget() {
         return new Date(a.response_deadline).getTime() - new Date(b.response_deadline).getTime();
       })
       .slice(0, showAll ? undefined : 3);
-  }, [eligibleDecisions, nudges.data, showAll]);
 
   const currentExpandedId = expandedId === null ? null
     : items.some(item => item.id === expandedId) ? expandedId : items[0]?.id;
@@ -298,7 +332,9 @@ export function DashboardDecisionsWidget() {
             decision={d}
             expanded={currentExpandedId === d.id}
             onToggle={() => setExpandedId(currentExpandedId === d.id ? null : d.id)}
-            nudge={nudges.data?.find(nudge => nudge.decision_id === d.id)}
+            nudge={visibleNudges.get(d.id)}
+            now={renderTime}
+            onDismissNudge={at => dismissNudge(d.id, at)}
             onDismissConfirmed={handleDismissConfirmed}
             onOpen={goToDecision}
             onPromptOpen={handlePromptOpen}

@@ -18,7 +18,6 @@ Stand 3. Dezember 2026
 | `src/components/letters/DIN5008LetterLayout.tsx` | 744 | `sanitizeCss(...)` |
 | `src/components/letters/LetterEditorCanvas.tsx` | 416 | `sanitizeRichHtml(...)` |
 | `src/components/my-work/CaseItemDetailPanel.tsx` | 457 | `entry.safeNoteHtml` aus der sanitisierten Anzeigeprojektion |
-| `src/components/my-work/MyWorkDashboardAppointments.tsx` | 604 | `sanitizeRichHtml(...)` |
 | `src/components/shared/NoteCard.tsx` | 361 | `sanitizeRichHtml(...)` vor dem Rendern der Checkliste |
 | `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 137 | `sanitizeRichHtml(...)` |
 | `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 176 | `sanitizeRichHtml(...)` |

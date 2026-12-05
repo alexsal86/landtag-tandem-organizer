@@ -1,4 +1,4 @@
-import { canNudgeDecision, DECISION_NUDGE_WINDOW_MS, decisionNudgePriority, decisionNudgeSecondsRemaining, decisionNudgeSummary } from "@/features/decisions/dashboardNudges";
+import { canNudgeDecision, DECISION_NUDGE_WINDOW_MS, DECISION_NUDGE_VISIBILITY_MS, decisionNudgeDay, isDecisionNudgeVisible, decisionNudgePriority, decisionNudgeSecondsRemaining, decisionNudgeSummary } from "@/features/decisions/dashboardNudges";
 import {
   buildNotificationEffectInsights,
   formatMetricsMinutes,
@@ -112,6 +112,21 @@ export const decisionLifecycleScenario: TestScenario = {
           decisionNudgeSecondsRemaining(deadline, deadline) === 0,
         ];
         return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Anstupsregeln bestanden.` };
+      },
+    },
+    {
+      id: "dashboard-nudge-visibility", label: "Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf", kind: "logic",
+      run: async () => {
+        const sent = "2026-10-24T21:30:00Z";
+        const now = new Date("2026-10-27T00:30:00+01:00");
+        const expiresAt = Date.parse(sent) + DECISION_NUDGE_VISIBILITY_MS;
+        const ok = decisionNudgeDay(sent, now) === "vor 3 Tagen"
+          && decisionNudgeSummary("Anna", 1, sent, now, false) === "Angestupst von Anna · vor 3 Tagen"
+          && isDecisionNudgeVisible(sent, null, new Date(expiresAt - 1))
+          && !isDecisionNudgeVisible(sent, null, new Date(expiresAt))
+          && !isDecisionNudgeVisible(sent, sent, now)
+          && isDecisionNudgeVisible("2026-10-26T21:30:00Z", sent, now);
+        return { ok, message: ok ? "Relative Tage, Wegklicken, neuer Anstupser und Sieben-Tage-Grenze stimmen." : "Die Sichtbarkeit des Hinweises weicht von der Regel ab." };
       },
     },
     {

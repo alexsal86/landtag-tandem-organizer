@@ -18,9 +18,10 @@ interface Props {
   /** Hide the whole block when there is nothing to show. */
   hideWhenEmpty?: boolean;
   requestId?: string;
+  showUrgency?: boolean;
 }
 
-export function AppointmentRequestList({ mode, hideWhenEmpty, readOnly = false, requestId }: Props) {
+export function AppointmentRequestList({ mode, hideWhenEmpty, readOnly = false, requestId, showUrgency = mode === "all" }: Props) {
   const { data = [], isLoading } = useOpenAppointmentRequests();
   const { data: nextJf = null } = useNextJourFixeDate();
   const { role } = useResolvedUserRole();
@@ -64,7 +65,7 @@ export function AppointmentRequestList({ mode, hideWhenEmpty, readOnly = false, 
           <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openAppointmentRequestDetail(r.id)}>
             <div className="flex items-center gap-2">
               <span className="truncate font-medium">{r.title}</span>
-              {mode === "all" && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0">Eilig</Badge>}
+              {showUrgency && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0">Eilig</Badge>}
             </div>
             <div className="truncate text-xs text-muted-foreground tabular-nums">
               {format(requestStart(r), r.requested_time ? "EEE d.MM., HH:mm" : "EEE d.MM.", { locale: de })}

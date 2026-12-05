@@ -675,6 +675,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.notification-actions`
 
+- Das Ausblenden der Erinnerung ist pro Konto und Büro im jeweiligen Browser gespeichert; ein neuer Anstupser kann wieder erscheinen.
 - Geprüft sind RPC-Verhalten mit eigenen Optionen, Kommentarpflicht und Ersteller-Sperre sowie die Formatierung; echte Klicks, Scrollen und Hervorhebung im Browser sowie Push sind nicht ausgeführt.
 
 ### `decisions.attachments`

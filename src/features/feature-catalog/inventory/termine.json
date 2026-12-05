@@ -324,7 +324,7 @@
       "id": "appointments.requests",
       "subarea": "Terminanfragen",
       "name": "Terminanfrage stellen und entscheiden",
-      "description": "Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht.",
+      "description": "Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht. Im Abgeordneten-Dashboard stehen eilige Anfragen mit dem Chip „Eilig“ unter „Braucht deine Entscheidung“.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -336,6 +336,7 @@
         "src/features/selftest/scenarios/appointment-request-lifecycle.ts"
       ],
       "components": [
+        "src/components/my-work/MyWorkDashboardTab.tsx",
         "src/features/appointment-requests/AppointmentRequestHost.tsx",
         "src/features/appointment-requests/AppointmentRequestCreateDialog.tsx",
         "src/features/appointment-requests/AppointmentRequestDetailDialog.tsx",
@@ -496,7 +497,7 @@
       "id": "appointments.feedback-drafts",
       "subarea": "Briefings",
       "name": "Private Rückmeldungsentwürfe und verzahnte Nachbereitung",
-      "description": "Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung wird über save_appointment_debrief_memory als Aufgabe und Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug in einer Transaktion gespeichert; schlägt der Eintrag fehl, entsteht auch keine Aufgabe, und ein erneuter Klick legt nichts doppelt an. Erkenntnisse aus demselben Dialog laufen über dieselbe Serverfunktion (ohne Aufgabe) und tragen ebenfalls den Terminbezug; ein direktes Schreiben in contact_briefing_memory gibt es dort nicht mehr. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.",
+      "description": "Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung wird über save_appointment_debrief_memory als Aufgabe und Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug in einer Transaktion gespeichert; schlägt der Eintrag fehl, entsteht auch keine Aufgabe, und ein erneuter Klick legt nichts doppelt an. Erkenntnisse aus demselben Dialog laufen über dieselbe Serverfunktion (ohne Aufgabe) und tragen ebenfalls den Terminbezug; ein direktes Schreiben in contact_briefing_memory gibt es dort nicht mehr. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen. „Rückmeldung ans Büro“ zeigt im Kartenkopf keine Terminanzahl.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",

@@ -1326,7 +1326,7 @@
       "id": "decisions.notification-actions",
       "subarea": "Meldungen",
       "name": "Meldungen bedienbar machen",
-      "description": "Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respond_to_decision mit den konfigurierten Antwortoptionen; der Ersteller ist serverseitig ausgeschlossen. Kommentar- und Antwortmeldungen öffnen die konkrete Stelle, Anstupser zeigen Person und Anzahl.",
+      "description": "Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respond_to_decision mit den konfigurierten Antwortoptionen; der Ersteller ist serverseitig ausgeschlossen. Kommentar- und Antwortmeldungen öffnen die konkrete Stelle, Anstupser zeigen Person und Anzahl. Anstups-Hinweise im Abgeordneten-Dashboard verwenden relative Berliner Kalendertage und zeigen die Sendeuhrzeit im Tooltip. Das X blendet die konkrete Erinnerung aus. Nach sieben Tagen läuft die Anzeige automatisch ab.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -1371,6 +1371,7 @@
         "docs/decision-notification-actions.md"
       ],
       "limitations": [
+        "Das Ausblenden der Erinnerung ist pro Konto und Büro im jeweiligen Browser gespeichert; ein neuer Anstupser kann wieder erscheinen.",
         "Geprüft sind RPC-Verhalten mit eigenen Optionen, Kommentarpflicht und Ersteller-Sperre sowie die Formatierung; echte Klicks, Scrollen und Hervorhebung im Browser sowie Push sind nicht ausgeführt."
       ]
     },

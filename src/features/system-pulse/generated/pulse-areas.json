@@ -392,6 +392,10 @@
               "label": "Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte"
             },
             {
+              "id": "appointment-focus-window",
+              "label": "Große Terminkarte ab sechs Stunden und Anschlusstermin in Dein Tag"
+            },
+            {
               "id": "appointment-focus-precedence-changes",
               "label": "Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler"
             },
@@ -2030,6 +2034,10 @@
             {
               "id": "dashboard-nudges",
               "label": "Anstupsen: zehn Sekunden und 24-Stunden-Sperre"
+            },
+            {
+              "id": "dashboard-nudge-visibility",
+              "label": "Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf"
             },
             {
               "id": "dashboard-voting",

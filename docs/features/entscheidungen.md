@@ -122,6 +122,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
 | `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
+| `decision-lifecycle` | `dashboard-nudge-visibility` | Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
 | `decision-lifecycle` | `add-participant` | Teilnehmer (sich selbst) hinzufügen | db | — |
@@ -1372,7 +1373,7 @@ Liefert je Mandant Kanalzustellungen (In-App, Push, E-Mail), Abschaltquoten je E
 - Keine.
 
 ### `decisions.notification-actions` — Meldungen bedienbar machen
-Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respond_to_decision mit den konfigurierten Antwortoptionen; der Ersteller ist serverseitig ausgeschlossen. Kommentar- und Antwortmeldungen öffnen die konkrete Stelle, Anstupser zeigen Person und Anzahl.
+Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respond_to_decision mit den konfigurierten Antwortoptionen; der Ersteller ist serverseitig ausgeschlossen. Kommentar- und Antwortmeldungen öffnen die konkrete Stelle, Anstupser zeigen Person und Anzahl. Anstups-Hinweise im Abgeordneten-Dashboard verwenden relative Berliner Kalendertage und zeigen die Sendeuhrzeit im Tooltip. Das X blendet die konkrete Erinnerung aus. Nach sieben Tagen läuft die Anzeige automatisch ab.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1404,6 +1405,7 @@ Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respo
 
 **Bekannte Einschränkungen**
 
+- Das Ausblenden der Erinnerung ist pro Konto und Büro im jeweiligen Browser gespeichert; ein neuer Anstupser kann wieder erscheinen.
 - Geprüft sind RPC-Verhalten mit eigenen Optionen, Kommentarpflicht und Ersteller-Sperre sowie die Formatierung; echte Klicks, Scrollen und Hervorhebung im Browser sowie Push sind nicht ausgeführt.
 
 **Offene Prüfpunkte**

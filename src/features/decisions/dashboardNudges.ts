@@ -1,3 +1,5 @@
+import { berlinDaysSince } from "@/utils/berlinDate";
+
 export const DECISION_NUDGE_WINDOW_MS = 10_000;
 export const DECISION_NUDGE_COOLDOWN_MS = 24 * 3600_000;
 
@@ -12,19 +14,22 @@ export const decisionNudgeTime = (value: string) => new Intl.DateTimeFormat("de-
 }).format(new Date(value));
 
 export function decisionNudgeDateTime(value: string, now = new Date()): string {
-  const date = new Date(value);
-  const day = (input: Date) => new Intl.DateTimeFormat("de-DE", {
-    timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(input).reduce((parts, part) => {
-    if (part.type === "year" || part.type === "month" || part.type === "day") parts[part.type] = part.value;
-    return parts;
-  }, {} as Record<"year" | "month" | "day", string>);
-  const today = day(now);
-  const sent = day(date);
-  const calendarDays = Math.round((Date.UTC(+today.year, +today.month - 1, +today.day) - Date.UTC(+sent.year, +sent.month - 1, +sent.day)) / 86_400_000);
-  const prefix = calendarDays === 0 ? "heute" : calendarDays === 1 ? "gestern" : calendarDays === 2 ? "vorgestern"
-    : new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
-  return `${prefix} um ${decisionNudgeTime(value)}`;
+  return `${decisionNudgeDay(value, now)} um ${decisionNudgeTime(value)}`;
+}
+
+export function decisionNudgeDay(value: string, now = new Date()): string {
+  const days = berlinDaysSince(value, now);
+  if (days === 0) return "heute";
+  if (days === 1) return "gestern";
+  if (days === 2) return "vorgestern";
+  return new Intl.RelativeTimeFormat("de-DE", { numeric: "always" }).format(-days, "day");
+}
+
+export const DECISION_NUDGE_VISIBILITY_MS = 7 * 24 * 3600_000;
+
+export function isDecisionNudgeVisible(at: string, dismissedAt: string | null, now: Date): boolean {
+  const age = now.getTime() - Date.parse(at);
+  return dismissedAt !== at && age >= 0 && age < DECISION_NUDGE_VISIBILITY_MS;
 }
 
 export function decisionNudgeSummary(
@@ -32,10 +37,11 @@ export function decisionNudgeSummary(
   count: number | null | undefined,
   at: string,
   now = new Date(),
+  includeTime = true,
 ): string {
   const person = byName ? ` von ${byName}` : "";
   const times = (count ?? 0) > 1 ? ` · ${count}×` : "";
-  return `Angestupst${person}${times} · ${decisionNudgeDateTime(at, now)}`;
+  return `Angestupst${person}${times} · ${includeTime ? decisionNudgeDateTime(at, now) : decisionNudgeDay(at, now)}`;
 }
 
 export function decisionNudgeSecondsRemaining(deadline: number, now = Date.now()): number {

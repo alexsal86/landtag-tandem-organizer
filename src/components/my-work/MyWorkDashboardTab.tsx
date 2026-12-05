@@ -1,5 +1,6 @@
 import { DeputyAppointmentFocus } from "./DeputyAppointmentFocus";
 import { TodayPrioritiesCard } from "./TodayPrioritiesCard";
+import { DashboardSpecialDayHint } from "./DashboardSpecialDayHint";
 import { SignatureFolder } from "./SignatureFolder";
 import { AppointmentChangeBanner, AppointmentChangeSentList, useAlerts as useChangeAlerts } from "@/features/appointments/change-alerts/AppointmentChangeAlerts";
 import { applyReportedStart, summarizeReportedChanges } from "@/features/appointments/change-alerts/changeModel";
@@ -113,11 +114,10 @@ function DeadlinesWidget({ items, grouped, isLoading, isError, failedSources, re
 }
 
 /** Zähler der offenen Freigaben: hält die Redaktion auf dem Dashboard sichtbar. */
-function AppointmentsWidget({ isDeputyView }: { isDeputyView: boolean }) {
-  const dashboardData = useDashboardAppointmentsData(true);
+function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
+  isDeputyView: boolean; dashboardData: ReturnType<typeof useDashboardAppointmentsData>; now: Date;
+}) {
   const { data: changeAlerts = [] } = useChangeAlerts();
-  // Geteilter Ticker statt eigenem setInterval: vermeidet parallele Polling-Timer.
-  const now = useSharedNow();
   const noAppointmentsToday = dashboardData.isShowingTomorrow || dashboardData.appointments.length === 0;
   const allDone = !noAppointmentsToday && !dashboardData.isLoading && !dashboardData.tenantLoading && !dashboardData.isError
     && dashboardData.hasTenant
@@ -152,20 +152,27 @@ function AppointmentsWidget({ isDeputyView }: { isDeputyView: boolean }) {
             />
           : undefined}
       >
-        <DashboardAppointments data={dashboardData} />
+        <DashboardAppointments data={dashboardData} now={now} />
       </DashboardWidgetContainer>
     </>
   );
 }
 
 /** Only appears when a request cannot wait for the next Jour fixe. */
-function UrgentRequestsWidget() {
+function UrgentRequestsWidget({ inline = false }: { inline?: boolean }) {
   const requests = useOpenAppointmentRequests();
   const nextJourFixe = useNextJourFixeDate();
   const data = requests.data ?? [];
   const nextJf = nextJourFixe.data ?? null;
   const hasError = requests.isError || nextJourFixe.isError;
   if (!hasError && !data.some((r) => isUrgent(r, nextJf))) return null;
+  if (inline) return (
+    <div className="mb-3 border-b border-border pb-3">
+      {hasError ? <ErrorState description="Terminanfragen konnten nicht geladen werden."
+        onRetry={() => { void requests.refetch(); void nextJourFixe.refetch(); }} />
+        : <AppointmentRequestList mode="urgent" hideWhenEmpty showUrgency />}
+    </div>
+  );
   return (
     <DashboardWidgetContainer
       icon={CalendarClock} title="Eilige Terminanfragen"
@@ -181,6 +188,8 @@ function UrgentRequestsWidget() {
 
 export function MyWorkDashboardTab() {
   const { isDeputyView, isEmployeeView, loading } = useWorkspaceView();
+  const dashboardData = useDashboardAppointmentsData(true);
+  const now = useSharedNow();
   const deadlines = useDashboardDeadlines(!loading && !isDeputyView);
   const [isLargeScreen, setIsLargeScreen] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches,
@@ -199,14 +208,15 @@ export function MyWorkDashboardTab() {
     <div key={isDeputyView ? "deputy" : "employee"} className="dashboard-motion mx-auto flex w-full max-w-6xl flex-col gap-4">
       <div className="mb-1 animate-rise"><DashboardHeader showTeamRituals={isLargeScreen} /></div>
       {isDeputyView && <AppointmentChangeBanner />}
+      {isDeputyView && <DashboardSpecialDayHint specialDays={dashboardData.specialDays} now={now} />}
       {isEmployeeView && <AppointmentChangeSentList />}
       {isEmployeeView && <PendingBriefingNotice />}
       {isDeputyView && <TodayBriefingPanel />}
       <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           {isEmployeeView && <TodayPrioritiesCard deadlines={deadlines} />}
-          <UrgentRequestsWidget />
-          <AppointmentsWidget isDeputyView={isDeputyView} />
+          {!isDeputyView && <UrgentRequestsWidget />}
+          <AppointmentsWidget isDeputyView={isDeputyView} dashboardData={dashboardData} now={now} />
           {!isLargeScreen && <div className="w-full max-w-xs"><TeamRitualDashboardCard /></div>}
           {isDeputyView && <OfficeFeedbackCard />}
           {isEmployeeView && <OfficeDebriefInboxCard />}
@@ -219,6 +229,7 @@ export function MyWorkDashboardTab() {
             icon={Vote} title={isDeputyView ? "Braucht deine Entscheidung" : "Entscheidungen"} animationDelay={60}
             errorMessage="Entscheidungen konnten nicht geladen werden."
           >
+            {isDeputyView && <UrgentRequestsWidget inline />}
             <ErrorBoundary fallback={<ErrorState description="Entscheidungen konnten nicht geladen werden." />}>
               <DashboardDecisionsWidget />
             </ErrorBoundary>

@@ -9,20 +9,21 @@ import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
 import { dashboardBriefingState } from "@/features/appointments/briefing";
 import { AppointmentBriefingStatusCard } from "@/features/appointments/briefing/AppointmentBriefingStatusCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { addDays, format, isSameDay } from "date-fns";
 import { de } from "date-fns/locale";
-import { useNavigate } from "react-router-dom";
-import { X, Download, MapPin, Check, CircleAlert, Video, Users, Clock, PencilLine, MessageSquare } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Download, MapPin, Check, CircleAlert, Video, Users, Clock, PencilLine, MessageSquare } from "lucide-react";
 import { AvatarStack } from "@/components/ui/AvatarStack";
-import { getLucideIcon } from "@/utils/iconUtils";
-import { Separator } from "@/components/ui/separator";
 import { AppointmentBriefingView } from "@/components/appointment-preparations/AppointmentBriefingView";
 import { generateBriefingPdf } from "@/components/appointment-preparations/briefingPdfGenerator";
 import type { AppointmentPreparation } from "@/hooks/useAppointmentPreparation";
-import { getSpecialDayHint } from "@/utils/dashboard/specialDays";
+import { pickFocusAppointment } from "@/features/appointments/dashboardFocus";
+import { focusConflict, type FocusCardConflict } from "@/features/appointments/focusCardModel";
+import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
+import { berlinDayKey } from "@/utils/berlinDate";
+import { DashboardSpecialDayHint } from "./DashboardSpecialDayHint";
 import { type DashboardData } from "@/hooks/useDashboardData";
-import { sanitizeRichHtml } from "@/utils/htmlSanitizer";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTenant } from "@/hooks/useTenant";
@@ -32,6 +33,7 @@ import { STALE_TIME } from "@/lib/query-cache";
 
 interface Props {
   data: DashboardData;
+  now: Date;
 }
 
 interface ParticipantItem {
@@ -54,53 +56,8 @@ interface AppointmentRequestItem {
   myHasResponded: boolean;
 }
 
-const SPECIAL_DAY_DISMISSALS_STORAGE_KEY = "mywork-dashboard-special-day-dismissals";
-
-interface StoredSpecialDayDismissal {
-  hiddenUntilDate: string;
-}
-
-const getSpecialDayDismissals = (): Record<string, StoredSpecialDayDismissal> => {
-  if (typeof window === "undefined") return {};
-
-  try {
-    const rawValue = window.localStorage.getItem(SPECIAL_DAY_DISMISSALS_STORAGE_KEY);
-    if (!rawValue) return {};
-
-    const parsed = JSON.parse(rawValue);
-    if (!parsed || typeof parsed !== "object") return {};
-
-    return Object.entries(parsed).reduce<Record<string, StoredSpecialDayDismissal>>((acc, [key, value]) => {
-      if (
-        value &&
-        typeof value === "object" &&
-        typeof (value as StoredSpecialDayDismissal).hiddenUntilDate === "string"
-      ) {
-        acc[key] = { hiddenUntilDate: (value as StoredSpecialDayDismissal).hiddenUntilDate };
-      }
-      return acc;
-    }, {});
-  } catch {
-    return {};
-  }
-};
-
-const setSpecialDayDismissals = (dismissals: Record<string, StoredSpecialDayDismissal>) => {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(SPECIAL_DAY_DISMISSALS_STORAGE_KEY, JSON.stringify(dismissals));
-};
-
-const buildSpecialDayDismissalKey = (name: string, targetDate: string) => `${name}::${targetDate}`;
-
-export const DashboardAppointments = ({ data }: Props) => {
+export const DashboardAppointments = ({ data, now }: Props) => {
   const navigate = useNavigate();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    // Countdown, Restminuten und Uhrzeit zeigen nur Minuten – 30 s halten die Anzeige
-    // aktuell, ohne das Panel jede Sekunde neu zu rendern.
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
   const { currentTenant } = useTenant();
   const { data: changeAlerts = [] } = useChangeAlerts();
   const { isDeputyView, isEmployeeView } = useWorkspaceView();
@@ -135,6 +92,18 @@ export const DashboardAppointments = ({ data }: Props) => {
 
   const timeline = dashboardTimelineState(effectiveAppointments, now);
   const nextId = timeline.nextId;
+  const buffer = useDepartureBuffer();
+  const focusCandidates = isDeputyView ? [
+    ...effectiveAppointments,
+    ...(data.nextTimedAppointments ?? []).filter(appointment => !effectiveAppointmentById.has(appointment.id))
+      .map(appointment => applyReportedStart(appointment, summarizeReportedChanges(changeAlerts, appointment.id).newStartTime)),
+  ] : [];
+  const upcoming = pickFocusAppointment(focusCandidates, now, { includeRunning: false });
+  const focus = pickFocusAppointment(focusCandidates, now);
+  const conflict = upcoming.appointment && upcoming.after
+    ? focusConflict(upcoming.appointment, upcoming.after, buffer) : null;
+  const runningConflict = focus.running && focus.appointment && focus.after
+    ? focusConflict(focus.appointment, focus.after, buffer) : null;
   const appointmentIds = useMemo(() => allAppointments.map(appointment => appointment.id), [allAppointments]);
   const briefingAssignments = useQuery<Map<string, string>>({
     queryKey: ["appointment-briefing", "dashboard-status", currentTenant?.id, appointmentIds],
@@ -236,44 +205,6 @@ export const DashboardAppointments = ({ data }: Props) => {
       cancelled = true;
     };
   }, [currentTenant?.id, allAppointments, briefingStatusKey]);
-
-  const specialDayHint = useMemo(() => getSpecialDayHint(new Date(), specialDays), [specialDays]);
-  const [isSpecialDayHintVisible, setIsSpecialDayHintVisible] = useState(true);
-
-  useEffect(() => {
-    if (!specialDayHint) {
-      setIsSpecialDayHintVisible(false);
-      return;
-    }
-
-    const dismissalKey = buildSpecialDayDismissalKey(specialDayHint.name, specialDayHint.targetDate);
-    const dismissals = getSpecialDayDismissals();
-    const dismissal = dismissals[dismissalKey];
-
-    if (!dismissal) {
-      setIsSpecialDayHintVisible(true);
-      return;
-    }
-
-    if (specialDayHint.isToday || dismissal.hiddenUntilDate < specialDayHint.targetDate) {
-      delete dismissals[dismissalKey];
-      setSpecialDayDismissals(dismissals);
-      setIsSpecialDayHintVisible(true);
-      return;
-    }
-
-    setIsSpecialDayHintVisible(false);
-  }, [specialDayHint]);
-
-  const dismissSpecialDayHint = useCallback(() => {
-    if (!specialDayHint) return;
-
-    const dismissalKey = buildSpecialDayDismissalKey(specialDayHint.name, specialDayHint.targetDate);
-    const dismissals = getSpecialDayDismissals();
-    dismissals[dismissalKey] = { hiddenUntilDate: specialDayHint.targetDate };
-    setSpecialDayDismissals(dismissals);
-    setIsSpecialDayHintVisible(false);
-  }, [specialDayHint]);
 
   const renderAppointment = (apt: DashboardData["appointments"][number], isTodayGroup: boolean) => {
     const aptDate = format(new Date(apt.start_time), "yyyy-MM-dd");
@@ -437,6 +368,12 @@ export const DashboardAppointments = ({ data }: Props) => {
                 {active && <span className="rounded-full bg-[#397d16] px-2 py-0.5 text-caption text-white">läuft</span>}
                 {isNext && <span className="rounded-full bg-[#397d16] px-2 py-0.5 text-caption text-white">{appointmentCountdown(effectiveApt.start_time, now)}</span>}
               </span>}
+              {apt.id === upcoming.appointment?.id && conflict && upcoming.after && (
+                <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} />
+              )}
+              {apt.id === focus.appointment?.id && runningConflict && focus.after && (
+                <AppointmentConflictLink conflict={runningConflict} appointment={focus.after} />
+              )}
             </div>
             {(meetingUrl || canOpenBriefing) && <div className="flex flex-wrap items-center justify-end gap-2">
               {meetingUrl && (
@@ -570,11 +507,17 @@ export const DashboardAppointments = ({ data }: Props) => {
 
   if (isLoading) return <div className="animate-pulse h-32 bg-muted rounded-lg" />;
 
-  const HintIcon = specialDayHint?.icon ? getLucideIcon(specialDayHint.icon) : null;
-
   const renderDayAppointments = (items: DashboardData["appointments"], today: boolean) => <>
     {items.some(item => !item.is_all_day) && renderTimedAppointments(items.filter(item => !item.is_all_day), today)}
   </>;
+
+  const fallbackNext = isDeputyView ? upcoming.appointment ?? data.nextAppointment : data.nextAppointment;
+  const nextAppointmentHint = fallbackNext && (
+    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      <p className="text-sm font-semibold">{nextAppointmentLabel(fallbackNext)}</p>
+      {conflict && upcoming.after && <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} />}
+    </div>
+  );
 
   return (
     <div className="@container space-y-4">
@@ -583,7 +526,7 @@ export const DashboardAppointments = ({ data }: Props) => {
         {(isShowingTomorrow || appointments.length === 0) ? <div className="space-y-2">
           <p className="text-sm text-muted-foreground">{appointments.length === 0 && tomorrowAppointments.length === 0
             ? "Heute und morgen stehen keine weiteren Termine an." : "Heute stehen keine weiteren Termine an."}</p>
-          {data.nextAppointment && <p className="border-t border-border pt-3 text-sm font-semibold">{nextAppointmentLabel(data.nextAppointment)}</p>}
+          {nextAppointmentHint}
         </div> : <>
           <DayDivider label="Heute" date={new Date()} first />
           {renderDayAppointments(appointments, true)}
@@ -592,33 +535,11 @@ export const DashboardAppointments = ({ data }: Props) => {
             <DayDivider label="Morgen" date={addDays(new Date(), 1)} />
             {renderDayAppointments(tomorrowAppointments, false)}
           </div>}
+          {isDeputyView && fallbackNext && !effectiveAppointmentById.has(fallbackNext.id) && nextAppointmentHint}
         </>}
       </div>
 
-      {specialDayHint && isSpecialDayHintVisible && <Separator className="my-2" />}
-
-      {specialDayHint && isSpecialDayHintVisible && (
-        <div className="group relative bg-palette-amber/10 border-l-2 border-palette-amber/60 px-3 py-1.5 pr-9 rounded text-sm text-foreground flex items-start gap-2">
-          {HintIcon && <HintIcon className="h-3 w-3 mt-0.5 shrink-0 text-palette-amber" />}
-          <span
-            dangerouslySetInnerHTML={{
-              __html: sanitizeRichHtml(
-                specialDayHint.text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br/>"),
-              ),
-            }}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute right-1.5 top-1.5 h-6 w-6 rounded-full text-palette-amber opacity-0 transition-opacity hover:bg-palette-amber/20 hover:text-palette-amber focus-visible:opacity-100 group-hover:opacity-100"
-            onClick={dismissSpecialDayHint}
-            aria-label="Hinweis ausblenden"
-          >
-            <X className="h-3 w-3" />
-          </Button>
-        </div>
-      )}
+      {!isDeputyView && <DashboardSpecialDayHint specialDays={specialDays} now={now} />}
 
       <Dialog open={!!briefingDecision} onOpenChange={open => { if (!open) setBriefingDecision(null); }}>
         <DialogContent>
@@ -644,5 +565,28 @@ function DayDivider({ label, date, first = false }: { label: string; date: Date;
         <span className="font-normal normal-case tracking-normal opacity-70">{format(date, "EEEE, d. MMMM", { locale: de })}</span>
       </span>
     </div>
+  );
+}
+
+function AppointmentConflictLink({ conflict, appointment }: {
+  conflict: FocusCardConflict;
+  appointment: DashboardData["appointments"][number];
+}) {
+  const formatTime = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  const detail = conflict.kind === "overlap"
+    ? `${conflict.minutes} Min. Überschneidung` : `Abfahrt ${conflict.minutes} Min. vor Terminende`;
+  const label = `Anschlusstermin „${appointment.title}“ um ${formatTime.format(new Date(appointment.start_time))} Uhr · ${detail}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link to={`/calendar?date=${berlinDayKey(appointment.start_time)}&highlight=${encodeURIComponent(appointment.external ? `external-${appointment.id}` : appointment.id)}`}
+          aria-label={`Konflikt: ${label}. Anschlusstermin im Kalender öffnen`}
+          className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline">
+          <CircleAlert className="size-3" aria-hidden="true" />
+          Konflikt
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
