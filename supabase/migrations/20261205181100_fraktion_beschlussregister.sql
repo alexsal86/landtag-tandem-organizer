@@ -28,12 +28,13 @@
 -- 1. Umsetzungsverfolgung
 -- ---------------------------------------------------------------------------
 
+-- Reference tables are dropped explicitly in each DO block; errors roll back creation.
 -- Existing objects may predate their migration-history entry. Accept only
 -- an exact structural match; never silently skip an incompatible table.
 DO $schema_guard$
 DECLARE actual oid; expected oid;
 BEGIN
-  CREATE TEMP TABLE fraktion_decision_umsetzung (
+  CREATE TABLE private.migration_expected_fraktion_decision_umsetzung (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   decision_id uuid not null references public.task_decisions(id) on delete cascade,
@@ -57,8 +58,8 @@ BEGIN
   constraint fraktion_decision_umsetzung_erledigt_check
     check ((status = 'erledigt') = (erledigt_am is not null)),
   constraint fraktion_decision_umsetzung_name_key
-    unique (tenant_id, decision_id, bezeichnung)) ON COMMIT DROP;
-  expected := 'pg_temp.fraktion_decision_umsetzung'::regclass;
+    unique (tenant_id, decision_id, bezeichnung));
+  expected := 'private.migration_expected_fraktion_decision_umsetzung'::regclass;
   actual := to_regclass('public.fraktion_decision_umsetzung');
   IF actual IS NULL THEN
     CREATE TABLE public.fraktion_decision_umsetzung (
@@ -108,7 +109,7 @@ BEGIN
       RAISE EXCEPTION 'Existing public.fraktion_decision_umsetzung differs from the migration schema; reconcile explicitly before deployment';
     END IF;
   END IF;
-  DROP TABLE pg_temp.fraktion_decision_umsetzung;
+  DROP TABLE private.migration_expected_fraktion_decision_umsetzung;
 END
 $schema_guard$;
 DROP INDEX IF EXISTS public.fraktion_decision_umsetzung_decision_idx;
@@ -127,12 +128,13 @@ revoke all on public.fraktion_decision_umsetzung
 -- 2. Ausdrückliche Übernahme als lokale Büroaufgabe
 -- ---------------------------------------------------------------------------
 
+-- Reference tables are dropped explicitly in each DO block; errors roll back creation.
 -- Existing objects may predate their migration-history entry. Accept only
 -- an exact structural match; never silently skip an incompatible table.
 DO $schema_guard$
 DECLARE actual oid; expected oid;
 BEGIN
-  CREATE TEMP TABLE fraktion_decision_task_adoptions (
+  CREATE TABLE private.migration_expected_fraktion_decision_task_adoptions (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   decision_id uuid not null references public.task_decisions(id) on delete restrict,
@@ -147,8 +149,8 @@ BEGIN
   constraint fraktion_decision_adoption_tenant_key unique (tenant_id, decision_id),
   constraint fraktion_decision_adoption_task_key unique (task_id),
   constraint fraktion_decision_adoption_idempotency_key
-    unique (tenant_id, idempotency_key)) ON COMMIT DROP;
-  expected := 'pg_temp.fraktion_decision_task_adoptions'::regclass;
+    unique (tenant_id, idempotency_key));
+  expected := 'private.migration_expected_fraktion_decision_task_adoptions'::regclass;
   actual := to_regclass('public.fraktion_decision_task_adoptions');
   IF actual IS NULL THEN
     CREATE TABLE public.fraktion_decision_task_adoptions (
@@ -189,7 +191,7 @@ BEGIN
       RAISE EXCEPTION 'Existing public.fraktion_decision_task_adoptions differs from the migration schema; reconcile explicitly before deployment';
     END IF;
   END IF;
-  DROP TABLE pg_temp.fraktion_decision_task_adoptions;
+  DROP TABLE private.migration_expected_fraktion_decision_task_adoptions;
 END
 $schema_guard$;
 DROP INDEX IF EXISTS public.fraktion_decision_adoption_decision_idx;

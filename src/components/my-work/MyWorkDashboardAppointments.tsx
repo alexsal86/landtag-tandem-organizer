@@ -588,12 +588,15 @@ function AppointmentConflictLink({ conflict, appointment, className }: {
   const detail = conflict.kind === "overlap"
     ? `${conflict.minutes} Min. Überschneidung` : `Abfahrt ${conflict.minutes} Min. vor Terminende`;
   const label = `Anschlusstermin „${appointment.title}“ um ${formatTime.format(new Date(appointment.start_time))} Uhr · ${detail}`;
+  // Kein cn() für diesen Chip: tailwind-merge kennt text-caption nicht als
+  // Schriftgröße und würde sie zugunsten von text-foreground verwerfen – der
+  // Chip erschiene dann in der geerbten Fließtextgröße statt in Chip-Größe.
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Link to={`/calendar?date=${berlinDayKey(appointment.start_time)}&highlight=${encodeURIComponent(appointment.external ? `external-${appointment.id}` : appointment.id)}`}
           aria-label={`Konflikt: ${label}. Anschlusstermin im Kalender öffnen`}
-          className={cn("pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline", className)}>
+          className={`pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline${className ? ` ${className}` : ""}`}>
           <CircleAlert className="size-3" aria-hidden="true" />
           Konflikt
         </Link>
