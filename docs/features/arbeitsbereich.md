@@ -1475,8 +1475,8 @@ Meldet Benutzer an, stellt die Sitzung wieder her und öffnet nach vollständige
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
-- **Routen:** `/auth`
-- **Frontend-Komponenten:** `src/pages/Auth.tsx`, `src/components/layout`
+- **Routen:** `/auth`, `/reset-password`
+- **Frontend-Komponenten:** `src/pages/Auth.tsx`, `src/pages/ResetPassword.tsx`, `src/components/layout`
 - **Services:** —
 - **Hooks:** `src/hooks/useAuth.tsx`, `src/hooks/useTenant.tsx`
 - **Edge Functions:** —

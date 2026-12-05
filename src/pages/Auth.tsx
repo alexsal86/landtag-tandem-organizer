@@ -34,6 +34,7 @@ const Auth = (): React.JSX.Element => {
   const [password, setPassword] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
+  const [resetInfo, setResetInfo] = useState<string>("");
   const [showMfaChallenge, setShowMfaChallenge] = useState<boolean>(false);
   const [mfaCode, setMfaCode] = useState<string>("");
   const [factorId, setFactorId] = useState<string>("");
@@ -271,6 +272,25 @@ const Auth = (): React.JSX.Element => {
                     className="transition-all focus:ring-2 focus:ring-primary"
                   />
                 </div>
+                <div className="text-right">
+                  <button
+                    type="button"
+                    className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+                    onClick={async (): Promise<void> => {
+                      if (!email) { setError("Bitte zuerst Ihre E-Mail-Adresse eingeben."); return; }
+                      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+                      setError("");
+                      setResetInfo(resetError ? `Versand fehlgeschlagen: ${resetError.message}` : "Falls ein Konto existiert, wurde ein Link zum Zurücksetzen an Ihre E-Mail gesendet.");
+                    }}
+                  >
+                    Passwort vergessen?
+                  </button>
+                </div>
+                {resetInfo && (
+                  <Alert>
+                    <AlertDescription>{resetInfo}</AlertDescription>
+                  </Alert>
+                )}
                 {error && (
                   <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>

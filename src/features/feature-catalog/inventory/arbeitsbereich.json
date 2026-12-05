@@ -1111,10 +1111,12 @@
         "quick-note-lifecycle"
       ],
       "routes": [
-        "/auth"
+        "/auth",
+        "/reset-password"
       ],
       "components": [
         "src/pages/Auth.tsx",
+        "src/pages/ResetPassword.tsx",
         "src/components/layout"
       ],
       "hooks": [
