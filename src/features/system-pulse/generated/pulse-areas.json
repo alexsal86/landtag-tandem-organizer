@@ -3282,7 +3282,7 @@
             },
             {
               "id": "law-link-action-rules",
-              "label": "Gesetzesbezug-Aktionen: Entfernen über die stabile Link-ID ohne eingebetteten Rechtsakt"
+              "label": "Gesetzesbezug-Aktionen: Entfernen über die stabile Link-ID ohne eingebetteten Rechtsakt, eindeutiger Aria-Name"
             },
             {
               "id": "law-detail-rules",
@@ -3434,6 +3434,10 @@
             {
               "id": "admin-access-rpc",
               "label": "Verwaltungs-RPC liefert Kennzahlen nur an Superadmins"
+            },
+            {
+              "id": "admin-cursor-lists",
+              "label": "Verwaltungslisten blättern per Cursor und nennen ihre Seitengrenze"
             },
             {
               "id": "import-preview-analysis",

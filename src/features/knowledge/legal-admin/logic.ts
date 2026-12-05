@@ -523,9 +523,6 @@ export const safeHttpUrl = (value: string | null | undefined): string | null => 
   }
 };
 
-export const pageForOffset = (offset: number, limit: number): number =>
-  Math.max(0, Math.floor(offset / Math.max(limit, 1)));
-
 export const describeImportSummary = (summary: AdminImportSummary | null | undefined): string => {
   if (!summary) return "Keine Zählwerte protokolliert.";
   const parts: string[] = [];

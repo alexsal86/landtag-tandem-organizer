@@ -68,20 +68,30 @@ export function neighborLawTextProvision(
   return navigable[index + (direction === "next" ? 1 : -1)] ?? null;
 }
 
+export interface LawTextKeyboardShortcutOptions {
+  /** Bei offenem Dialog oder Fassungsvergleich sind alle Reader-Kürzel inaktiv. */
+  blocked?: boolean;
+}
+
 /**
- * Tastaturkürzel des Readers: Alt+←/→ wechselt die Norm, Alt+L beendet oder
+ * Tastaturkürzel des Readers: J/K wechselt die Norm, Alt+L beendet oder
  * startet den Lesemodus. In Eingabefeldern und editierbaren Bereichen bleiben
- * die Tasten unangetastet; Browser- und Betriebssystemkürzel werden nicht
- * überschrieben.
+ * die Tasten unangetastet; Browser- und Betriebssystemkürzel wie Alt+←/→ werden
+ * nicht überschrieben. Bei offenem Dialog oder Fassungsvergleich ist kein
+ * Kürzel aktiv.
  */
-export function lawTextKeyboardShortcut(event: {
-  key: string;
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-  target: EventTarget | null;
-}): LawTextKeyboardShortcut | null {
+export function lawTextKeyboardShortcut(
+  event: {
+    key: string;
+    altKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    shiftKey: boolean;
+    target: EventTarget | null;
+  },
+  options: LawTextKeyboardShortcutOptions = {},
+): LawTextKeyboardShortcut | null {
+  if (options.blocked) return null;
   const target = event.target as HTMLElement | null;
   if (
     target?.closest?.(
@@ -90,16 +100,13 @@ export function lawTextKeyboardShortcut(event: {
   ) {
     return null;
   }
-  if (
-    !event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
-  ) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return null;
+  const key = event.key.toLowerCase();
+  if (!event.altKey) {
+    if (key === "k") return "previous-norm";
+    if (key === "j") return "next-norm";
     return null;
   }
-  if (event.key === "ArrowLeft") return "previous-norm";
-  if (event.key === "ArrowRight") return "next-norm";
-  if (event.key.toLowerCase() === "l") return "toggle-reading";
+  if (key === "l") return "toggle-reading";
   return null;
 }

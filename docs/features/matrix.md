@@ -320,7 +320,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.law-change-impacts` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
 | `knowledge.legal-watchlist` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 0 | 2 | 0 | ja |
 | `knowledge.law-chronicle` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 4 | 0 | 0 | ja |
-| `knowledge.law-text-reader` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 16 | 0 | 0 | ja |
+| `knowledge.law-text-reader` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 17 | 0 | 0 | ja |
 | `knowledge.law-faction-notes` | wissen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 1 | 0 | ja |
 | `knowledge.law-topics` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 1 | 0 | nein |
 | `knowledge.legal-quality` | wissen | administrativ | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 1 | 0 | ja |
@@ -328,7 +328,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.law-search-assist` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
 | `knowledge.legal-import` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 7 | 0 | 0 | ja |
 | `knowledge.law-fulltext-search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 5 | 0 | 0 | ja |
-| `knowledge.law-annotations` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 8 | 0 | 0 | ja |
+| `knowledge.law-annotations` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 9 | 0 | 0 | ja |
 | `knowledge.legal-admin` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 3 | 2 | 0 | ja |
 | `knowledge.legal-corpus` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `knowledge.laws-catalog` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 10 | 0 | 0 | ja |

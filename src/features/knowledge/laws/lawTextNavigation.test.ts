@@ -70,47 +70,66 @@ describe("Normnavigation", () => {
 
 describe("Tastaturkürzel", () => {
   const base = {
-    altKey: true,
+    altKey: false,
     ctrlKey: false,
     metaKey: false,
     shiftKey: false,
     target: null,
   };
 
-  it("bindet Alt+Pfeil und Alt+L", () => {
-    expect(lawTextKeyboardShortcut({ ...base, key: "ArrowLeft" })).toBe(
+  it("bindet J/K und Alt+L", () => {
+    expect(lawTextKeyboardShortcut({ ...base, key: "k" })).toBe(
       "previous-norm",
     );
-    expect(lawTextKeyboardShortcut({ ...base, key: "ArrowRight" })).toBe(
+    expect(lawTextKeyboardShortcut({ ...base, key: "j" })).toBe(
       "next-norm",
     );
-    expect(lawTextKeyboardShortcut({ ...base, key: "L" })).toBe(
-      "toggle-reading",
+    expect(lawTextKeyboardShortcut({ ...base, key: "J" })).toBe(
+      "next-norm",
     );
+    expect(
+      lawTextKeyboardShortcut({ ...base, key: "L", altKey: true }),
+    ).toBe("toggle-reading");
   });
 
-  it("lässt Eingabefelder und fremde Modifikatoren unangetastet", () => {
+  it("lässt Eingabefelder, fremde Modifikatoren und Alt+Pfeil unangetastet", () => {
     const input = document.createElement("input");
     const editable = document.createElement("div");
     editable.setAttribute("contenteditable", "true");
     expect(
-      lawTextKeyboardShortcut({ ...base, key: "ArrowRight", target: input }),
+      lawTextKeyboardShortcut({ ...base, key: "j", target: input }),
     ).toBeNull();
     expect(
-      lawTextKeyboardShortcut({ ...base, key: "ArrowRight", target: editable }),
+      lawTextKeyboardShortcut({ ...base, key: "j", target: editable }),
     ).toBeNull();
     expect(
       lawTextKeyboardShortcut({
         ...base,
-        key: "ArrowRight",
+        key: "j",
         ctrlKey: true,
       }),
     ).toBeNull();
     expect(
-      lawTextKeyboardShortcut({ ...base, key: "ArrowRight", altKey: false }),
+      lawTextKeyboardShortcut({ ...base, key: "j", altKey: true }),
     ).toBeNull();
     expect(
-      lawTextKeyboardShortcut({ ...base, key: "x" }),
+      lawTextKeyboardShortcut({ ...base, key: "ArrowRight", altKey: true }),
+    ).toBeNull();
+    expect(lawTextKeyboardShortcut({ ...base, key: "x" })).toBeNull();
+  });
+
+  it("ignoriert alle Kürzel bei offenem Dialog oder Vergleich", () => {
+    expect(
+      lawTextKeyboardShortcut(
+        { ...base, key: "j" },
+        { blocked: true },
+      ),
+    ).toBeNull();
+    expect(
+      lawTextKeyboardShortcut(
+        { ...base, key: "L", altKey: true },
+        { blocked: true },
+      ),
     ).toBeNull();
   });
 });

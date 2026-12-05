@@ -997,6 +997,7 @@ export function useLawProvisionNoteMutations() {
         p_question: input.data.questionId ?? undefined,
         p_body: input.data.body,
         p_paragraph: input.data.paragraphLabel ?? undefined,
+        p_paragraph_anchor: input.data.paragraphAnchor ?? undefined,
         p_note: input.data.noteId ?? undefined,
         p_expected_revision: input.data.expectedRevision ?? undefined,
       });
@@ -1436,6 +1437,8 @@ export interface LawHighlightSaveInput {
   versionId: string;
   quote: string;
   paragraphLabel?: string | null;
+  /** Exakter, kollisionsfreier Absatz-Anker aus der Textauswahl. */
+  paragraphAnchor?: string | null;
   contextBefore?: string | null;
   contextAfter?: string | null;
   quoteStart?: number | null;
@@ -1463,6 +1466,7 @@ export function useLawTextHighlightMutations() {
         p_after: input.contextAfter ?? undefined,
         p_start: input.quoteStart ?? undefined,
         p_end: input.quoteEnd ?? undefined,
+        p_paragraph_anchor: input.paragraphAnchor ?? undefined,
       });
       if (error) throw new Error(error.message);
       return data;
@@ -1538,6 +1542,7 @@ export interface LawPrivateNoteSaveInput {
   body: string;
   versionId?: string | null;
   paragraphLabel?: string | null;
+  paragraphAnchor?: string | null;
   highlightId?: string | null;
   noteId?: string | null;
   expectedRevision?: number | null;
@@ -1560,6 +1565,7 @@ export function useLawPrivateNoteMutations() {
         p_body: input.body,
         p_version: input.versionId ?? undefined,
         p_paragraph: input.paragraphLabel ?? undefined,
+        p_paragraph_anchor: input.paragraphAnchor ?? undefined,
         p_highlight: input.highlightId ?? undefined,
         p_note: input.noteId ?? undefined,
         p_expected_revision: input.expectedRevision ?? undefined,

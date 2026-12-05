@@ -94,9 +94,10 @@ try {
     await read("SELECT public.legal_import_conflicts_list($1,$2,$3) AS r", [
       "open",
       50,
-      0,
+      null,
     ])
   )[0].r;
+  assert.equal(list.limit_cap, 100);
   assert.ok(list.total >= 3);
   const contradiction = list.items.find((item) => item.kind === "contradiction");
   const duplicate = list.items.find((item) => item.kind === "duplicate");
@@ -159,7 +160,7 @@ try {
     await read("SELECT public.legal_import_conflicts_list($1,$2,$3) AS r", [
       "resolved",
       10,
-      0,
+      null,
     ])
   )[0].r;
   const resolvedItem = afterResolve.items.find((item) => item.id === contradiction.id);
@@ -199,7 +200,7 @@ try {
     "Scan ohne Superadmin",
   );
   await rejectsWith(
-    read("SELECT public.legal_import_conflicts_list(NULL, 10, 0)"),
+    read("SELECT public.legal_import_conflicts_list(NULL, 10, NULL)"),
     "42501",
     "Konfliktliste ohne Superadmin",
   );

@@ -13280,6 +13280,7 @@ export type Database = {
           created_at: string
           highlight_id: string | null
           id: string
+          paragraph_anchor: string | null
           paragraph_label: string | null
           provision_id: string
           revision: number
@@ -13295,6 +13296,7 @@ export type Database = {
           created_at?: string
           highlight_id?: string | null
           id?: string
+          paragraph_anchor?: string | null
           paragraph_label?: string | null
           provision_id: string
           revision?: number
@@ -13309,6 +13311,7 @@ export type Database = {
           created_at?: string
           highlight_id?: string | null
           id?: string
+          paragraph_anchor?: string | null
           paragraph_label?: string | null
           provision_id?: string
           revision?: number
@@ -13580,6 +13583,7 @@ export type Database = {
           created_at: string
           created_by: string
           id: string
+          paragraph_anchor: string | null
           paragraph_label: string | null
           provision_id: string
           question_id: string | null
@@ -13596,6 +13600,7 @@ export type Database = {
           created_at?: string
           created_by: string
           id?: string
+          paragraph_anchor?: string | null
           paragraph_label?: string | null
           provision_id: string
           question_id?: string | null
@@ -13611,6 +13616,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           id?: string
+          paragraph_anchor?: string | null
           paragraph_label?: string | null
           provision_id?: string
           question_id?: string | null
@@ -13752,9 +13758,12 @@ export type Database = {
           context_before: string
           created_at: string
           id: string
+          paragraph_anchor: string | null
           paragraph_label: string | null
           provision_id: string
           quote: string
+          quote_end: number | null
+          quote_start: number | null
           tenant_id: string
           updated_at: string
           user_id: string
@@ -13767,9 +13776,12 @@ export type Database = {
           context_before?: string
           created_at?: string
           id?: string
+          paragraph_anchor?: string | null
           paragraph_label?: string | null
           provision_id: string
           quote: string
+          quote_end?: number | null
+          quote_start?: number | null
           tenant_id: string
           updated_at?: string
           user_id: string
@@ -13781,9 +13793,12 @@ export type Database = {
           context_before?: string
           created_at?: string
           id?: string
+          paragraph_anchor?: string | null
           paragraph_label?: string | null
           provision_id?: string
           quote?: string
+          quote_end?: number | null
+          quote_start?: number | null
           tenant_id?: string
           updated_at?: string
           user_id?: string
@@ -13966,6 +13981,7 @@ export type Database = {
       legal_act_versions: {
         Row: {
           act_id: string
+          archived_at: string | null
           change_kind: string
           completeness: string
           content_hash: string
@@ -14001,6 +14017,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           act_id: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash: string
@@ -14035,6 +14052,7 @@ export type Database = {
         }
         Update: {
           act_id?: string
+          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash?: string
@@ -14498,17 +14516,20 @@ export type Database = {
       }
       legal_norm_daily_views: {
         Row: {
+          last_counted_at: string
           provision_id: string
           view_count: number
           view_date: string
         }
         ComputedFields: never
         Insert: {
+          last_counted_at?: string
           provision_id: string
           view_count?: number
           view_date?: string
         }
         Update: {
+          last_counted_at?: string
           provision_id?: string
           view_count?: number
           view_date?: string
@@ -27484,6 +27505,7 @@ export type Database = {
           p_highlight?: string
           p_note?: string
           p_paragraph?: string
+          p_paragraph_anchor?: string
           p_provision: string
           p_tenant: string
           p_version?: string
@@ -27620,34 +27642,21 @@ export type Database = {
         Args: { p_limit?: number; p_note: string; p_tenant: string }
         Returns: Json
       }
-      law_provision_note_save:
-        | {
-            Args: {
-              p_act: string
-              p_body?: string
-              p_expected_revision?: number
-              p_note?: string
-              p_provision: string
-              p_question?: string
-              p_tenant: string
-              p_version?: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              p_act: string
-              p_body: string
-              p_expected_revision: number
-              p_note: string
-              p_paragraph: string
-              p_provision: string
-              p_question: string
-              p_tenant: string
-              p_version: string
-            }
-            Returns: Json
-          }
+      law_provision_note_save: {
+        Args: {
+          p_act: string
+          p_body?: string
+          p_expected_revision?: number
+          p_note?: string
+          p_paragraph?: string
+          p_paragraph_anchor?: string
+          p_provision: string
+          p_question?: string
+          p_tenant: string
+          p_version?: string
+        }
+        Returns: Json
+      }
       law_provision_notes_list: {
         Args: {
           p_act: string
@@ -27705,6 +27714,7 @@ export type Database = {
           p_before?: string
           p_end?: number
           p_paragraph?: string
+          p_paragraph_anchor?: string
           p_provision: string
           p_quote: string
           p_start?: number
@@ -28022,7 +28032,7 @@ export type Database = {
       }
       legal_corpus_admin_act_usage: { Args: { p_act: string }; Returns: Json }
       legal_corpus_admin_acts: {
-        Args: { p_limit?: number; p_offset?: number; p_query?: string }
+        Args: { p_cursor?: Json; p_limit?: number; p_query?: string }
         Returns: Json
       }
       legal_corpus_admin_correction_create: {
@@ -28040,9 +28050,9 @@ export type Database = {
       legal_corpus_admin_imports: {
         Args: {
           p_act?: string
+          p_cursor?: Json
           p_from?: string
           p_limit?: number
-          p_offset?: number
           p_source?: string
           p_status?: string
           p_to?: string
@@ -28111,6 +28121,21 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      legal_corpus_hyphenation_correct: {
+        Args: { p_provision_version: string; p_reason: string; p_revision: number; p_text: string }
+        Returns: Json
+      }
+      legal_corpus_hyphenation_history: {
+        Args: { p_cursor?: Json; p_limit?: number }
+        Returns: Json
+      }
+      legal_corpus_hyphenation_provision: { Args: { p_provision_version: string }; Returns: Json }
+      legal_corpus_hyphenation_scan: {
+        Args: { p_cursor?: Json; p_include_unpublished?: boolean; p_limit?: number; p_reason?: string }
+        Returns: Json
+      }
+      legal_corpus_hyphenation_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
+      legal_corpus_norm_view_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
       legal_corpus_import_read: { Args: { p_run: string }; Returns: Json }
       legal_corpus_purge_selftest: {
         Args: Record<PropertyKey, never>
@@ -28145,7 +28170,7 @@ export type Database = {
         Returns: Json
       }
       legal_import_conflicts_list: {
-        Args: { p_limit?: number; p_offset?: number; p_status?: string }
+        Args: { p_cursor?: Json; p_limit?: number; p_status?: string }
         Returns: Json
       }
       legal_import_conflicts_scan: {

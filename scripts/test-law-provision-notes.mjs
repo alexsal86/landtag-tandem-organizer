@@ -37,13 +37,16 @@ const createAct = async () => {
   return { actId: act.id, versionId: version.id, provisionId: provision.id };
 };
 
-const saveNote = async (args) =>
-  (await read(
+const saveNote = async (args) => {
+  const values = [...args];
+  while (values.length < 10) values.push(null);
+  return (await read(
     `SELECT public.law_provision_note_save(
-       $1,$2,$3,$4,$5,$6,$7,$8
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
      ) AS note`,
-    args,
+    values,
   ))[0].note;
+};
 
 const listNotes = async (tenant, actId, provisionId, versionId = null) =>
   (await read(
@@ -74,8 +77,11 @@ try {
   await actor(clara);
   const created = await saveNote([
     officeA, actId, provisionId, versionId, questionA, NOTE_BODY, null, null,
+    '(2)', 'law-abs-2~2',
   ]);
   assert.equal(created.body, NOTE_BODY);
+  assert.equal(created.paragraph_label, '(2)');
+  assert.equal(created.paragraph_anchor, 'law-abs-2~2');
   assert.equal(created.version_id, versionId);
   assert.equal(created.question_id, questionA);
   assert.equal(created.revision, 1);
@@ -84,6 +90,7 @@ try {
   let page = await listNotes(officeA, actId, provisionId, versionId);
   assert.equal(page.total, 1);
   assert.equal(page.items[0].author_name, 'Clara Beispiel');
+  assert.equal(page.items[0].paragraph_anchor, 'law-abs-2~2');
   assert.equal(page.items[0].version_label, 'Selbsttestfassung');
   assert.equal(page.items[0].question_title, QUESTION_TITLE);
   assert.equal(page.items[0].can_edit, true);
@@ -141,6 +148,7 @@ try {
   assert.equal(updated.revision, 2);
   assert.equal(updated.body, 'Aktualisierter Hinweis.');
   assert.equal(updated.version_id, null);
+  assert.equal(updated.paragraph_anchor, 'law-abs-2~2', 'Änderung ohne Anker erhält den gespeicherten Anker');
 
   // 6. Inaktive Mitglieder und fremde Fragen werden abgewiesen.
   await actor(inactive);

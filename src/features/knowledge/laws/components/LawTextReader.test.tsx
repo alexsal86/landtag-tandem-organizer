@@ -734,6 +734,10 @@ it("opens the comparison directly from a notification deep link", async () => {
 
   expect(await screen.findByText("Änderungsvergleich")).toBeInTheDocument();
   expect(screen.getByText("allgemeinbildenden")).toBeInTheDocument();
+
+  const before = state.onParamsChange.mock.calls.length;
+  fireEvent.keyDown(window, { key: "j" });
+  expect(state.onParamsChange).toHaveBeenCalledTimes(before);
 });
 
 it("offers a collapsible table of contents for mobile navigation", () => {
@@ -762,11 +766,9 @@ it("navigiert mit klebender Leiste, Tastatur und erhält die Normidentität in d
   const next = screen.getByRole("button", { name: "Nächste Norm" });
   expect(previous).toBeDisabled();
   expect(next).toBeEnabled();
-  expect(
-    screen.getByText(/Norm 1 von 2 · Alt\+←\/→/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/Norm 1 von 2 · J\/K/)).toBeInTheDocument();
 
-  fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });
+  fireEvent.keyDown(window, { key: "j" });
   const keyed = state.onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
   expect(keyed.get("norm")).toBe("de-bw/test/paragraph-2");
   expect(keyed.get("fassung")).toBe("version-1");
@@ -796,10 +798,22 @@ it("startet und beendet den Lesemodus per Alt+L und ignoriert Eingabefelder", ()
   ).toBeInTheDocument();
 
   fireEvent.keyDown(screen.getByLabelText("Im Gesetz suchen"), {
-    key: "ArrowRight",
-    altKey: true,
+    key: "j",
   });
   expect(state.onParamsChange).not.toHaveBeenCalled();
+});
+
+it("ignoriert Normtasten bei offenem Dialog", () => {
+  renderReader({
+    params: new URLSearchParams("norm=de-bw/test/paragraph-1"),
+  });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: /Wissensfrage stellen/ }),
+  );
+  const before = state.onParamsChange.mock.calls.length;
+  fireEvent.keyDown(window, { key: "j" });
+  expect(state.onParamsChange).toHaveBeenCalledTimes(before);
 });
 
 it("zeichnet gespeicherte persönliche Markierungen an der exakten wiederholten Textstelle und nur in ihrer Fassung", () => {

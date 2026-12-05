@@ -691,6 +691,60 @@ export const legalCorpusScenario: TestScenario = {
       },
     },
     {
+      id: "admin-cursor-lists",
+      label: "Verwaltungslisten blättern per Cursor und nennen ihre Seitengrenze",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const [acts, imports, conflicts] = await Promise.all([
+          call("legal_corpus_admin_acts", { p_limit: 1 }),
+          call("legal_corpus_admin_imports", { p_limit: 1 }),
+          call("legal_import_conflicts_list", { p_limit: 1 }),
+        ]);
+        const responses = [acts, imports, conflicts];
+        if (responses.every((response) => response.error?.code === "42501")) {
+          return {
+            ok: true,
+            skipped: "Nur Superadmins können die Seitengrenzen der Verwaltungslisten prüfen.",
+            message: "Nur Superadmins können die Seitengrenzen der Verwaltungslisten prüfen.",
+          };
+        }
+        const errors = responses
+          .map((response) => response.error?.code)
+          .filter((code): code is string => Boolean(code));
+        const capOf = (response: { data: unknown }) =>
+          response.data && typeof response.data === "object"
+            ? Number((response.data as { limit_cap?: unknown }).limit_cap)
+            : 0;
+        const caps =
+          capOf(acts) === 50 && capOf(imports) === 50 && capOf(conflicts) === 100;
+        const invalid = await call("legal_corpus_admin_acts", {
+          p_limit: 1,
+          p_cursor: { title: 1 } as unknown as Record<string, unknown>,
+        });
+        const invalidRejected = invalid.error?.code === "22023";
+        const ok = errors.length === 0 && caps && invalidRejected;
+        return {
+          ok,
+          message: ok
+            ? "Rechtsakte, Importe und Prüffälle melden 50/50/100 als harte Seitengrenze; ein typfremder Cursor wird abgelehnt."
+            : errors.length > 0
+              ? `Verwaltungsliste nicht lesbar: ${errors.join(", ")}`
+              : "Seitengrenze oder Cursor-Ablehnung der Verwaltungslisten ist nicht erfüllt.",
+          details: {
+            caps: {
+              acts: capOf(acts),
+              imports: capOf(imports),
+              conflicts: capOf(conflicts),
+            },
+            invalidCursorRejected: invalidRejected,
+            errors,
+          },
+        };
+      },
+    },
+    {
       id: "import-preview-analysis",
       label: "Importvorschau weist Struktur, Fassungsdaten und Abweichungen aus",
       kind: "logic",

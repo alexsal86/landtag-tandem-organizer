@@ -13,6 +13,7 @@ import {
 } from "../hooks";
 import {
   appendLawNoteMention,
+  lawAnnotationParagraphAnchor,
   lawNoteHistoryEventLabel,
   lawParagraphLabel,
   plainLawNoteBody,
@@ -180,6 +181,7 @@ function ProvisionNotes({
           versionId: editing ? editing.version_id : (versionId ?? null),
           questionId: questionId || null,
           paragraphLabel: editing?.paragraph_label ?? null,
+          paragraphAnchor: editing?.paragraph_anchor ?? null,
           body,
           expectedRevision: editing?.revision ?? null,
         },
@@ -261,10 +263,21 @@ function ProvisionNotes({
         </p>
       ) : (
         <ul className={styles.provisionNoteList}>
-          {notes.data?.items.map((note) => (
+          {notes.data?.items.map((note) => {
+            const noteAnchor = lawAnnotationParagraphAnchor(
+              note.paragraph_anchor,
+              note.paragraph_label,
+            );
+            return (
             <li key={note.id} className={styles.provisionNoteItem}>
               <p className={styles.provisionNoteBody}>
-                {plainLawNoteBody(note.body)}
+                {noteAnchor ? (
+                  <a className={styles.provisionNoteAnchorLink} href={`#${noteAnchor}`}>
+                    {plainLawNoteBody(note.body)}
+                  </a>
+                ) : (
+                  plainLawNoteBody(note.body)
+                )}
               </p>
               <p className={styles.provisionNoteMeta}>
                 {note.author_name} · {noteDate(note.created_at)}
@@ -333,7 +346,8 @@ function ProvisionNotes({
                 noteId={historyNote === note.id ? note.id : null}
               />
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 

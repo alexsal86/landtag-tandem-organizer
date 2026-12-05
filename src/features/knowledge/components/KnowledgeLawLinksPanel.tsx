@@ -10,6 +10,7 @@ import {
   knowledgeLawLinkActions,
   knowledgeLawLinkLabel,
   knowledgeLawLinkRemoveArgs,
+  knowledgeLawLinkRemoveLabel,
   lawDetailPath,
   MAX_QUESTION_LAW_LINKS,
 } from "../laws/logic";
@@ -134,10 +135,6 @@ export function KnowledgeLawLinksPanel({
               isSuperseded: Boolean(link.superseded_at),
               legalActAvailable: Boolean(legalAct),
             });
-            // Ohne eingebetteten Rechtsakt bleibt nur die stabile Link-ID;
-            // sie benennt den Bezug für das Entfernen und ist der einzige
-            // Identitätsanker des Löschwegs.
-            const label = legalAct?.title ?? "ohne verfügbares Gesetz";
             const provisionLabel = knowledgeLawLinkLabel({
               provisionReference: link.provision_reference,
               legalProvisionId: link.legal_provision_id,
@@ -145,6 +142,16 @@ export function KnowledgeLawLinksPanel({
               provisionLabel:
                 link.legal_provision_version?.label ??
                 link.legal_provision?.canonical_key,
+            });
+            // Ohne eingebetteten Rechtsakt bleibt nur die stabile Link-ID;
+            // sie benennt den Bezug für das Entfernen und ist der einzige
+            // Identitätsanker des Löschwegs. Der Name nennt Normangabe und
+            // Link-ID, damit mehrere solche Bezüge nicht identisch heißen.
+            const label = legalAct?.title ?? "ohne verfügbares Gesetz";
+            const removeLabel = knowledgeLawLinkRemoveLabel({
+              legalActTitle: legalAct?.title,
+              provisionLabel,
+              linkId: link.id,
             });
             const versionLabel =
               link.legal_provision_version?.legal_act_versions?.version_label;
@@ -231,7 +238,7 @@ export function KnowledgeLawLinksPanel({
                       variant="ghost"
                       size="sm"
                       disabled={write.isPending}
-                      aria-label={`Gesetzesbezug ${label} entfernen`}
+                      aria-label={removeLabel}
                       title="Gesetzesbezug entfernen"
                       onClick={() => void remove(link)}
                     >

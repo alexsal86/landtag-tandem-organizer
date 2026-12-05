@@ -131,7 +131,7 @@ Aktivitätsuntergrenze.
   Zählung; das ist kein personenbezogenes Reichweitenmaß.
 - Die Migrationen `20261204002700_legal_quality_workflow.sql`,
   `20261204002800_legal_search_window_stats.sql` und
-  `20261204010400_law_norm_view_rate_limit.sql` wurden im PGlite-Harness
+  `20261205181700_law_norm_view_rate_limit.sql` wurden im PGlite-Harness
   ausgeführt; der Ausrollstatus steht im Abschlussbericht.
 - Historische Tageszähler oberhalb von 500 wurden durch die Migration einmalig
   auf 500 begrenzt; eine exakte Rekonstruktion der alten Aufrufe ist nicht

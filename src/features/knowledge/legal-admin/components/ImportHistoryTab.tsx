@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sourceRegistry } from "../../legal-import/adapters/sources/registry";
-import { useAdminImportDetail, useAdminImports } from "../hooks";
+import { useAdminCursorTrail, useAdminImportDetail, useAdminImports } from "../hooks";
 import {
   describeImportSummary,
   formatAdminDateTime,
@@ -39,14 +39,14 @@ const EMPTY_FILTERS: AdminImportFilters = { from: "", to: "", source: "", act: "
 export function ImportHistoryTab() {
   const [form, setForm] = useState<AdminImportFilters>(EMPTY_FILTERS);
   const [filters, setFilters] = useState<AdminImportFilters>(EMPTY_FILTERS);
-  const [offset, setOffset] = useState(0);
+  const trail = useAdminCursorTrail();
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
-  const imports = useAdminImports(filters, offset, LIMIT);
+  const imports = useAdminImports(filters, trail.cursor, LIMIT);
 
   const applyFilters = (event: React.FormEvent) => {
     event.preventDefault();
+    trail.reset();
     setFilters({ ...form });
-    setOffset(0);
   };
 
   return (
@@ -55,8 +55,8 @@ export function ImportHistoryTab() {
         <CardHeader>
           <CardTitle className="text-base">Importe filtern</CardTitle>
           <CardDescription>
-            Die Historie ist unveränderlich. Filter wirken serverseitig; es werden höchstens{" "}
-            {LIMIT} Läufe pro Seite geladen.
+            Die Historie ist unveränderlich. Filter wirken serverseitig; die harte
+            Seitengrenze meldet der Server als {"limit_cap"}.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -135,7 +135,7 @@ export function ImportHistoryTab() {
                 onClick={() => {
                   setForm(EMPTY_FILTERS);
                   setFilters(EMPTY_FILTERS);
-                  setOffset(0);
+                  trail.reset();
                 }}
               >
                 Zurücksetzen
@@ -151,7 +151,7 @@ export function ImportHistoryTab() {
             <Skeleton key={index} className="h-28 w-full" />
           ))}
         </div>
-      ) : imports.isError || !imports.data ? (
+      ) : imports.isError ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -170,7 +170,7 @@ export function ImportHistoryTab() {
             </Button>
           </CardContent>
         </Card>
-      ) : imports.data.items.length === 0 ? (
+      ) : imports.items.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
             Keine Importläufe für diese Filter.
@@ -179,7 +179,7 @@ export function ImportHistoryTab() {
       ) : (
         <>
           <ul className="space-y-3">
-            {imports.data.items.map((run) => (
+            {imports.items.map((run) => (
               <li key={run.id}>
                 <Card>
                   <CardHeader className="pb-3">
@@ -233,10 +233,16 @@ export function ImportHistoryTab() {
             ))}
           </ul>
           <PaginationControls
-            total={imports.data.total}
-            limit={imports.data.limit}
-            offset={imports.data.offset}
-            onChange={setOffset}
+            loaded={imports.items.length}
+            total={imports.total}
+            limitCap={imports.limitCap}
+            hasPrevious={trail.canGoPrevious}
+            hasNext={Boolean(imports.nextCursor)}
+            onPrevious={trail.goPrevious}
+            onNext={() => {
+              if (imports.nextCursor) trail.goNext(imports.nextCursor);
+            }}
+            busy={imports.isFetching}
             label="Importläufe"
           />
         </>

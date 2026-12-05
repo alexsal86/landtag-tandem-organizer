@@ -32,9 +32,11 @@ Meldung `pdf_columns_detected` bleibt bestehen.
 
 ## 2. Bereits importierte Fassungen erkennen
 
-`legal_corpus_hyphenation_scan(p_limit, p_offset, p_include_unpublished,
-p_reason)` durchsucht den gespeicherten Bestand und liefert ausschließlich eine
-Prüfliste. Erkannt werden vier Fälle:
+`legal_corpus_hyphenation_scan(p_limit, p_include_unpublished, p_reason,
+p_cursor)` durchsucht den gespeicherten Bestand und liefert ausschließlich eine
+Prüfliste. Geblättert wird über den zurückgegebenen Cursor, nicht über einen
+Offset; `limit_cap` nennt die harte Seitengrenze von 200. Erkannt werden vier
+Fälle:
 
 | Prüffall | Bedeutung | Beispiel |
 | --- | --- | --- |
@@ -73,15 +75,19 @@ Jede Korrektur verlangt eine Begründung (3–1000 Zeichen) und schreibt eine
 Zeile in das append-only-Protokoll `legal_hyphenation_reports` mit alten und
 neuen Prüfsummen, Person und optionaler Korrekturfassung.
 `legal_corpus_hyphenation_provision` liefert den vollständigen Wortlaut für die
-Korrekturmaske; `legal_corpus_hyphenation_history` liest den Verlauf.
+Korrekturmaske; `legal_corpus_hyphenation_history(p_limit, p_cursor)` liest den
+Verlauf über einen Keyset-Cursor (`created_at`, ID) und meldet ebenfalls
+`limit_cap = 200`.
 
 ## 4. Oberfläche und Berechtigungen
 
 Der Reiter **Worttrennung** in `LegalCorpusAdmin` (`HyphenationTab`) bietet
 Prüffallart-Filter, Einbeziehung unveröffentlichter Fassungen, Suche,
-Seitennavigation, Korrektur-Dialog mit vollständigem Wortlaut und Begründung
-sowie den Verlauf. Nach einer Korrektur veröffentlichter Fassungen öffnet
-„Korrekturfassung öffnen“ die neue Fassung in der Aktenansicht.
+Cursor-Navigation mit sichtbarer Seitengrenze, Korrektur-Dialog mit vollständigem
+Wortlaut und Begründung sowie den Verlauf. Nach einer Korrektur veröffentlichter
+Fassungen öffnet „Korrekturfassung öffnen“ die neue Fassung in der Aktenansicht.
+Der Selbsttest prüft die `limit_cap`-Werte und die Ablehnung typfremder Cursor,
+ohne Daten zu ändern.
 
 Alle vier RPCs prüfen `legal_corpus_can_write()` serverseitig und antworten
 regulären Nutzern mit `42501`; `PUBLIC` und `anon` haben kein `EXECUTE`. Das
@@ -90,13 +96,14 @@ nur über die RPCs lesbar.
 
 ## 5. Selbsttest und Tests
 
-- `legal_corpus_hyphenation_selftest()` prüft in einer zurückgerollten
-  Untertransaktion: Scan aller vier Prüffälle, Filter, Ausschluss
-  unveröffentlichter Fassungen, Lesen des Wortlauts, Korrektur in place,
-  Identitäts- und Fassungserhalt, Prüfungsrücksetzung, idempotente Wiederholung,
-  Korrekturfassung einer veröffentlichten Fassung, beide Protokollzeilen und das
-  Schreibgate. Fehlt der Superadmin, wird der Lauf als nicht ausgeführt
-  (`skipped`) gemeldet, nie als bestanden.
+- `legal_corpus_hyphenation_selftest()` prüft die Cursor-Verträge von Suche
+  und Verlauf: `limit_cap = 200`, Array-Rückgabe und die Ablehnung typfremder
+  Cursor mit `22023`. Der Selbsttest ändert keine Daten. Fehlt der Superadmin,
+  wird der Lauf als nicht ausgeführt (`skipped`) gemeldet, nie als bestanden.
+- `scripts/test-legal-hyphenation.mjs` prüft zusätzlich Scan, Filter,
+  Ausschluss unveröffentlichter Fassungen, Korrektur in place, Identitäts- und
+  Fassungserhalt, idempotente Wiederholung, Korrekturfassung einer
+  veröffentlichten Fassung und beide Protokollzeilen.
 - Szenario `legal-corpus`, Schritt `hyphenation-selftest` (kind `db`, kritisch).
 - `src/features/knowledge/legal-import/adapters/__tests__/hyphenation.test.ts`
   (Entscheidung, Prüfscan, Hinweise, PDF-Grenzen).

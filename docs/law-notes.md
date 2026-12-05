@@ -29,8 +29,17 @@ Labels derselben geöffneten Norm werden mit `~2`, `~3` usw. eindeutig; der
 erste Absatz bleibt unter dem alten Anker erreichbar. Unsichere Zeichen werden
 verlustfrei als sechsstellige Unicode-Sequenz kodiert (`2/3` wird zu
 `#law-abs-2~00002f3`). Alte, aus Prozentzeichen entfernte Anker bleiben als
-Kompatibilitätsziel erhalten. Die Anker werden nicht gespeichert und ändern
-weder Normidentität noch Fassungsbezug.
+Kompatibilitätsziel erhalten. Die Anker ändern weder Normidentität noch
+Fassungsbezug.
+
+Persönliche Markierungen, private Notizen und gemeinsame Büronotizen
+speichern den exakten Anker des ausgewählten Absatzes mit. Der Link aus der
+persönlichen Liste und aus der Büronotiz verwendet diesen gespeicherten Anker
+und öffnet deshalb auch bei wiederholten Labels den richtigen Absatz. Ältere
+Zeilen ohne Anker fallen auf den bisherigen labelbasierten Anker zurück; das
+bleibt eine Näherung an den ersten Absatz.
+Beim ausdrücklichen Übernehmen in eine andere Fassung wird der Quellanker
+nicht übertragen, weil er dort eine andere Stelle bezeichnen könnte.
 - **Frage stellen** und **Aufgabe erstellen** wie bisher.
 
 ## Fassungsbindung
@@ -119,16 +128,30 @@ erneuter Versuch nichts anderes als den offenen Schritt nachholt.
 
 - `src/features/knowledge/laws/annotations.test.ts` prüft Zitat-, Kontext-,
   Absatz- und Kontrollzeichengrenzen, Fassungslabels, Zitatformat,
-  Erwähnungstoken und Aufgabensortierung.
+  Erwähnungstoken, Aufgabensortierung und den Vorrang des gespeicherten
+  Absatz-Ankers vor dem Label.
+- `src/features/knowledge/laws/components/LawPersonalAnnotations.test.tsx`
+  prüft, dass Markierungen und private Notizen ihre Anker-Links auch bei
+  wiederholten Labels unterscheiden und alte Zeilen ohne Anker zurückfallen.
 - `src/features/knowledge/laws/taskOutcome.test.ts` prüft die getrennten
   Erfolgspfade für Aufgabe, Normbezug und Benachrichtigung; der
   Komponententest deckt den erneuten Versuch ohne zweite Aufgabe ab.
+- `scripts/test-law-provision-notes.mjs` prüft den exakten Anker der
+gemeinsamen Büronotizen über Anlegen, Liste und Änderung ohne Anker; der
+Anker bleibt beim Ändern eines anderen Felds erhalten.
+- `LawSelectionNoteDialog.test.tsx` prüft, dass der Notizdialog den Anker der
+Textauswahl sowohl an private als auch an gemeinsame Büronotizen übergibt.
+- `LawProvisionKnowledge.test.tsx` prüft den Anker-Link aus der Büronotizliste.
 - `scripts/test-law-annotations.mjs` (`npm run test:law-annotations:db`) prüft
   in PGlite dieselbe Person mit identischer Markierung in zwei Büros: getrennte
   Zeilen, bürogebundenes Speichern und Übernehmen sowie Löschen ohne Wirkung
   im anderen Büro. Derselbe Lauf prüft die Textgrenzen: 400 Zeichen Kontext
   werden exakt gespeichert, 401 Zeichen und C0-/C1-Zeichen abgelehnt, ohne eine
-  gekürzte Zeile anzulegen; 1000 Emojis zählen als 1000 Zeichen.
+  gekürzte Zeile anzulegen; 1000 Emojis zählen als 1000 Zeichen. Markierungen
+  und private Notizen speichern ihren exakten Absatz-Anker, geben ihn in der
+  Liste zurück und lehnen einen ungültigen Anker ab; ein Update ohne Anker
+  löscht einen bereits gespeicherten Anker nicht. Dasselbe gilt für die
+  gemeinsamen Büronotizen.
 - Der Selbsttest `law-text-reader` enthält die Schritte `annotation-rules`
   (reine Regeln), `task-outcome-rules` (getrennte Erfolgspfade) und
   `annotations-db` (Markierung und private Notiz an einer veröffentlichten

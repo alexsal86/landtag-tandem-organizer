@@ -2345,6 +2345,12 @@
   overflow-wrap: anywhere;
 }
 
+.provisionNoteAnchorLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .provisionNoteMeta {
   margin: 6px 0 0;
   color: var(--knowledge-muted);

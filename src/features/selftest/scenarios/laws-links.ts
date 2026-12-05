@@ -4,6 +4,7 @@ import {
   knowledgeLawLinkActions,
   knowledgeLawLinkPayload,
   knowledgeLawLinkRemoveArgs,
+  knowledgeLawLinkRemoveLabel,
   lawDetailPath,
   lawKnowledgeAssignPayload,
   lawProvisionLabel,
@@ -148,7 +149,8 @@ export const lawsLinksScenario: TestScenario = {
     },
     {
       id: "law-link-action-rules",
-      label: "Gesetzesbezug-Aktionen: Entfernen über die stabile Link-ID ohne eingebetteten Rechtsakt",
+      label:
+        "Gesetzesbezug-Aktionen: Entfernen über die stabile Link-ID ohne eingebetteten Rechtsakt, eindeutiger Aria-Name",
       kind: "logic",
       run: async () => {
         const active = knowledgeLawLinkActions({
@@ -184,6 +186,21 @@ export const lawsLinksScenario: TestScenario = {
           legalActAvailable: true,
         });
         const args = knowledgeLawLinkRemoveArgs(" link-1 ", 7);
+        const actLabel = knowledgeLawLinkRemoveLabel({
+          legalActTitle: "Schulgesetz",
+          provisionLabel: "§ 23 Abs. 2",
+          linkId: "link-1",
+        });
+        const firstWithoutAct = knowledgeLawLinkRemoveLabel({
+          legalActTitle: null,
+          provisionLabel: "§ 23 Abs. 2",
+          linkId: "link-1",
+        });
+        const secondWithoutAct = knowledgeLawLinkRemoveLabel({
+          legalActTitle: null,
+          provisionLabel: "§ 23 Abs. 2",
+          linkId: "link-2",
+        });
         const checks = [
           active.canCreate && active.canEdit && active.canRemove,
           !archived.canCreate && !archived.canEdit && archived.canRemove,
@@ -197,6 +214,12 @@ export const lawsLinksScenario: TestScenario = {
           !merged.canCreate && !merged.canEdit && !merged.canRemove,
           !readOnly.canRemove,
           args.p_link === "link-1" && args.p_expected_revision === 7,
+          actLabel === "Gesetzesbezug Schulgesetz entfernen",
+          firstWithoutAct ===
+            "Gesetzesbezug § 23 Abs. 2 (Link link-1) entfernen",
+          secondWithoutAct ===
+            "Gesetzesbezug § 23 Abs. 2 (Link link-2) entfernen",
+          firstWithoutAct !== secondWithoutAct,
         ];
         return {
           ok: checks.every(Boolean),

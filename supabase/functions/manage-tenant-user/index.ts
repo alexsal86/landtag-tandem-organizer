@@ -93,7 +93,7 @@ async function revokeMatrixCredentials(
  * Homeserver abgemeldet und erst danach entfernt.
  */
 async function revokeLegacyMatrixCredentials(
-  supabaseAdmin: any,
+  supabaseAdmin: SupabaseAdmin,
   input: { dryRun: boolean },
 ): Promise<LegacyRevocationReport | { error: string }> {
   try {
@@ -125,7 +125,7 @@ async function revokeLegacyMatrixCredentials(
 }
 
 async function logAdminAction(
-  supabaseAdmin: any,
+  supabaseAdmin: SupabaseAdmin,
   actorUserId: string,
   actorEmail: string | undefined,
   action: string,
@@ -235,24 +235,41 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
           allAuthUsers.push(...data.users);
           if (data.users.length < 500) break;
         }
-        const readAll = async (table: string, columns: string, activeOnly = false) => {
-          const rows: Record<string, any>[] = [];
+        // Dynamische Tabellen-/Spaltennamen lassen keine Ableitung aus den
+        // Supabase-Generics zu; die deklarierte Zeilenform ist hier die einzige
+        // belastbare Typquelle.
+        const asRows = <Row>(value: unknown): Row[] => (value ?? []) as Row[];
+        const readAll = async <Row>(table: string, columns: string, activeOnly = false): Promise<Row[]> => {
+          const rows: Row[] = [];
           for (let offset = 0; ; offset += 500) {
             let query = supabaseAdmin.from(table).select(columns).order('id').range(offset, offset + 499);
             if (activeOnly) query = query.eq('is_active', true);
             const { data, error } = await query;
             if (error) throw error;
-            rows.push(...((data ?? []) as unknown as Record<string, any>[]));
-            if (!data || data.length < 500) break;
+            const pageRows = asRows<Row>(data);
+            rows.push(...pageRows);
+            if (pageRows.length < 500) break;
           }
           return rows;
         };
+        type ProfileRow = {
+          user_id: string;
+          display_name: string | null;
+          avatar_url: string | null;
+        };
+        type MembershipRow = {
+          user_id: string;
+          tenant_id: string;
+          role: string;
+          is_active: boolean;
+          tenants: { id: string; name: string | null } | null;
+        };
         const [profiles, memberships] = await Promise.all([
-          readAll('profiles', 'user_id, display_name, avatar_url'),
-          readAll('user_tenant_memberships', 'user_id, tenant_id, role, is_active, tenants:tenant_id (id, name)', true),
+          readAll<ProfileRow>('profiles', 'user_id, display_name, avatar_url'),
+          readAll<MembershipRow>('user_tenant_memberships', 'user_id, tenant_id, role, is_active, tenants:tenant_id (id, name)', true),
         ]);
         const profileMap = new Map(profiles.map(profile => [profile.user_id, profile]));
-        const membershipMap = new Map<string, typeof memberships>();
+        const membershipMap = new Map<string, MembershipRow[]>();
         for (const membership of memberships) {
           const list = membershipMap.get(membership.user_id) ?? [];
           list.push(membership); membershipMap.set(membership.user_id, list);
@@ -271,7 +288,7 @@ serve(withSafeHandler("manage-tenant-user", async (req) => {
             created_at: authUser.created_at,
             tenants: userMemberships.map(m => ({
               id: m.tenant_id,
-              name: (m.tenants as any)?.name || 'Unbekannt',
+              name: m.tenants?.name || 'Unbekannt',
               role: m.role
             }))
           };

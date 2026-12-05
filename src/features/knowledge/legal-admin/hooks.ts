@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import {
   getAdminAct,
   getAdminActs,
@@ -30,6 +31,7 @@ import type {
   AdminActUpdateInput,
   AdminConflictStatus,
   AdminCorrectionInput,
+  AdminCursor,
   AdminImportFilters,
   AdminVersionEditInput,
 } from "./types";
@@ -39,19 +41,56 @@ const KEY = "legal-admin";
 export const legalAdminKeys = {
   all: [KEY] as const,
   overview: [KEY, "overview"] as const,
-  acts: (query: string, offset: number, limit: number) => [KEY, "acts", query, offset, limit] as const,
+  acts: (query: string, cursor: AdminCursor | null, limit: number) =>
+    [KEY, "acts", query, cursor, limit] as const,
   act: (actId: string) => [KEY, "act", actId] as const,
   actUsage: (actId: string) => [KEY, "act-usage", actId] as const,
   version: (versionId: string) => [KEY, "version", versionId] as const,
-  imports: (filters: AdminImportFilters, offset: number, limit: number) =>
-    [KEY, "imports", filters.from, filters.to, filters.source, filters.act, filters.status, offset, limit] as const,
+  imports: (filters: AdminImportFilters, cursor: AdminCursor | null, limit: number) =>
+    [KEY, "imports", filters.from, filters.to, filters.source, filters.act, filters.status, cursor, limit] as const,
   importDetail: (runId: string) => [KEY, "import", runId] as const,
   sources: [KEY, "sources"] as const,
   usage: (days: number) => [KEY, "usage", days] as const,
   quality: (days: number) => [KEY, "quality", days] as const,
-  conflicts: (status: AdminConflictStatus | null, offset: number, limit: number) =>
-    [KEY, "conflicts", status, offset, limit] as const,
+  conflicts: (status: AdminConflictStatus | null, cursor: AdminCursor | null, limit: number) =>
+    [KEY, "conflicts", status, cursor, limit] as const,
 };
+
+/** Hält die bereits gelieferten Cursor fest, damit „Zurück“ ohne Offset blättert. */
+export function useAdminCursorTrail() {
+  const [state, setState] = useState<{
+    cursor: AdminCursor | null;
+    trail: Array<AdminCursor | null>;
+  }>({ cursor: null, trail: [] });
+
+  const goNext = useCallback((next: AdminCursor) => {
+    setState((current) => ({
+      cursor: next,
+      trail: [...current.trail, current.cursor],
+    }));
+  }, []);
+  const goPrevious = useCallback(() => {
+    setState((current) => {
+      if (current.trail.length === 0) return current;
+      return {
+        cursor: current.trail[current.trail.length - 1] ?? null,
+        trail: current.trail.slice(0, -1),
+      };
+    });
+  }, []);
+  const reset = useCallback(() => {
+    setState({ cursor: null, trail: [] });
+  }, []);
+
+  return {
+    cursor: state.cursor,
+    previousCursor: state.trail[state.trail.length - 1] ?? null,
+    canGoPrevious: state.trail.length > 0,
+    goNext,
+    goPrevious,
+    reset,
+  };
+}
 
 const invalidateLegalAdmin = async (queryClient: ReturnType<typeof useQueryClient>): Promise<void> => {
   await Promise.all([
@@ -90,16 +129,25 @@ export function useAdminQuality(days: number, enabled = true) {
 
 export function useAdminConflicts(
   status: AdminConflictStatus | null,
-  offset: number,
+  cursor: AdminCursor | null,
   limit = 25,
 ) {
-  return useQuery({
-    queryKey: legalAdminKeys.conflicts(status, offset, limit),
-    queryFn: () => getAdminConflicts(status, limit, offset),
-    enabled: true,
+  const query = useInfiniteQuery({
+    queryKey: legalAdminKeys.conflicts(status, cursor, limit),
+    initialPageParam: cursor,
+    queryFn: ({ pageParam }) => getAdminConflicts(status, limit, pageParam),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: (previous) => previous,
     staleTime: 15_000,
   });
+  const pages = query.data?.pages ?? [];
+  return {
+    ...query,
+    items: pages.flatMap((page) => page.items),
+    total: pages[0]?.total ?? 0,
+    limitCap: pages[0]?.limit_cap ?? null,
+    nextCursor: pages.at(-1)?.next_cursor ?? null,
+  };
 }
 
 export function useScanAdminConflicts() {
@@ -133,14 +181,29 @@ export function useAdminOverview(enabled = true) {
   });
 }
 
-export function useAdminActs(query: string, offset: number, limit = 25, enabled = true) {
-  return useQuery({
-    queryKey: legalAdminKeys.acts(query, offset, limit),
-    queryFn: () => getAdminActs(query, limit, offset),
+export function useAdminActs(
+  queryText: string,
+  cursor: AdminCursor | null,
+  limit = 25,
+  enabled = true,
+) {
+  const query = useInfiniteQuery({
+    queryKey: legalAdminKeys.acts(queryText, cursor, limit),
+    initialPageParam: cursor,
+    queryFn: ({ pageParam }) => getAdminActs(queryText, limit, pageParam),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled,
     placeholderData: (previous) => previous,
     staleTime: 30_000,
   });
+  const pages = query.data?.pages ?? [];
+  return {
+    ...query,
+    items: pages.flatMap((page) => page.items),
+    total: pages[0]?.total ?? 0,
+    limitCap: pages[0]?.limit_cap ?? null,
+    nextCursor: pages.at(-1)?.next_cursor ?? null,
+  };
 }
 
 export function useAdminAct(actId: string | null) {
@@ -170,14 +233,27 @@ export function useAdminVersion(versionId: string | null) {
   });
 }
 
-export function useAdminImports(filters: AdminImportFilters, offset: number, limit = 25) {
-  return useQuery({
-    queryKey: legalAdminKeys.imports(filters, offset, limit),
-    queryFn: () => getAdminImports(filters, limit, offset),
-    enabled: true,
+export function useAdminImports(
+  filters: AdminImportFilters,
+  cursor: AdminCursor | null,
+  limit = 25,
+) {
+  const query = useInfiniteQuery({
+    queryKey: legalAdminKeys.imports(filters, cursor, limit),
+    initialPageParam: cursor,
+    queryFn: ({ pageParam }) => getAdminImports(filters, limit, pageParam),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: (previous) => previous,
     staleTime: 30_000,
   });
+  const pages = query.data?.pages ?? [];
+  return {
+    ...query,
+    items: pages.flatMap((page) => page.items),
+    total: pages[0]?.total ?? 0,
+    limitCap: pages[0]?.limit_cap ?? null,
+    nextCursor: pages.at(-1)?.next_cursor ?? null,
+  };
 }
 
 export function useAdminImportDetail(runId: string | null) {

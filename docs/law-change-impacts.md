@@ -14,7 +14,11 @@ Die Auswertung ist rein lesend und vergleicht die gewählte – ohne Angabe die
 jüngste – veröffentlichte Fassung mit der vorherigen veröffentlichten Fassung
 derselben Akte. Betroffene Normen stammen aus dem bestehenden Fassungsvergleich
 (`private.law_watch_affected_provisions`) und werden ausschließlich über die
-bestätigten IDs zugeordnet:
+bestätigten IDs zugeordnet. Der Vergleich normalisiert den sichtbaren Text
+serverseitig mit denselben Regeln wie `compare.ts`: Unicode-NFC, einheitliche
+Zeilenenden, keine unsichtbaren Zeichen, geschützte Leerzeichen als normale
+Leerzeichen und zusammengefasster Leerraum. Reine Whitespace- oder
+Unicode-Formatänderungen gelten deshalb nicht als betroffene Norm.
 
 - `knowledge_law_links.legal_provision_id` (dauerhafte Norm),
 - `knowledge_law_links.legal_provision_version_id` (nur als Zusatzinformation),
@@ -67,7 +71,8 @@ Quelltabellen bleiben unverändert maßgeblich.
 
 - `npm run test:law-change-impacts:db` – PGlite-Test der RPC: Norm- und
   Fassungszuordnung, private und archivierte Einträge, Mandantentrennung,
-  Fraktionssichtbarkeit und Reinheit der Auswertung.
+  Fraktionssichtbarkeit, Reinheit der Auswertung und Ausschluss reiner
+  Whitespace-/Unicode-Formatänderungen.
 - `npx vitest run src/features/knowledge/laws/changeImpacts.test.ts` – Grenze,
   Kennzeichnung und Zusammenfassung.
 - `npx vitest run src/features/knowledge/laws/hooks.test.tsx` – RPC-Aufruf mit

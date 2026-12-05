@@ -15,7 +15,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { useAdminConflicts, useScanAdminConflicts, useUpdateAdminConflict } from "../hooks";
+import {
+  useAdminConflicts,
+  useAdminCursorTrail,
+  useScanAdminConflicts,
+  useUpdateAdminConflict,
+} from "../hooks";
 import {
   conflictEventLabel,
   conflictKindLabel,
@@ -51,11 +56,11 @@ type Decision = { conflict: AdminConflict; status: AdminConflictStatus } | null;
 
 export function ConflictsTab({ onOpenAct, onOpenVersion }: Props) {
   const [status, setStatus] = useState<AdminConflictStatus | null>("open");
-  const [offset, setOffset] = useState(0);
+  const trail = useAdminCursorTrail();
   const [decision, setDecision] = useState<Decision>(null);
   const [note, setNote] = useState("");
   const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const conflicts = useAdminConflicts(status, offset, LIMIT);
+  const conflicts = useAdminConflicts(status, trail.cursor, LIMIT);
   const scan = useScanAdminConflicts();
   const update = useUpdateAdminConflict();
 
@@ -66,7 +71,7 @@ export function ConflictsTab({ onOpenAct, onOpenVersion }: Props) {
       setScanMessage(
         `${result.created} neue Prüffälle aus dem Bestand abgeleitet; ${result.open} offen, ${result.in_review} in Prüfung.`,
       );
-      setOffset(0);
+      trail.reset();
     } catch (error) {
       setScanMessage(
         error instanceof Error ? error.message : "Der Prüflauf konnte nicht ausgeführt werden.",
@@ -94,8 +99,7 @@ export function ConflictsTab({ onOpenAct, onOpenVersion }: Props) {
     }
   };
 
-  const page = conflicts.data;
-  const total = page?.total ?? 0;
+  const total = conflicts.total;
 
   return (
     <div className="space-y-4">
@@ -145,8 +149,8 @@ export function ConflictsTab({ onOpenAct, onOpenVersion }: Props) {
               value={status ?? "all"}
               onChange={(event) => {
                 const value = event.target.value;
+                trail.reset();
                 setStatus(value === "all" ? null : (value as AdminConflictStatus));
-                setOffset(0);
               }}
             >
               {STATUS_FILTERS.map((entry) => (
@@ -201,7 +205,7 @@ export function ConflictsTab({ onOpenAct, onOpenVersion }: Props) {
       ) : (
         <>
           <ul className="space-y-3">
-            {page?.items.map((conflict) => (
+            {conflicts.items.map((conflict) => (
               <li key={conflict.id}>
                 <Card>
                   <CardHeader className="pb-3">
@@ -334,10 +338,16 @@ export function ConflictsTab({ onOpenAct, onOpenVersion }: Props) {
           </ul>
 
           <PaginationControls
-            offset={offset}
-            limit={LIMIT}
+            loaded={conflicts.items.length}
             total={total}
-            onChange={setOffset}
+            limitCap={conflicts.limitCap}
+            hasPrevious={trail.canGoPrevious}
+            hasNext={Boolean(conflicts.nextCursor)}
+            onPrevious={trail.goPrevious}
+            onNext={() => {
+              if (conflicts.nextCursor) trail.goNext(conflicts.nextCursor);
+            }}
+            busy={conflicts.isFetching}
             label="Prüffälle"
           />
         </>

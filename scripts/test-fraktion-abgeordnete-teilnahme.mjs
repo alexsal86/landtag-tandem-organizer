@@ -13,7 +13,7 @@ import { PGlite } from '../tests/database/node_modules/@electric-sql/pglite/dist
 const db = new PGlite();
 const migration = await readFile(
   new URL(
-    '../supabase/migrations/20261204010201_fraktion_abgeordnete_teilnahme.sql',
+    '../supabase/migrations/20261205181500_fraktion_abgeordnete_teilnahme.sql',
     import.meta.url,
   ),
   'utf8',
