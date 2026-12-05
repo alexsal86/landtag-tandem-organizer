@@ -213,13 +213,51 @@ comment on function private.fraktion_decision_allowed(uuid, uuid, text) is
 -- 4. Abgeleitete Mitgliedschaft aus der Büro-Zuordnung
 -- ---------------------------------------------------------------------------
 
-create table private.fraktion_abgeordnete_zuordnungen (
+-- Existing objects may predate their migration-history entry. Accept only
+-- an exact structural match; never silently skip an incompatible table.
+DO $schema_guard$
+DECLARE actual oid; expected oid;
+BEGIN
+  CREATE TABLE private.migration_expected_fraktion_abgeordnete_zuordnungen (
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   user_id uuid not null,
   buero_tenant_id uuid not null references public.tenants(id) on delete cascade,
   created_at timestamptz not null default statement_timestamp(),
-  primary key (tenant_id, user_id)
-);
+  primary key (tenant_id, user_id));
+  expected := 'private.migration_expected_fraktion_abgeordnete_zuordnungen'::regclass;
+  actual := to_regclass('private.fraktion_abgeordnete_zuordnungen');
+  IF actual IS NULL THEN
+    CREATE TABLE private.fraktion_abgeordnete_zuordnungen (
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  user_id uuid not null,
+  buero_tenant_id uuid not null references public.tenants(id) on delete cascade,
+  created_at timestamptz not null default statement_timestamp(),
+  primary key (tenant_id, user_id));
+  ELSE
+    IF EXISTS (
+      WITH columns AS (
+        SELECT attrelid, attnum, attname, atttypid, atttypmod, attnotnull,
+               attidentity, attgenerated, attcollation,
+               pg_get_expr(d.adbin, d.adrelid) AS default_expr
+        FROM pg_attribute a LEFT JOIN pg_attrdef d
+          ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+        WHERE attrelid IN (actual, expected) AND attnum > 0 AND NOT attisdropped
+      ), a AS (SELECT attnum, attname, atttypid, atttypmod, attnotnull, attidentity, attgenerated, attcollation, default_expr FROM columns WHERE attrelid = actual),
+      e AS (SELECT attnum, attname, atttypid, atttypmod, attnotnull, attidentity, attgenerated, attcollation, default_expr FROM columns WHERE attrelid = expected)
+      (SELECT * FROM a EXCEPT SELECT * FROM e) UNION ALL
+      (SELECT * FROM e EXCEPT SELECT * FROM a)
+    ) OR EXISTS (
+      WITH a AS (SELECT contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = actual),
+      e AS (SELECT contype, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = expected)
+      (SELECT * FROM a EXCEPT SELECT * FROM e) UNION ALL
+      (SELECT * FROM e EXCEPT SELECT * FROM a)
+    ) THEN
+      RAISE EXCEPTION 'Existing private.fraktion_abgeordnete_zuordnungen differs from the migration schema; reconcile explicitly before deployment';
+    END IF;
+  END IF;
+  DROP TABLE private.migration_expected_fraktion_abgeordnete_zuordnungen;
+END
+$schema_guard$;
 alter table private.fraktion_abgeordnete_zuordnungen enable row level security;
 revoke all on private.fraktion_abgeordnete_zuordnungen
   from public, anon, authenticated, service_role;
@@ -227,7 +265,7 @@ revoke all on private.fraktion_abgeordnete_zuordnungen
 comment on table private.fraktion_abgeordnete_zuordnungen is
   'Abgeleitete Fraktionsmitgliedschaften der Abgeordneten aus fraktion_buero_links. Die Zuordnung ist die einzige Quelle; direkte Tabellenrechte bestehen nicht.';
 
-create function private.sync_fraktion_abgeordnete(p_link_id uuid default null)
+create or replace function private.sync_fraktion_abgeordnete(p_link_id uuid default null)
 returns void language plpgsql security definer set search_path = pg_catalog as $$
 declare
   mapping record;
@@ -323,7 +361,7 @@ revoke all on function private.sync_fraktion_abgeordnete(uuid)
 
 -- Die Triggerfunktionen laufen ausschließlich serverseitig. Ein Trigger, der aus
 -- der Synchronisation selbst feuert, wird nicht erneut ausgeführt.
-create function private.trigger_fraktion_abgeordnete_zuordnung()
+create or replace function private.trigger_fraktion_abgeordnete_zuordnung()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
   if pg_trigger_depth() > 1 then
@@ -335,11 +373,12 @@ end
 $$;
 revoke all on function private.trigger_fraktion_abgeordnete_zuordnung()
   from public, anon, authenticated, service_role;
+DROP TRIGGER IF EXISTS sync_fraktion_abgeordnete_zuordnung ON public.fraktion_buero_links;
 create trigger sync_fraktion_abgeordnete_zuordnung
   after insert or update on public.fraktion_buero_links
   for each row execute function private.trigger_fraktion_abgeordnete_zuordnung();
 
-create function private.trigger_fraktion_abgeordnete_mitgliedschaft()
+create or replace function private.trigger_fraktion_abgeordnete_mitgliedschaft()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
   if pg_trigger_depth() > 1 then
@@ -356,11 +395,12 @@ end
 $$;
 revoke all on function private.trigger_fraktion_abgeordnete_mitgliedschaft()
   from public, anon, authenticated, service_role;
+DROP TRIGGER IF EXISTS sync_fraktion_abgeordnete_mitgliedschaft ON public.user_tenant_memberships;
 create trigger sync_fraktion_abgeordnete_mitgliedschaft
   after insert or update or delete on public.user_tenant_memberships
   for each row execute function private.trigger_fraktion_abgeordnete_mitgliedschaft();
 
-create function private.trigger_fraktion_abgeordnete_mandant()
+create or replace function private.trigger_fraktion_abgeordnete_mandant()
 returns trigger language plpgsql security definer set search_path = pg_catalog as $$
 begin
   if pg_trigger_depth() > 1 then
@@ -372,6 +412,7 @@ end
 $$;
 revoke all on function private.trigger_fraktion_abgeordnete_mandant()
   from public, anon, authenticated, service_role;
+DROP TRIGGER IF EXISTS sync_fraktion_abgeordnete_mandant ON public.tenants;
 create trigger sync_fraktion_abgeordnete_mandant
   after update of is_active on public.tenants
   for each row when (new.is_active is distinct from old.is_active)
