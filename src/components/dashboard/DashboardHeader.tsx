@@ -73,7 +73,7 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
   };
 
   return (
-    <div className="@container grid grid-cols-1 gap-2 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)_minmax(0,20rem)]">
+    <div className="@container grid grid-cols-1 gap-2 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
       <div className="min-w-0 space-y-2">
         <div className="space-y-1">
           <p className="text-body-lg font-normal capitalize text-muted-foreground">{dayDate}</p>
@@ -87,7 +87,7 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
           <DashboardDaySummary />
         </div>
       </div>
-      <div className="min-w-0 flex flex-col gap-2">
+      <div className="min-w-0 space-y-2 lg:col-span-2">
         {weatherItems.length > 0 && (
           <div className="flex flex-col gap-2">
             {weatherItems.map((item, i) => (
@@ -104,8 +104,8 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
             ))}
           </div>
         )}
+        {showTeamRituals && <TeamRitualDashboardCard className="mt-0" />}
       </div>
-      {showTeamRituals && <TeamRitualDashboardCard />}
     </div>
   );
 };
