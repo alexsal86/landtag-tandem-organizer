@@ -37,7 +37,11 @@ describe('deadline mutations', () => {
   });
   it('archives completed decisions through the tenant-scoped status RPC', async () => {
     mockQuery();
-    const rpc = vi.fn().mockResolvedValue({ data: {}, error: null });
+    // Die Status-RPC setzt den Zielmandanten als Header und ist danach awaitbar;
+    // der Mock bildet genau diese Kette nach, statt den Aufruf zu überspringen.
+    const rpc = vi.fn(() => ({
+      setHeader: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    }));
     Object.defineProperty(supabase, 'rpc', { configurable: true, value: rpc });
     await changeDeadline({ ...base, type: 'decision' }, 'complete');
     expect(rpc).toHaveBeenCalledWith('set_decision_status', {
