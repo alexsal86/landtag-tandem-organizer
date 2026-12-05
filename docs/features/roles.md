@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 238 Funktionen
+### `abgeordneter` — 239 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -246,8 +246,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
+- `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
-### `bueroleitung` — 283 Funktionen
+### `bueroleitung` — 284 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -532,8 +533,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
+- `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
-### `mitarbeiter` — 244 Funktionen
+### `mitarbeiter` — 245 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -779,8 +781,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
+- `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
-### `praktikant` — 66 Funktionen
+### `praktikant` — 67 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -848,6 +851,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-provision-notes` — Mandantenprivate Norm-Notizen
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
+- `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
 ### `admin` — 57 Funktionen
 
@@ -1271,6 +1275,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `knowledge.comments-follow` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.global-question` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `knowledge.law-annotations` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `knowledge.law-change-impacts` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-chronicle` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `knowledge.law-faction-notes` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`, `parlamentarischer_berater` |
 | `knowledge.law-fulltext-search` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |

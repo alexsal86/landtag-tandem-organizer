@@ -16,6 +16,7 @@ import type {
   LawProceedingFilters,
   LawProceedingListItem,
 } from "../proceedings";
+import { LawListLimitHint } from "./LawListLimitHint";
 import { LawProceedingAssignDialog } from "./LawProceedingAssignDialog";
 import { LawProceedingEditDialog } from "./LawProceedingEditDialog";
 import { LawProceedingRemoveDialog } from "./LawProceedingRemoveDialog";
@@ -309,6 +310,8 @@ export function LawProceedingsPanel({
           )}
         </div>
       )}
+
+      <LawListLimitHint limitKey="proceedings.page" cap={page.pageSizeMax} />
 
       {page.hasNextPage && (
         <div className={styles.pagination}>

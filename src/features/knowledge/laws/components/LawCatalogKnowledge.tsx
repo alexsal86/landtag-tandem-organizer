@@ -3,6 +3,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLawKnowledge } from "../hooks";
 import { KnowledgeQuestionRow } from "../../components/KnowledgeQuestionRow";
+import { LawListLimitHint } from "./LawListLimitHint";
 import { knowledgeQuestionPath } from "../../logic";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
@@ -53,6 +54,10 @@ export function LawCatalogKnowledge({
           <p className={styles.panelHint}>
             Neueste Frage bzw. Antwort zuerst.
           </p>
+          <LawListLimitHint
+            limitKey="knowledge.page"
+            cap={knowledge.pageSizeMax}
+          />
           <div className={styles.knowledgeList}>
             {knowledge.items.map((item) => (
               <div className={styles.knowledgeItem} key={item.id}>

@@ -68,12 +68,21 @@ export function decisionQueryKey(
 }
 
 /** RPC-Parameter und x-tenant-id kommen aus demselben Zielkontext. */
+/**
+ * Einige SQL-Funktionen akzeptieren NULL zum Leeren eines optionalen Felds,
+ * die generierten Supabase-Typen bilden das aber nicht ab. Der eine Cast bleibt
+ * hier zentral; die Aufrufer bleiben bei Schlüssel- und Typprüfung.
+ */
+type NullableSqlArgs<T> = { [K in keyof T]: T[K] | null };
+
 function decisionRpc<FnName extends keyof Database["public"]["Functions"]>(
   name: FnName,
-  args: Database["public"]["Functions"][FnName]["Args"],
+  args: NullableSqlArgs<Database["public"]["Functions"][FnName]["Args"]>,
   tenantId: string,
 ) {
-  return supabase.rpc(name, args).setHeader("x-tenant-id", tenantId);
+  return supabase
+    .rpc(name, args as Database["public"]["Functions"][FnName]["Args"])
+    .setHeader("x-tenant-id", tenantId);
 }
 
 export type DecisionPageBucket = "open" | "archived";
@@ -335,7 +344,6 @@ export async function respondToDecision(
   const { error } = await decisionRpc("respond_to_decision", {
     _decision_id: decisionId,
     _response_type: responseType,
-    // @ts-expect-error Generated RPC types omit SQL NULL for the optional comment.
     _comment: comment ?? null,
     _tenant_id: tenantId,
   }, tenantId);
@@ -350,7 +358,6 @@ export async function withdrawDecisionVote(
   const tenantId = resolveDecisionTenant(context);
   const { error } = await decisionRpc("withdraw_decision_response", {
     _decision_id: decisionId,
-    // @ts-expect-error SQL NULL selects the caller's participant; generated types omit it.
     _participant_id: participantId ?? null,
     _tenant_id: tenantId,
   }, tenantId);
@@ -454,9 +461,7 @@ export async function editDecision(
   const { error } = await decisionRpc("edit_decision", {
     _decision_id: input.decisionId,
     _title: input.title,
-    // @ts-expect-error The SQL edit RPC accepts NULL to clear the description.
     _description: input.description,
-    // @ts-expect-error The SQL edit RPC accepts NULL to clear the deadline.
     _response_deadline: input.responseDeadline,
     _visible_to_all: input.visibleToAll,
     _participant_ids: input.participantUserIds,

@@ -657,6 +657,7 @@ export const LOCAL_DATA_DYNAMIC_KEY_SITES: LocalDataDynamicKeySite[] = [
   { file: "src/components/dayslip/DaySlipLayout.tsx", ruleId: "dayslip-ui", reason: "Haken liest und schreibt über einen Schlüssel-Parameter." },
   { file: "src/components/dayslip/hooks/useDaySlipPersistence.ts", ruleId: "day-slip-cache", reason: "Cache-Schlüssel kommt als Parameter vom Tageszettel." },
   { file: "src/features/appointments/briefing/officeFeedbackDraft.ts", ruleId: "office-feedback-draft", reason: "Schlüssel wird von officeFeedbackDraftKey gebaut." },
+  { file: "src/features/appointments/briefing/feedbackDraftStore.ts", ruleId: "office-feedback-draft", reason: "Lesen und Schreiben nutzt den beim Durchlaufen gelesenen Schlüssel aus localStorage.key." },
   { file: "src/features/quick-notes/localRetention.ts", ruleId: "quick-note-draft", reason: "Entwurfsschlüssel stammen aus listDraftKeys." },
   { file: "src/features/selftest/reports.ts", ruleId: "selftest-runs", reason: "Schlüssel wird aus Arbeitsbereich und Konto gebaut." },
   { file: "src/features/test-data/runStore.ts", ruleId: "demo-runs", reason: "Schlüssel wird aus Büro und Konto gebaut." },

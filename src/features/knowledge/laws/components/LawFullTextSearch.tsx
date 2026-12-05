@@ -2,6 +2,10 @@ import { Link } from "react-router-dom";
 import { MessageCircleQuestion } from "lucide-react";
 import type { LawFullTextHit } from "../fullTextSearch";
 import {
+  legalVersionPeriodLabel,
+  legalVersionStatusLabel,
+} from "../reader";
+import {
   lawFullTextActLabel,
   lawFullTextHitPath,
   lawFullTextHitTitle,
@@ -114,7 +118,15 @@ export function LawFullTextSearch({
                   </span>
                   <span className={styles.resultMeta}>
                     {hit.versionLabel}
-                    {hit.validFrom ? ` · gültig ab ${hit.validFrom}` : ""}
+                    {hit.versionStatus
+                      ? ` · ${legalVersionStatusLabel(hit.versionStatus)}`
+                      : ""}
+                    {hit.validFrom
+                      ? ` · ${legalVersionPeriodLabel({
+                          valid_from: hit.validFrom,
+                          valid_to: hit.validTo,
+                        })}`
+                      : ""}
                   </span>
                   <span className={styles.snippet}>
                     {splitLawFullTextSnippet(hit.snippet).map((part, index) =>

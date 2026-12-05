@@ -25,6 +25,7 @@ import {
   unpublishAdminVersion,
   verifyAdminVersion,
 } from "./api";
+import { hasQueryId } from "../queryRoots";
 import type {
   AdminActUpdateInput,
   AdminConflictStatus,
@@ -95,6 +96,7 @@ export function useAdminConflicts(
   return useQuery({
     queryKey: legalAdminKeys.conflicts(status, offset, limit),
     queryFn: () => getAdminConflicts(status, limit, offset),
+    enabled: true,
     placeholderData: (previous) => previous,
     staleTime: 15_000,
   });
@@ -145,7 +147,7 @@ export function useAdminAct(actId: string | null) {
   return useQuery({
     queryKey: legalAdminKeys.act(actId ?? ""),
     queryFn: () => getAdminAct(actId as string),
-    enabled: Boolean(actId),
+    enabled: hasQueryId(actId),
     staleTime: 30_000,
   });
 }
@@ -154,7 +156,7 @@ export function useAdminActUsage(actId: string | null) {
   return useQuery({
     queryKey: legalAdminKeys.actUsage(actId ?? ""),
     queryFn: () => getAdminActUsage(actId as string),
-    enabled: Boolean(actId),
+    enabled: hasQueryId(actId),
     staleTime: 15_000,
   });
 }
@@ -163,7 +165,7 @@ export function useAdminVersion(versionId: string | null) {
   return useQuery({
     queryKey: legalAdminKeys.version(versionId ?? ""),
     queryFn: () => getAdminVersion(versionId as string),
-    enabled: Boolean(versionId),
+    enabled: hasQueryId(versionId),
     staleTime: 15_000,
   });
 }
@@ -172,6 +174,7 @@ export function useAdminImports(filters: AdminImportFilters, offset: number, lim
   return useQuery({
     queryKey: legalAdminKeys.imports(filters, offset, limit),
     queryFn: () => getAdminImports(filters, limit, offset),
+    enabled: true,
     placeholderData: (previous) => previous,
     staleTime: 30_000,
   });
@@ -181,7 +184,7 @@ export function useAdminImportDetail(runId: string | null) {
   return useQuery({
     queryKey: legalAdminKeys.importDetail(runId ?? ""),
     queryFn: () => getAdminImportDetail(runId as string),
-    enabled: Boolean(runId),
+    enabled: hasQueryId(runId),
   });
 }
 

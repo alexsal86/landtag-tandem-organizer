@@ -226,15 +226,90 @@ try {
   );
   assert.ok(Array.isArray(quality.update_needed));
 
-  // 4. Anonyme Normaufrufe -------------------------------------------------
+  // 4. Anonyme Normaufrufe mit Deduplizierung und Tagesobergrenze ----------
+  // Die Statistik bleibt ohne Konto, Büro, Sitzung und IP. Ein zweiter Aufruf
+  // im 30-Sekunden-Fenster darf den Zähler nicht erhöhen; erst nach Ablauf
+  // des Fensters zählt der nächste Aufruf wieder.
   await actor(clara);
   const recorded = (
     await read("SELECT public.legal_norm_view_record($1) AS r", [provision.id])
   )[0].r;
   assert.equal(recorded.recorded, true);
-  await read("SELECT public.legal_norm_view_record($1)", [provision.id]);
-  await read("SELECT public.legal_norm_view_record($1)", [provision.id]);
+  assert.equal(recorded.view_count, 1);
 
+  const throttled = (
+    await read("SELECT public.legal_norm_view_record($1) AS r", [provision.id])
+  )[0].r;
+  assert.equal(throttled.recorded, false, "Fensteraufruf zählt nicht doppelt");
+  assert.equal(throttled.reason, "rate_limited");
+  assert.equal(throttled.view_count, 1);
+
+  await owner();
+  await read(
+    `UPDATE public.legal_norm_daily_views
+     SET last_counted_at = last_counted_at - interval '31 seconds'
+     WHERE provision_id = $1 AND view_date = current_date`,
+    [provision.id],
+  );
+  await actor(clara);
+  const afterWindow = (
+    await read("SELECT public.legal_norm_view_record($1) AS r", [provision.id])
+  )[0].r;
+  assert.equal(afterWindow.recorded, true);
+  assert.equal(afterWindow.view_count, 2);
+
+  await owner();
+  await read(
+    `UPDATE public.legal_norm_daily_views
+     SET last_counted_at = last_counted_at - interval '31 seconds'
+     WHERE provision_id = $1 AND view_date = current_date`,
+    [provision.id],
+  );
+  await actor(clara);
+  const third = (
+    await read("SELECT public.legal_norm_view_record($1) AS r", [provision.id])
+  )[0].r;
+  assert.equal(third.recorded, true);
+  assert.equal(third.view_count, 3);
+
+  await owner();
+  await read(
+    `UPDATE public.legal_norm_daily_views
+     SET view_count = 500,
+         last_counted_at = now() - interval '31 seconds'
+     WHERE provision_id = $1 AND view_date = current_date`,
+    [provision.id],
+  );
+  await actor(clara);
+  const capped = (
+    await read("SELECT public.legal_norm_view_record($1) AS r", [provision.id])
+  )[0].r;
+  assert.equal(capped.recorded, false, "Tagesobergrenze blockiert weitere Zählung");
+  assert.equal(capped.reason, "daily_limit");
+  assert.equal(capped.view_count, 500);
+  assert.equal(capped.daily_limit, 500);
+
+  // Für die Auswertung bleibt der Zähler bei drei echten Aufrufen, damit die
+  // Mindestgruppengröße der Top-Normen weiterhin geprüft wird.
+  await owner();
+  await read(
+    `UPDATE public.legal_norm_daily_views
+     SET view_count = 3
+     WHERE provision_id = $1 AND view_date = current_date`,
+    [provision.id],
+  );
+
+  const normViewSelftest = (
+    await read("SELECT public.legal_corpus_norm_view_selftest() AS r")
+  )[0].r;
+  assert.equal(
+    normViewSelftest.ok,
+    true,
+    `Normaufruf-Selbsttest: ${JSON.stringify(normViewSelftest.checks)}`,
+  );
+  assert.equal(normViewSelftest.mode, "rollback");
+
+  await actor(clara);
   await rejectsWith(
     read("SELECT public.legal_norm_view_record($1)", [
       "99999999-9999-4999-8999-999999999999",

@@ -72,6 +72,67 @@ it("zeigt die aktuelle Fassung und schreibt einen Fassungswechsel in die URL", (
   expect(params.has("stichtag")).toBe(false);
 });
 
+it("beendet einen offenen Fassungsvergleich beim Fassungswechsel", () => {
+  const onParamsChange = vi.fn();
+  render(
+    <LawTextVersionControls
+      legalActId="act-1"
+      params={new URLSearchParams(
+        "reiter=gesetzestext&fassung=version-new&vergleich=version-old",
+      )}
+      onParamsChange={onParamsChange}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText("Ausgewählte Fassung"), {
+    target: { value: "version-old" },
+  });
+
+  const params = onParamsChange.mock.calls[0][0] as URLSearchParams;
+  expect(params.get("fassung")).toBe("version-old");
+  expect(params.has("vergleich")).toBe(false);
+});
+
+it("erhält die Normidentität beim Fassungswechsel", () => {
+  const onParamsChange = vi.fn();
+  render(
+    <LawTextVersionControls
+      legalActId="act-1"
+      params={new URLSearchParams(
+        "reiter=gesetzestext&norm=schulg-1&stichtag=2025-06-01",
+      )}
+      onParamsChange={onParamsChange}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText("Ausgewählte Fassung"), {
+    target: { value: "version-old" },
+  });
+
+  const params = onParamsChange.mock.calls[0][0] as URLSearchParams;
+  expect(params.get("fassung")).toBe("version-old");
+  expect(params.get("norm")).toBe("schulg-1");
+});
+
+it("erhält die Normidentität beim Wechsel über den Stichtag", () => {
+  const onParamsChange = vi.fn();
+  render(
+    <LawTextVersionControls
+      legalActId="act-1"
+      params={new URLSearchParams("reiter=gesetzestext&norm=schulg-1")}
+      onParamsChange={onParamsChange}
+    />,
+  );
+
+  fireEvent.change(screen.getByLabelText("Rechtsstand am Stichtag"), {
+    target: { value: "2025-06-01" },
+  });
+
+  const params = onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
+  expect(params.get("stichtag")).toBe("2025-06-01");
+  expect(params.get("norm")).toBe("schulg-1");
+});
+
 it("wählt eine historische Fassung über den Stichtag", () => {
   const onParamsChange = vi.fn();
   render(

@@ -22,18 +22,13 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useEditAdminVersion } from "../hooks";
 import { versionStatusLabel } from "../logic";
+import { lawCompletenessOptions } from "../../lawLabels";
 import type { AdminProvisionEditItem, AdminVersionDocument } from "../types";
 
 type Props = {
   document: AdminVersionDocument;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-};
-
-const COMPLETENESS_LABELS: Record<string, string> = {
-  complete: "Vollständig",
-  partial: "Unvollständig",
-  unknown: "Unbekannt",
 };
 
 /**
@@ -158,7 +153,7 @@ export function VersionEditDialog({ document, open, onOpenChange }: Props) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.entries(COMPLETENESS_LABELS).map(([value, label]) => (
+                  {lawCompletenessOptions().map(({ value, label }) => (
                     <SelectItem key={value} value={value}>
                       {label}
                     </SelectItem>

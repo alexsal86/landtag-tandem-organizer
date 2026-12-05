@@ -12,6 +12,10 @@ import { Loader2, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { lawDetailPath } from "../logic";
 import {
+  legalVersionPeriodLabel,
+  legalVersionStatusLabel,
+} from "../reader";
+import {
   LEGAL_SEARCH_MAX_QUERY,
   LEGAL_SEARCH_MIN_QUERY,
   legalNormHitLabel,
@@ -371,10 +375,28 @@ function entryDetail(entry: AssistEntry): string {
   }
   if (entry.type === "norm") {
     const parts = [entry.hit.detail];
+    if (entry.hit.versionStatus) {
+      parts.push(legalVersionStatusLabel(entry.hit.versionStatus));
+    }
+    if (entry.hit.validFrom) {
+      parts.push(
+        legalVersionPeriodLabel({
+          valid_from: entry.hit.validFrom,
+          valid_to: entry.hit.validTo,
+        }),
+      );
+    }
     if (entry.hit.absatz && !entry.hit.absatzAvailable) {
       parts.push("Absatz nicht gefunden – Norm wird geöffnet");
     }
     return parts.filter(Boolean).join(" · ");
   }
-  return entry.suggestion.detail;
+  return [
+    entry.suggestion.detail,
+    entry.suggestion.versionStatus
+      ? legalVersionStatusLabel(entry.suggestion.versionStatus)
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

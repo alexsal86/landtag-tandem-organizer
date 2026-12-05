@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1270,
+    "migrationCount": 1282,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -4212,6 +4212,7 @@
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
             "insert:supabase/migrations/20261203920000_unified_legal_base.sql",
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql",
             "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
@@ -4278,7 +4279,8 @@
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
             "supabase/migrations/20261202970000_legal_act_purge.sql",
-            "supabase/migrations/20261203920000_unified_legal_base.sql"
+            "supabase/migrations/20261203920000_unified_legal_base.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4383,7 +4385,9 @@
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql",
             "write:supabase/migrations/20261202910000_legal_editing.sql",
+            "write:supabase/migrations/20261204009800_legal_hyphenation_review.sql",
             "param:supabase/migrations/20261202880000_legal_admin.sql"
           ]
         },
@@ -4431,7 +4435,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4451,7 +4456,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261204009800_legal_hyphenation_review.sql"
           ],
           "guards": []
         },
@@ -4782,7 +4788,8 @@
             "insert:supabase/migrations/20261202940000_legal_act_delete.sql",
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
-            "insert:supabase/migrations/20261202970000_legal_act_purge.sql"
+            "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ]
         },
         {
@@ -4820,7 +4827,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4869,7 +4877,9 @@
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
-            "write:supabase/migrations/20261202910000_legal_editing.sql"
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql",
+            "write:supabase/migrations/20261202910000_legal_editing.sql",
+            "write:supabase/migrations/20261204009800_legal_hyphenation_review.sql"
           ]
         },
         {
@@ -4895,7 +4905,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4905,7 +4916,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261204009800_legal_hyphenation_review.sql"
           ],
           "guards": []
         },

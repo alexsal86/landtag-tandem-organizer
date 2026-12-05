@@ -643,4 +643,17 @@ export const rejectsWith = async (promise, code, label) => {
   await db.exec(await readFile(new URL('../supabase/migrations/20261204009500_legal_act_purge_usage_soft_delete.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204009600_knowledge_law_link_remove_archived.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204009700_legal_soft_delete_selftest.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261202910000_legal_editing.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204009800_legal_hyphenation_review.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204009900_legal_hyphenation_selftest.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204010000_law_text_highlights_tenant_unique.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204010100_legal_applicable_version.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204010200_law_fraktion_note_polling.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204010300_law_annotation_text_contract.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261204010400_law_norm_view_rate_limit.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20261204006000_law_catalog_watched.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261205000100_law_lists_cursor_pagination.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261205000300_law_open_knowledge_consistency.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261205000400_law_text_highlight_inline_offsets.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261205001000_law_watch_notification_comparison.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261205002000_law_change_impacts.sql', import.meta.url), 'utf8'));

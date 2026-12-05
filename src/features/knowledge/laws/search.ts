@@ -87,6 +87,7 @@ export interface LegalSearchSuggestion {
   actShortTitle: string | null;
   versionId: string | null;
   versionLabel: string | null;
+  versionStatus: string;
   provisionId: string | null;
   canonicalKey: string | null;
   absatz: string | null;
@@ -105,6 +106,7 @@ export interface LegalNormHit {
   actAbbreviation: string | null;
   versionId: string;
   versionLabel: string;
+  versionStatus: string;
   validFrom: string;
   validTo: string | null;
   provisionId: string;
@@ -152,6 +154,7 @@ export function parseLegalSearchSuggestions(
       actShortTitle: text(row.act_short_title),
       versionId: text(row.version_id),
       versionLabel: text(row.version_label),
+      versionStatus: text(row.version_status) ?? "",
       provisionId: text(row.provision_id),
       canonicalKey: text(row.canonical_key),
       absatz: text(row.absatz),
@@ -187,6 +190,7 @@ export function parseLegalNormHits(value: unknown): LegalNormHit[] {
       actAbbreviation: text(row.act_abbreviation),
       versionId,
       versionLabel: text(row.version_label) ?? "",
+      versionStatus: text(row.version_status) ?? "",
       validFrom: text(row.valid_from) ?? "",
       validTo: text(row.valid_to),
       provisionId,

@@ -25,7 +25,7 @@ eigenes Ziel. Genau eines der beiden Ziele ist je Zeile gesetzt.
   (`src/features/knowledge/laws/watch.ts`) und verwirft alles außer Akten- und
   Themenfeldern.
 - Eine Meldung geht nur an die beobachtende Person selbst; sie enthält Akte,
-  Fassung und Ereignis, keine Personenangaben.
+  Fassung, Ereignis und die betroffenen Normen, keine Personenangaben.
 
 ## Meldungen
 
@@ -36,6 +36,21 @@ Thema gleichzeitig beobachtet, erhält über die UNION trotzdem nur eine
 Meldung. Die Zustellung nutzt die bestehende Benachrichtigungsinfrastruktur
 (`create_notification`, Einstellungen, Push, Benachrichtigungszentrale); es
 gibt keinen zweiten Versandweg.
+
+Jede Meldung nennt die betroffenen Normen als `affected_norms` (Norm-ID,
+`canonical_key`, Bezeichnung und Art der Änderung: `inserted`, `removed`,
+`status` oder `changed`). Der Server vergleicht dafür die vorherige
+veröffentlichte Fassung mit der neuen Fassung über die bestätigte
+`provision_id`; reine Formatänderungen zählen nicht, und ein Rückzug meldet
+alle Normen der zurückgezogenen Fassung als entfernt. Bei der ersten
+Veröffentlichung ohne Vorgängerfassung entfällt der Vergleichsverweis, die
+Normen werden trotzdem als `inserted` gemeldet.
+
+Die Zustellmarke
+`private.law_watch_notification_deliveries` ist je Empfänger, Fassung und
+Ereignis eindeutig. Ein wiederholter Trigger-Aufruf für dasselbe Ereignis
+legt deshalb keine zweite Benachrichtigung an; die Ein-Minuten-Deduplizierung
+von `create_notification` allein reicht dafür nicht aus.
 
 Themen melden nur neue Fassungen von Akten, die dem Thema **bereits**
 zugeordnet sind. Eine spätere Zuordnung löst keine Meldung aus.
@@ -56,8 +71,16 @@ nicht als Beobachtung jeder zugeordneten Akte ausgegeben.
 
 ## Deep-Links
 
-- Veröffentlichung: `/wissen/gesetze/<akte>?reiter=gesetzestext&fassung=<fassung>`
+- Veröffentlichung mit Vergleich:
+  `/wissen/gesetze/<akte>?reiter=gesetzestext&fassung=<neue-fassung>&norm=<norm>&vergleich=<vorherige-fassung>`
+- Veröffentlichung ohne Vorgängerfassung:
+  `/wissen/gesetze/<akte>?reiter=gesetzestext&fassung=<fassung>&norm=<norm>`
 - Rückzug: `/wissen/gesetze/<akte>` (die Fassung ist nicht mehr öffentlich)
+
+Der Parameter `vergleich` benennt die linke Fassung, `fassung` die rechte.
+Der Reader öffnet den Fassungsvergleich direkt, hebt die erste betroffene
+Norm hervor und entfernt den Vergleichsparameter beim Wechsel von Fassung
+oder Stichtag.
 
 ## Themen-Zusammenführung
 
@@ -73,3 +96,5 @@ beobachtet.
   Migration zieht bestehende Büros nach. `npm run check:notification-types`
   erzwingt Seed, Kategorie und Deep-Link-Ziel.
 - Datenbankprüfung: `npm run test:legal-watchlist:db`.
+- Selbsttest: Schritt `law-watch-notification-rules` im Szenario
+  `law-text-reader` unter `/selbsttest`.

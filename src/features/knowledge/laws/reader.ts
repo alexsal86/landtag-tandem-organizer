@@ -1,3 +1,9 @@
+import {
+  lawCompletenessLabel,
+  lawVerificationLabel,
+  lawVersionKindLabel,
+  lawVersionStatusLabel,
+} from "../lawLabels";
 import type { Json } from "@/integrations/supabase/types";
 import { hasControlCharacters } from "./logic";
 import {
@@ -17,6 +23,8 @@ export const LAW_TEXT_VERSION_PARAM = "fassung";
 export const LAW_TEXT_NORM_PARAM = "norm";
 export const LAW_TEXT_CUTOFF_PARAM = "stichtag";
 export const LAW_TEXT_SEARCH_PARAM = "suche";
+/** Linke Fassung eines direkt verlinkten Fassungsvergleichs. */
+export const LAW_TEXT_COMPARE_PARAM = "vergleich";
 export const MAX_LAW_TEXT_NORM_KEY_LENGTH = 220;
 export const MAX_LAW_TEXT_SEARCH_LENGTH = 120;
 
@@ -95,7 +103,7 @@ export function normalizeLawTextSearch(value?: string | null): string {
     .slice(0, MAX_LAW_TEXT_SEARCH_LENGTH);
 }
 
-const PARAGRAPH_ANCHOR_PATTERN = /^law-abs-[A-Za-z0-9._-]{1,60}$/;
+const PARAGRAPH_ANCHOR_PATTERN = /^law-abs-[A-Za-z0-9._~-]{1,400}$/;
 
 /** Liest einen Absatz-Anker wie „#law-abs-2“ aus dem URL-Fragment. */
 export function lawTextParagraphAnchor(value?: string | null): string | null {
@@ -144,6 +152,25 @@ export function withLawTextCutoffDate(
   return next;
 }
 
+/** Liest die linke Fassung eines Fassungsvergleichs aus der URL. */
+export function readLawTextComparisonVersionId(
+  params: Pick<URLSearchParams, "get">,
+): string | null {
+  return normalizeLawTextVersionId(params.get(LAW_TEXT_COMPARE_PARAM));
+}
+
+/** Setzt oder entfernt die linke Fassung eines URL-Fassungsvergleichs. */
+export function withLawTextComparison(
+  params: URLSearchParams,
+  leftVersionId: string | null,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  const normalized = normalizeLawTextVersionId(leftVersionId);
+  if (normalized) next.set(LAW_TEXT_COMPARE_PARAM, normalized);
+  else next.delete(LAW_TEXT_COMPARE_PARAM);
+  return next;
+}
+
 /**
  * Setzt Reiter, Fassung und Norm, ohne fremde Parameter zu verlieren. Eine
  * ausdrücklich leere Auswahl entfernt den jeweiligen Parameter.
@@ -174,11 +201,17 @@ export function withLawTextUrlParams(
 export function lawTextPath(
   lawId: string,
   selection: LawTextSelection,
-  options: { searchQuery?: string } = {},
+  options: {
+    searchQuery?: string;
+    comparisonVersionId?: string | null;
+  } = {},
 ): string {
-  const params = withLawTextUrlParams(new URLSearchParams(), selection);
+  let params = withLawTextUrlParams(new URLSearchParams(), selection);
   const searchQuery = normalizeLawTextSearch(options.searchQuery);
   if (searchQuery) params.set(LAW_TEXT_SEARCH_PARAM, searchQuery);
+  if (options.comparisonVersionId) {
+    params = withLawTextComparison(params, options.comparisonVersionId);
+  }
   return `/wissen/gesetze/${encodeURIComponent(lawId)}?${params.toString()}`;
 }
 
@@ -432,19 +465,6 @@ export function searchLawTextProvisions(
   return matches;
 }
 
-export function legalVersionKindLabel(value: string): string {
-  switch (value) {
-    case "official_promulgation":
-      return "Amtliche Verkündung";
-    case "consolidated":
-      return "Konsolidierte Lesefassung";
-    case "parliamentary_draft":
-      return "Parlamentarischer Entwurf";
-    default:
-      return "Unbekannte Fassungsart";
-  }
-}
-
 /**
  * Die Normarten stammen als englische Schlüssel aus dem Importvertrag. In der
  * Oberfläche erscheinen ausschließlich deutsche Bezeichnungen.
@@ -480,51 +500,16 @@ export function legalProvisionTypeLabel(value: string): string {
   }
 }
 
-export function legalVersionStatusLabel(value: string): string {
-  switch (value) {
-    case "in_force":
-      return "In Kraft";
-    case "future":
-      return "Noch nicht in Kraft";
-    case "repealed":
-      return "Aufgehoben";
-    case "draft":
-      return "Entwurf";
-    default:
-      return "Status unbekannt";
-  }
-}
+/**
+ * Die Anzeige kommt aus dem gemeinsamen Fachmodul; die Namen bleiben als
+ * Reader-API erhalten, damit Aufrufer und Tests nicht zwischen zwei Quellen
+ * wählen müssen.
+ */
+export const legalVersionKindLabel = lawVersionKindLabel;
+export const legalVersionStatusLabel = lawVersionStatusLabel;
+export const legalCompletenessLabel = lawCompletenessLabel;
+export const legalVerificationLabel = lawVerificationLabel;
 
-export function legalCompletenessLabel(
-  value: string,
-  complete?: boolean,
-): string {
-  if (complete === true) return "Vollständig";
-  if (complete === false) return "Unvollständig";
-  switch (value) {
-    case "complete":
-      return "Vollständig";
-    case "partial":
-      return "Unvollständig";
-    default:
-      return "Vollständigkeit unbekannt";
-  }
-}
-
-export function legalVerificationLabel(value: string): string {
-  switch (value) {
-    case "verified":
-      return "Verifiziert";
-    case "disputed":
-      return "Umstritten";
-    case "rejected":
-      return "Verworfen";
-    default:
-      return "Ungeprüft";
-  }
-}
-
-/** Datumsangaben aus der Datenbank sind bereits ISO-Daten. */
 export function legalDateLabel(value: string | null | undefined): string {
   if (!value) return "nicht hinterlegt";
   const parsed = new Date(`${value.slice(0, 10)}T12:00:00`);
@@ -562,11 +547,29 @@ export function isLawTextVersionCurrent(
 ): boolean {
   return (
     version.is_published &&
-    version.status !== "draft" &&
-    version.status !== "future" &&
-    version.status !== "repealed" &&
+    version.status === "in_force" &&
     version.valid_from <= today &&
     (!version.valid_to || version.valid_to > today)
+  );
+}
+
+/**
+ * Ersatzweise verfügbar: veröffentlicht, aber weder ein Entwurf noch eine
+ * erst zukünftig geltende Fassung. Aufgehobene und unbekannte Fassungen
+ * bleiben als Ersatz lesbar, solange keine heute geltende vorhanden ist.
+ */
+export function isLawTextVersionAvailable(
+  version: Pick<
+    LegalActVersionSummary,
+    "status" | "is_published" | "valid_from"
+  >,
+  today = new Date().toISOString().slice(0, 10),
+): boolean {
+  return (
+    version.is_published &&
+    version.status !== "draft" &&
+    version.status !== "future" &&
+    version.valid_from <= today
   );
 }
 
@@ -636,8 +639,8 @@ export function defaultLawTextVersion(
   versions: readonly LegalActVersionSummary[],
   today = new Date().toISOString().slice(0, 10),
 ): LegalActVersionSummary | null {
-  const published = versions
-    .filter((version) => version.is_published)
+  const available = versions
+    .filter((version) => isLawTextVersionAvailable(version, today))
     .slice()
     .sort(
       (left, right) =>
@@ -645,8 +648,8 @@ export function defaultLawTextVersion(
         left.id.localeCompare(right.id),
     );
   return (
-    published.find((version) => isLawTextVersionCurrent(version, today)) ??
-    published[0] ??
+    available.find((version) => isLawTextVersionCurrent(version, today)) ??
+    available[0] ??
     null
   );
 }

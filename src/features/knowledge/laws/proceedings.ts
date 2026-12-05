@@ -1,4 +1,10 @@
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
+import {
+  LAW_LIST_PAGE_CAP,
+  LAW_PROCEEDING_HISTORY_CAP,
+  LAW_PROCEEDING_TARGET_CAP,
+  LAW_PROCEEDING_TARGET_CHUNK_SIZE as LAW_PROCEEDING_TARGET_CHUNK_LIMIT,
+} from "./limits";
 import type { Proceeding } from "@/features/parlis/documents";
 import { hasControlCharacters } from "./logic";
 
@@ -101,10 +107,10 @@ const RELATION_VALUES = new Set<string>(
   LAW_PROCEEDING_RELATIONS.map((relation) => relation.value),
 );
 
-export const MAX_LAW_PROCEEDINGS = 200;
-export const MAX_LAW_PROCEEDING_HISTORY = 100;
+export const MAX_LAW_PROCEEDINGS = LAW_PROCEEDING_TARGET_CAP;
+export const MAX_LAW_PROCEEDING_HISTORY = LAW_PROCEEDING_HISTORY_CAP;
 export const DEFAULT_LAW_PROCEEDING_PAGE_SIZE = 20;
-export const MAX_LAW_PROCEEDING_PAGE_SIZE = 50;
+export const MAX_LAW_PROCEEDING_PAGE_SIZE = LAW_LIST_PAGE_CAP;
 export const MAX_LAW_PROCEEDING_LEGISLATURE = 999;
 
 export type LawDetailTab =
@@ -250,7 +256,8 @@ export interface LawProceedingPage {
   visible_count: number;
   legislature_counts: LawProceedingLegislatureCount[];
   relation_counts: LawProceedingRelationCount[];
-  next_offset: number | null;
+  next_cursor: Json | null;
+  limit_cap: number;
 }
 
 export type LawProceedingListResultRow = {
@@ -259,6 +266,8 @@ export type LawProceedingListResultRow = {
   visible_count: number;
   legislature_counts: unknown;
   relation_counts: unknown;
+  next_cursor: unknown;
+  limit_cap: unknown;
 };
 
 /**
@@ -523,8 +532,8 @@ export interface LawProceedingActionLink
 }
 
 /** Der RPC akzeptiert höchstens 200 Vorgänge pro Aufruf. */
-export const MAX_LAW_PROCEEDING_TARGETS = 200;
-export const LAW_PROCEEDING_TARGET_CHUNK_SIZE = 100;
+export const MAX_LAW_PROCEEDING_TARGETS = LAW_PROCEEDING_TARGET_CAP;
+export const LAW_PROCEEDING_TARGET_CHUNK_SIZE = LAW_PROCEEDING_TARGET_CHUNK_LIMIT;
 
 export function lawProceedingTargetKey(
   legislature: number,

@@ -52,6 +52,7 @@ import {
   versionStatusLabel,
   type ProvisionNode,
 } from "../logic";
+import { lawVerificationOptions } from "../../lawLabels";
 import {
   CompletenessBadge,
   PublishedBadge,
@@ -478,9 +479,11 @@ export function VersionPreview({ versionId, onClose, compact = false, onOpenVers
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="verified">Verifiziert</SelectItem>
-                  <SelectItem value="disputed">Umstritten</SelectItem>
-                  <SelectItem value="rejected">Verworfen</SelectItem>
+                  {lawVerificationOptions().map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

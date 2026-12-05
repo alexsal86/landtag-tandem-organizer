@@ -78,6 +78,8 @@ it("requests a bounded proceeding page with filters and counts", async () => {
             visible_count: 3,
             legislature_counts: [{ legislature: 18, count: 2 }],
             relation_counts: [{ relation_type: "antrag", count: 1 }],
+            next_cursor: null,
+            limit_cap: 50,
           },
         ],
         error: null,
@@ -101,7 +103,7 @@ it("requests a bounded proceeding page with filters and counts", async () => {
     p_legislature: 18,
     p_relation_type: "antrag",
     p_limit: 50,
-    p_offset: 0,
+    p_cursor: undefined,
   });
   expect(result.current.items[0].proceeding.drucksache).toBe("18/1");
   expect(result.current.visibleCount).toBe(3);
@@ -112,6 +114,7 @@ it("requests a bounded proceeding page with filters and counts", async () => {
     { relation_type: "antrag", count: 1 },
   ]);
   expect(result.current.hasNextPage).toBe(false);
+  expect(result.current.pageSizeMax).toBe(50);
   expect(
     client.getQueryData(
       lawProceedingPageKey("user-a", "office-a", "law-1", 18, "antrag", 50),

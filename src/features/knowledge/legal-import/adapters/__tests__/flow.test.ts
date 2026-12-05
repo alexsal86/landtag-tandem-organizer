@@ -224,6 +224,52 @@ describe("einheitlicher Importablauf", () => {
     expect(result.preparations.every((preparation) => preparation.document !== null)).toBe(true);
     expect(result.skipped.some((entry) => entry.name === "hinweis.exe")).toBe(true);
   });
+
+  it("verarbeitet verschachtelte oder umbenannte Archive nicht", async () => {
+    const { rpc } = createRpc();
+    const inner = new JSZip();
+    inner.file("gesetz.txt", SYNTHETIC_TEXT);
+    const innerBytes = await inner.generateAsync({ type: "uint8array" });
+    const zip = new JSZip();
+    zip.file("gesetz.txt", SYNTHETIC_TEXT);
+    zip.file("archiv.txt", innerBytes);
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const result = await prepareLegalImport(
+      { kind: "file", fileName: "sammlung.zip", bytes, mediaType: "application/zip" },
+      dependencies(rpc),
+    );
+    expect(result.preparations).toHaveLength(1);
+    expect(result.skipped.some((entry) => entry.name === "archiv.txt" && entry.reason.includes("verschachtelt"))).toBe(true);
+  });
+
+  it("erkennt ein umbenanntes Archiv an seiner Signatur", async () => {
+    const { rpc } = createRpc();
+    const zip = new JSZip();
+    zip.file("a.txt", SYNTHETIC_TEXT);
+    zip.file("b.txt", SYNTHETIC_TEXT.replace("Synthetisches Schulgesetz", "Synthetisches Zweitgesetz"));
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const result = await prepareLegalImport(
+      { kind: "file", fileName: "gesetz.txt", bytes, mediaType: "text/plain" },
+      dependencies(rpc),
+    );
+    expect(result.preparations).toHaveLength(2);
+    expect(result.preparations.every((preparation) => preparation.document !== null)).toBe(true);
+  });
+
+  it("erzwingt das Dokumentlimit auch bei aufgelösten Archiven", async () => {
+    const { rpc } = createRpc();
+    const zip = new JSZip();
+    zip.file("a.txt", SYNTHETIC_TEXT);
+    zip.file("b.txt", SYNTHETIC_TEXT.replace("Synthetisches Schulgesetz", "Synthetisches Zweitgesetz"));
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const result = await prepareLegalImport(
+      { kind: "file", fileName: "sammlung.zip", bytes, mediaType: "application/zip" },
+      { ...dependencies(rpc), maxArchiveDocuments: 1 },
+    );
+    expect(result.preparations).toHaveLength(1);
+    expect(result.preparations[0].blockedReason).toMatch(/mehr als 1 Dokumente/);
+    expect(result.preparations[0].document).toBeNull();
+  });
 });
 
 describe("Identitätsprüfung", () => {

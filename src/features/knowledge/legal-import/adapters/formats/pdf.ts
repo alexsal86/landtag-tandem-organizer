@@ -10,7 +10,8 @@ import type {
   RawArtifact,
 } from "../types";
 import { detectMetadata } from "../structure/metadata";
-import { joinContinuation, normalizeWhitespace } from "../structure/normalize";
+import { normalizeWhitespace } from "../structure/normalize";
+import { decideHyphenation } from "../structure/hyphenation";
 
 /**
  * PDF-Adapter für PDFs mit eingebettetem Text.
@@ -77,19 +78,67 @@ const STRUCTURAL_CONTINUATION = /^(?:§|Art\.|Artikel|\d+\.)/;
  * wird bewusst wie eine Silbentrennung behandelt; aus dem PDF ist nicht
  * entscheidbar, ob der Bindestrich zur Schreibweise gehört.
  */
+type Continuation = {
+  join: boolean;
+  text: string;
+  hint: ImportHint | null;
+};
+
+/**
+ * Entscheidet eine Fortsetzung samt Prüfhinweis. Ein Bindestrich an einer
+ * Spalten-, Seiten- oder Absatzgrenze bleibt stehen und wird als unklar
+ * gekennzeichnet; ein kurzes oder belegtes Präfix vor einem kleinen Wort
+ * („E-“ + „Mail“) wird ebenfalls nicht stillschweigend verklebt.
+ */
 const continuedLineText = (
   previous: ExtractedBlock,
   text: string,
   pageNumber: number,
-): string | null => {
+  boundary: boolean,
+): Continuation | null => {
   if (previous.kind !== "text") return null;
-  if (!LOWER_CONTINUATION.test(text) || STRUCTURAL_CONTINUATION.test(text)) {
+  // Auch eine große Fortsetzung nach einem Bindestrich wird bewertet: Sie
+  // bleibt als echter Bindestrich stehen und wird als unklar gekennzeichnet.
+  if (!/^\p{L}/u.test(text) || STRUCTURAL_CONTINUATION.test(text)) {
     return null;
   }
   if (PAGE_NUMBER.test(text) || PAGE_NUMBER.test(previous.text)) return null;
-  if (/\p{L}-$/u.test(previous.text)) return joinContinuation(previous.text, text);
   if (previous.page !== pageNumber && previous.page !== pageNumber - 1) return null;
-  return `${previous.text} ${text}`.replace(/\s+/g, " ");
+
+  const decision = decideHyphenation(previous.text, text);
+  if (decision.kind === "line_break") {
+    // Ein großer Anfang oder eine Grenze eröffnet einen neuen Absatz; nur ein
+    // kleiner Anfang setzt den Satz fort (wie bisher).
+    if (!LOWER_CONTINUATION.test(text) || boundary) return null;
+    return { join: true, text: decision.text, hint: null };
+  }
+  if (decision.kind === "compound_hyphen") {
+    return {
+      join: false,
+      text: previous.text,
+      hint: decision.ambiguous
+        ? {
+            code: "hyphenation_ambiguous_join",
+            severity: "warning",
+            message: `Der Bindestrich zwischen „${previous.text.split(/\s+/).pop() ?? ""}“ und „${text}“ bleibt stehen; ob er zur Schreibweise gehört oder eine Trennung ist, muss manuell geprüft werden.`,
+            requiresConfirmation: true,
+          }
+        : null,
+    };
+  }
+  if (boundary) {
+    return {
+      join: false,
+      text: previous.text,
+      hint: {
+        code: "hyphenation_boundary_hyphen",
+        severity: "warning",
+        message: `Ein Bindestrich endet an einer Spalten-, Seiten- oder Absatzgrenze („${previous.text.split(/\s+/).pop() ?? ""}“); die Fortsetzung „${text}“ ist unklar und muss manuell geprüft werden.`,
+        requiresConfirmation: true,
+      },
+    };
+  }
+  return { join: true, text: decision.text, hint: null };
 };
 
 type PreparedPage = {
@@ -215,15 +264,23 @@ export const reconstructPdfBlocks = (input: readonly PdfPageInput[]): PdfLayoutR
       const bottom = line.y >= page.height * 0.86;
       const kind: ExtractedBlock["kind"] = bottom && FOOTNOTE_LINE.test(text) ? "footnote" : "text";
       // Kopf-/Fußzeilen und Spaltengrenzen trennen: Eine Fortsetzung darf
-      // nicht über sie hinweg zusammengeführt werden.
+      // nicht über sie hinweg zusammengeführt werden. Ein offener Bindestrich
+      // an dieser Grenze bleibt als unklarer Fall gekennzeichnet.
+      const boundary = margin || startsColumn || previous?.margin === true;
       const continued =
-        kind === "text" && previous && !margin && !startsColumn && previous.margin !== true
-          ? continuedLineText(previous, text, page.pageNumber)
+        kind === "text" && previous
+          ? continuedLineText(previous, text, page.pageNumber, boundary)
           : null;
-      if (previous && continued !== null) {
-        previous.text = continued;
+      if (continued?.hint) {
+        if (!hints.some((hint) => hint.code === continued.hint?.code && hint.message === continued.hint?.message)) {
+          hints.push(continued.hint);
+        }
+      }
+      if (previous && continued?.join) {
+        previous.text = continued.text;
         continue;
       }
+
       const block: ExtractedBlock = {
         kind,
         text,
@@ -234,6 +291,19 @@ export const reconstructPdfBlocks = (input: readonly PdfPageInput[]): PdfLayoutR
       blocks.push(block);
       previous = block;
     }
+  }
+  // Ein Normtext, der mit offenem Bindestrich endet, ist eine unklare
+  // Trennung und wird zur manuellen Prüfung gekennzeichnet.
+  const dangling = blocks.filter(
+    (block) => block.kind === "text" && /\p{L}-$/u.test(block.text.trimEnd()),
+  );
+  if (dangling.length > 0) {
+    hints.push({
+      code: "hyphenation_dangling",
+      severity: "warning",
+      message: `Mindestens ein Normtext endet mit einem offenen Bindestrich (${dangling.length} Stellen); die Trennung ist unklar und muss manuell geprüft werden.`,
+      requiresConfirmation: true,
+    });
   }
   return { blocks, hints, pagesWithText, totalPages: input.length };
 };

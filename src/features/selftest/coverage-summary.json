@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 431,
-    "scenario": 172,
+    "total": 432,
+    "scenario": 173,
     "deferred": 117,
     "excluded": 142,
     "missing": 0,
@@ -1913,7 +1913,8 @@
         "legal_import_conflict_events",
         "legal_norm_daily_views",
         "legal_sources",
-        "legal_source_documents"
+        "legal_source_documents",
+        "legal_hyphenation_reports"
       ],
       "features": [
         "knowledge",
@@ -5086,6 +5087,14 @@
         "laws-links",
         "legal-corpus",
         "legislative-memory"
+      ],
+      "exception": null
+    },
+    {
+      "table": "legal_hyphenation_reports",
+      "status": "scenario",
+      "scenarios": [
+        "legal-corpus"
       ],
       "exception": null
     },

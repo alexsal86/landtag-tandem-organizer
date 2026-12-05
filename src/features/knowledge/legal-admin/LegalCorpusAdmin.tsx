@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActDetail } from "./components/ActDetail";
 import { ActsTab } from "./components/ActsTab";
 import { ConflictsTab } from "./components/ConflictsTab";
+import { HyphenationTab } from "./components/HyphenationTab";
 import { ImportHistoryTab } from "./components/ImportHistoryTab";
 import { ImportWizard } from "./components/ImportWizard";
 import { OverviewTab } from "./components/OverviewTab";
@@ -113,12 +114,13 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
       </Alert>
 
       <Tabs value={tab} onValueChange={(value) => openTab(normalizeAdminTab(value))}>
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-8">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-9">
           <TabsTrigger value="overview">Übersicht</TabsTrigger>
           <TabsTrigger value="acts">Rechtsvorschriften</TabsTrigger>
           <TabsTrigger value="import">Import</TabsTrigger>
           <TabsTrigger value="quality">Qualität</TabsTrigger>
           <TabsTrigger value="conflicts">Konflikte</TabsTrigger>
+          <TabsTrigger value="hyphenation">Worttrennung</TabsTrigger>
           <TabsTrigger value="history">Importhistorie</TabsTrigger>
           <TabsTrigger value="usage">Nutzung</TabsTrigger>
           <TabsTrigger value="sources">Datenquellen</TabsTrigger>
@@ -160,6 +162,12 @@ export function LegalCorpusAdmin({ isSuperAdmin }: Props) {
 
         <TabsContent value="conflicts" className="mt-4">
           <ConflictsTab onOpenAct={openAct} onOpenVersion={openVersion} />
+        </TabsContent>
+
+        <TabsContent value="hyphenation" className="mt-4">
+          <HyphenationTab
+            onOpenVersion={(act, version) => updateParams({ legalTab: "acts", legalAct: act, legalVersion: version })}
+          />
         </TabsContent>
 
         <TabsContent value="history" className="mt-4">

@@ -4,12 +4,20 @@ import { useTenant } from "@/hooks/useTenant";
 import { supabase } from "@/integrations/supabase/client";
 import { suggestCurrentMinistries } from "@/features/parlis/ministryAdminModel";
 import { ministryMappingsKey, readMinistryMappings } from "@/features/parlis/ministryMappings";
+import { hasQueryId } from "../../queryRoots";
 import { useLegalActVersions } from "../hooks";
 
 export function LawTopicsPanel({ lawId, canWrite }: { lawId: string; canWrite: boolean }) {
   const { currentTenant } = useTenant();
   const versions = useLegalActVersions(lawId);
-  if (!currentTenant || (versions.isSuccess && !versions.data.length)) return null;
+  if (
+    !currentTenant ||
+    currentTenant.is_active === false ||
+    !hasQueryId(lawId) ||
+    (versions.isSuccess && !versions.data.length)
+  ) {
+    return null;
+  }
   return <TenantLawTopics key={`${currentTenant.id}:${lawId}`}
     tenantId={currentTenant.id} lawId={lawId} canWrite={canWrite && versions.isSuccess} />;
 }
@@ -22,6 +30,7 @@ function TenantLawTopics({ tenantId, lawId, canWrite }: {
   const client = useQueryClient();
   const queryKey = ["law-topics", tenantId, lawId];
   const topics = useQuery({
+    enabled: hasQueryId(tenantId) && hasQueryId(lawId),
     queryKey,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from("legal_act_topics").select("topic_id")

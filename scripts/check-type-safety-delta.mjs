@@ -24,7 +24,9 @@ const ADAPTER_ALLOW_PATHS = [
 ];
 
 function run(command) {
-  return execSync(command, { encoding: 'utf8' }).trim();
+  // Ein großer Arbeitsbaum kann den Standardpuffer von 1 MiB überschreiten;
+  // das war ein reiner Werkzeugfehler (ENOBUFS), kein Typfehler.
+  return execSync(command, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 
 function parseArgs(argv) {

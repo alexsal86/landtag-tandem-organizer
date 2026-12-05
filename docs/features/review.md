@@ -300,7 +300,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 - `election.history.audit` — Wahlhistorien-Audit (entfernt)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (186)
+## Funktionen mit Einschränkungen oder offenen Punkten (188)
 
 ### `mywork.dashboard`
 
@@ -1237,6 +1237,10 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Ein Gesetzesfilter zeigt nur Einträge, deren Gesetzesbezug für die Person sichtbar ist; private Fragen bleiben auch in den Kennzahlen verborgen.
 - Der unscharfe Titelfallback wird im separaten PGlite-Datenbanktest geprüft; der Server-Selbsttest deckt die reguläre Suche ab.
 
+### `knowledge.permissions`
+
+- Der Client-Guard ersetzt keine RLS- oder RPC-Berechtigungsprüfung; der Server prüft Mandant, Rolle und Ziel weiterhin selbst.
+
 ### `knowledge.collaboration`
 
 - Öffentlicher Kollaborationsendpunkt; ein zusätzlicher serverseitiger Guard ist laut Sicherheitsmatrix empfohlen.
@@ -1271,16 +1275,19 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Eine Freigabe in der Oberfläche ersetzt keine Rechteklärung; gesperrte Quellen werden nicht automatisch abgerufen.
 - Es gibt keine automatische Quellenüberwachung, Veröffentlichung oder Neubewertung von Wissenseinträgen.
 - Das Archivieren einer gesamten Akte ist auch mit veröffentlichten Fassungen möglich und verlangt eine Begründung. Veröffentlichte Fassungen bleiben bis zur Depublikation unveränderlich. Verknüpfungen, Fragen, Anmerkungen, Fassungen und Protokolle bleiben unverändert; während der Archivierung sind neue oder geänderte Fassungen gesperrt. Der separate Purge ist nur für archivierte oder nie veröffentlichte Akten zulässig; eine Depublikation allein macht eine früher veröffentlichte Akte nicht purgebar. Er verlangt bei bestehenden Fragen, Anmerkungen, Notizen, Fraktionsvermerken oder Verknüpfungen eine ausdrückliche Bestätigung, archiviert die Verknüpfungsereignisse vor dem Entfernen und löscht private Norm-Notizen sowie Fraktionsvermerke mit der Akte.
-- Am 3. Dezember 2026 bestanden 10 Unit-/Komponententests und der PGlite-Datenbanktest. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
+- Am 5. Dezember 2026 bestanden 10 Unit-/Komponententests und der PGlite-Datenbanktest. Der Purge-/Soft-Delete-Datenbanktest prüft alle elf Nutzungszähler über den Nutzungs-RPC, die Bestätigungspflicht je einzelnem Bezug, die Purge-Meldung ohne den internen Mandantenzähler und das Entfernen aller Bezüge sowie Soft Delete, Aufhebung, Archivierung und Wiederherstellung mit Erhalt der Bezüge und 42501 für reguläre Nutzer. Ein echter Produktivimport, ein realer Quellenabruf und ein Browser-Klicktest wurden nicht ausgeführt.
 
 ### `knowledge.law-text-reader`
 
+- Absatz-Anker werden aus dem gespeicherten Label abgeleitet und nicht in der Datenbank gespeichert. Bei nachträglich geänderten Labels kann ein alter Anker ins Leere zeigen; vorhandene alte Anker bleiben, soweit sie eindeutig sind, als Kompatibilitätsziel erhalten.
 - Der Reader zeigt ausschließlich veröffentlichte Fassungen. Unveröffentlichte Entwürfe und historische Stände ohne veröffentlichte Fassung werden nicht als geltender Text dargestellt. Zusätzlich zur RLS prüft legal_act_version_read den Publish-Status selbst; damit bleibt ein Entwurf auch aus einem Definer-Kontext ohne Adminrechte NULL.
 - Ein Wissensbezug mit Rechtsstand wird nur angenommen, wenn der Tag im halboffenen Gültigkeitsintervall der gewählten Normfassung liegt. Der Austrittstag selbst ist ausgeschlossen; reine Freitextbezüge ohne Fassung bleiben ohne Intervallprüfung.
 - Die Suche im Reader läuft im Browser über die bereits geladene Fassung. Die bestandsweite Volltextsuche über die heute geltende Fassung je Gesetz ist als eigene Funktion knowledge.law-fulltext-search umgesetzt.
 - Die Darstellung ist eine digitale Lesefassung. Rechtsverbindlich bleibt ausschließlich die amtliche Verkündung; die Ansicht ersetzt keine Rechtsprüfung.
 - Ein echter Browser-Klicktest und die Clipboard-API wurden nicht ausgeführt; URL-, Auswahl-, Vergleichs- und Darstellungsregeln sind über Komponenten- und Logiktests abgedeckt.
-- Am 4. Dezember 2026 bestanden 21 Reader-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Die Standardfreigabe von tasks.create für Büro-Mandanten, der Erhalt ausdrücklicher Einschränkungen und die Verweigerung für Fraktionsmandanten sind im PGlite-Test der Rollen- und Request-Grenzen abgedeckt. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
+- Der Lesemodus speichert seine Einstellungen nicht und synchronisiert sie nicht zwischen Sitzungen; nach einem Neuladen gelten die Voreinstellungen. Die Textbreite begrenzt nur den Normtext, nicht Kopf, Hinweise oder Dialoge.
+- Die Tastaturkürzel wurden nicht in einem echten Browser mit Betriebssystem- und Screenreader-Kontext geprüft; die Zuordnung ist über Unit- und Komponententests abgedeckt, und die klebende Leiste wurde nicht visuell auf Überlagerung mit dem globalen Kopf geprüft.
+- Am 5. Dezember 2026 bestanden 26 Reader-, 6 Markierungs-, 10 Reader-Regel-, 4 Auswahl-, 4 Aufgabendialog-, 9 Vergleichs- und 4 Vergleichskomponenten-Tests sowie der synthetische SchG-Pilot. Die Absatz-Anker, ihre Kollisionsfreiheit, der alte Kompatibilitätsanker und die exakte Auswahlmarkierung sind im Komponenten- und Logiktest abgedeckt. Die Standardfreigabe von tasks.create für Büro-Mandanten, der Erhalt ausdrücklicher Einschränkungen und die Verweigerung für Fraktionsmandanten sind im PGlite-Test der Rollen- und Request-Grenzen abgedeckt. Ein angemeldeter Browser- und ein Live-Selbsttest-Lauf wurden nicht ausgeführt.
 - Der Vergleich ist ein Text- und Strukturvergleich der veröffentlichten Fassungen. Er ersetzt keine juristische Bewertung und leitet keine Normidentität aus gleichen Nummern oder Überschriften ab.
 - Bei unvollständigen Fassungen bleiben fehlende Normen ausdrücklich unklar; der Vergleich konstruiert keine vollständige historische Fassung aus anderen Ständen.
 - Der Standardweg zum Anlegen ist die Seite /create-task mit Rich-Text, Mehrfachzuweisung, Themen und Verantwortungsmatrix; einen generischen Aufgabendialog gibt es nicht. Auch der Quick-Notes-Dialog für markierten Text ist eine eigene, kontextspezifische Variante. Der Markierungsdialog bleibt deshalb eine eigene Komponente und teilt sich mit dem Standardweg nur die Benachrichtigungsfunktion und die Aufgaben-RLS.
@@ -1288,7 +1295,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.law-fulltext-search`
 
-- Durchsucht ausschließlich die heute geltende, sonst die jüngste veröffentlichte Fassung je Gesetz. Historische Fassungen und unveröffentlichte Entwürfe sind nicht Teil des Suchraums.
+- Durchsucht ausschließlich die heute geltende, sonst die jüngste verfügbare Fassung (in_force, repealed oder unknown; bereits begonnen) je Gesetz. Historische Fassungen und unveröffentlichte Entwürfe sind nicht Teil des Suchraums.
 - Tippfehler-Toleranz greift nur, wenn die exakte Suche keinen einzigen Treffer liefert. Sie prüft Wörter ab vier Zeichen über Wortähnlichkeit; ein exakter Treffer irgendwo im Bestand schaltet den Rückfall aus. Wortanfänge treffen Komposita, aber keine beliebigen Teilstücke mitten im Wort.
 - Synonyme sind eine kleine redaktionelle Liste und keine juristische Vollständigkeit; ergänzt werden häufige Begriffe und alternative Abkürzungen, nicht jeder Fachbegriff.
 - Die Suche liefert höchstens 50 Treffer pro RPC-Seite; der Katalog lädt 20, die globale Suche 5 pro Schritt. Folgeseiten laufen über einen opaken Cursor, nicht über einen Offset. Eine unbegrenzte Trefferliste wird bewusst nicht auf einmal geladen.
@@ -1298,7 +1305,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.law-search-assist`
 
-- Die Normensuche löst nur die heute geltende, sonst die jüngste veröffentlichte Fassung auf; historische Fassungen und Entwürfe sind nicht Teil der direkten Normtreffer.
+- Die Normensuche löst nur die heute geltende, sonst die jüngste verfügbare Fassung (in_force, repealed oder unknown; bereits begonnen) auf; historische Fassungen und Entwürfe sind nicht Teil der direkten Normtreffer.
 - Der Absatz wird nur ausgewiesen, wenn er in den strukturierten Absätzen der Norm vorkommt; der Reader springt auf die Norm, nicht auf eine einzelne Absatzzeile.
 - Synonyme sind eine kleine redaktionelle Liste. Sie erweitern die Suche, ersetzen aber keine juristische Prüfung und keine amtliche Bezeichnung.
 - Die Suchhistorie ist persönlich und bürogebunden; sie wird nicht zwischen Personen geteilt und ist auf 20 Anfragen begrenzt.
@@ -1313,7 +1320,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Akte zeigt den Gesetzestext im separaten Reiter; KI-Auswertungen sind nicht Teil der Ansicht, und der amtliche Link verlässt die Anwendung.
 - Fragen, Antworten und Zuordnungen bleiben mandantenbezogen; der zentrale Rechtsakt selbst ist für alle Büros gleich und schreibgeschützt.
 - Direkte Tabellenschreibzugriffe sind gesperrt; Wissensbezüge laufen ausschließlich über die RPCs.
+- Die vier veränderlichen Listen blättern über Keyset-Cursor; ein Eintrag, der während der Blätterung hinter die gelieferte Position sortiert wird, erscheint erst nach einem neuen Ladevorgang wieder.
+- Die alten Offset-Signaturen der vier Listen bleiben nur als Kompatibilitätsshims für historische Selbsttestfunktionen: Sie liefern die erste Seite und lehnen einen Offset ungleich 0 mit SQLSTATE 22023 ab.
 - Ein angemeldeter Browser-Klicktest wurde für diese Umstellung nicht ausgeführt; die Datenbank- und Komponentenprüfungen ersetzen ihn nicht.
+- Offene Wissensfragen werden in der Chronik bewusst auf den Tag der Frage datiert; eine später nachgetragene Antwort verschiebt den Eintrag auf den Antworttag, und das ursprüngliche Fragedatum bleibt nur in der Wissensliste sichtbar.
+- Fassungsart, Status, Vollständigkeit und Verifizierung sind reine Anzeige-Labels aus src/features/knowledge/lawLabels.ts. „Fachlich verifiziert“ behauptet keine amtliche Gewährleistung; der Prüfstatus von Wissensfragen und die Änderungsarten des Textvergleichs bleiben getrennte Fachlichkeiten.
 
 ### `knowledge.law-topics`
 
@@ -1358,7 +1369,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.law-faction-notes`
 
-- Der PGlite-Test prüft Rollen, Büro-Verknüpfung, Revisionsschutz und direkte Tabellensperren; ein angemeldeter Browser-Klicktest der neuen Reader-Karte wurde nicht ausgeführt.
+- Der PGlite-Test prüft Rollen, Büro-Verknüpfung, Revisionsschutz, den leichten Sichtbarkeitskontext und direkte Tabellensperren; der Vitest-Lauf prüft, dass ohne Fraktion keine Note geladen und im Fraktionsmandanten kein zusätzlicher Kontext-RPC ausgelöst wird. Ein angemeldeter Browser-Klicktest der Reader-Karte und ein echter Zwei-Tab-Aktualisierungstest wurden nicht ausgeführt.
 - Der Vermerk wird bewusst nicht in die Wissenssuche aufgenommen und nicht als Wissensbeitrag gezählt.
 - Es gibt genau einen offiziellen Vermerk je Fraktion und dauerhafter Norm; mehrere parallele Fraktionsvermerke sind nicht vorgesehen.
 - Beim endgültigen Purge einer Akte werden die Fraktionsvermerke über den Fremdschlüssel kaskadierend gelöscht; der Purge-Hinweis zählt sie und verlangt eine ausdrückliche Bestätigung. Geprüft in scripts/test-legal-security-hardening.mjs (Tabelle im Harness simuliert, echte RPCs in scripts/test-fraktion-roles.mjs).
@@ -1373,6 +1384,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Die Auswertung zählt Wissensverknüpfungen, Notizen, Suchanfragen und gezielt geöffnete Normen; Scroll-Lesen ohne Normbezug und Verweildauer werden nicht gemessen.
 - Suchbegriffe und erfolglose Suchen erscheinen erst ab zwei beteiligten Büros, Normaufrufe ab drei Aufrufen; kleinere Gruppen bleiben bewusst unsichtbar.
+- Normaufrufe werden je 30-Sekunden-Fenster dedupliziert und bei 500 Aufrufen pro Norm und Tag begrenzt; es werden keine Konten-, Büro-, Sitzungs- oder IP-Kennungen für die Deduplizierung gespeichert.
 - Suchzahlen vor dem Ausrollen stammen aus der einmaligen Altbestandsübernahme und sind auf den letzten Nutzungstag datiert; neue Aufrufe zählen tagesgenau.
 - Ein Browser-Klicktest der Registerkarte wurde nicht ausgeführt; RPC-Vertrag, Aggregation und Mindestgruppengrößen sind im PGlite-Test geprüft.
 
@@ -1381,15 +1393,19 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Der Prüflauf leitet Fälle nur aus dem gespeicherten Bestand ab; ein fachliches Urteil über die Richtigkeit einer Fassung ersetzt er nicht.
 - Doppelte Fassungen werden über Fassungsart und Gültigkeitsbeginn erkannt, Widersprüche über überlappende veröffentlichte Gültigkeit; rein inhaltliche Abweichungen ohne Datumsbezug bleiben der fachlichen Prüfung vorbehalten.
 - Der Browser-Klicktest von Qualitäts- und Konflikteseite wurde nicht ausgeführt; RPC-Vertrag, Statuswechsel, Revisionsschutz und Verlauf sind im PGlite-Test geprüft.
+- Die farbige Darstellung wurde nicht in einem echten Browser visuell geprüft; Offsets, Kontext, Fassungs- und Absatzgrenzen sind über Unit-, Komponenten- und Reader-Tests abgedeckt.
+- Alte Markierungen ohne Offsets und ohne eindeutigen Kontext bleiben ungefärbt, statt eine falsche Textstelle zu markieren; sie bleiben in der persönlichen Liste sichtbar und löschbar.
 
 ### `knowledge.law-annotations`
 
+- Zitat-, Kontext- und Absatzgrenzen werden auch bei direkt aufgerufenen RPCs geprüft; ein bestehender Grenzverstoß lässt die Constraint-Validierung sichtbar fehlschlagen, statt Daten zu bereinigen.
 - Markierungen werden als eigenständige Liste unter dem Normtext geführt und nicht als farbige Inline-Hervorhebung in den Fließtext gerendert.
 - Die Übernahme auf eine andere Fassung prüft nur, ob der markierte Wortlaut dort noch vorkommt; eine inhaltliche Bewertung der Änderung findet nicht statt.
 - Erwähnungen werden als @[Name](Konto-ID) eingefügt und serverseitig ausgewertet; eine Vorschlagsliste beim Tippen von @ gibt es nicht.
 - Die Benachrichtigung wird nur an aktive Büromitglieder zugestellt; Push- und E-Mail-Zustellung folgen den bestehenden Benachrichtigungseinstellungen.
 - Aufgabenbezüge listen nur Aufgaben, die die normalen Aufgabenrichtlinien sichtbar machen; der Reader ist keine zweite Aufgabenpflege.
 - Ein Browser-Klicktest von Clipboard, Auswahlmenü und Verlaufsdarstellung wurde nicht ausgeführt; geprüft sind Regeln, Komponenten- und Datenbankpfade.
+- Identische Markierungen derselben Person in zwei Büros werden im PGlite-Test geprüft; der Selbsttest legt nur das aktive Büro an, und ein Browserpfad für den Bürowechsel wird nicht ausgeführt.
 
 ### `knowledge.legal-watchlist`
 
@@ -1398,6 +1414,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Ein Rückzug nennt keinen Fassungslink, weil die zurückgezogene Fassung nicht mehr öffentlich lesbar ist.
 - Die Meldungen verwenden die bestehenden Benachrichtigungseinstellungen; ein eigener Zustellweg oder Push-Kanal wurde nicht ergänzt.
 - Ein Browser-Klicktest von Schalter und Beobachtungsseite wurde nicht ausgeführt; RPC-Vertrag, RLS, Meldungsinhalte, Deduplizierung und Themen-Merge sind im PGlite-Test geprüft.
+
+### `knowledge.law-change-impacts`
+
+- Die Auswertung ist rein lesend: Sie verändert weder Wissenseinträge noch Fraktions-Fachvermerke und legt keine Zeilen an. Wiederholte Aufrufe liefern dasselbe Ergebnis; der PGlite-Test prüft das.
+- Ohne ausdrückliche Fassung wird die jüngste veröffentlichte Fassung verglichen. Ein historischer Stand wird nur ausgewertet, wenn er veröffentlicht ist; der Vergleich bleibt auf Fassungen beschränkt, die nicht jünger als die gewählte Fassung sind.
+- Ohne vorherige veröffentlichte Fassung gibt es keinen Vergleich; die erste Veröffentlichung ist keine Normänderung und liefert keine betroffenen Einträge.
+- Fraktions-Fachvermerke haben keinen eigenen Fassungsbezug und hängen an der dauerhaften Norm; sie erscheinen auch dann als Prüfhinweis, wenn nur der Wortlaut einer Fassung geändert wurde.
+- Der Hinweis ersetzt keine juristische Prüfung und bestätigt nicht, dass der Gesetzestext heute unverändert gilt.
+- Ein echter Browser-Klicktest der Oberfläche und ein Lasttest gegen einen großen Bestand wurden nicht ausgeführt; abgedeckt sind PGlite-, Regel-, Hook- und Selbsttest-Schritt-Prüfungen.
 
 ## Nicht zugeordnete Prüfkandidaten
 

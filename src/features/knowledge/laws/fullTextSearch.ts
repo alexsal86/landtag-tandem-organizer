@@ -16,6 +16,7 @@ export interface LawFullTextHit {
   jurisdiction: string;
   versionId: string;
   versionLabel: string;
+  versionStatus: string;
   validFrom: string;
   validTo: string | null;
   provisionId: string;
@@ -121,6 +122,7 @@ function parseHit(value: unknown): LawFullTextHit | null {
     jurisdiction: value.jurisdiction as string,
     versionId: value.version_id as string,
     versionLabel: value.version_label as string,
+    versionStatus: optionalString(value.version_status) ?? "",
     validFrom: value.valid_from as string,
     validTo,
     provisionId: value.provision_id as string,

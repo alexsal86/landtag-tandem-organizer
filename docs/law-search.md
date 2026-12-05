@@ -21,13 +21,17 @@ Die Eingabe wird zuerst lokal zerlegt (`src/features/knowledge/laws/search.ts`,
 
 `legal_norm_lookup(p_query, p_limit)` löst die Angabe gegen genau die Fassung
 auf, die auch der Reader als Standard wählt: die heute geltende, sonst die
-jüngste veröffentlichte Fassung je Rechtsakt. Die Gesetzesangabe wird über
+jüngste verfügbare Fassung je Rechtsakt (Status `in_force`, `repealed` oder
+`unknown`, bereits begonnen, nicht Entwurf oder zukünftige Fassung). Geltend ist
+nur `in_force` mit heutigem Gültigkeitsintervall; Status und Intervall stehen
+in jedem Treffer. Die Gesetzesangabe wird über
 amtliche Abkürzung, Kurzbezeichnung und Titel erkannt – exakt vor Präfix vor
 Tippfehler-Ähnlichkeit (`similarity`, Schwelle 0,45). Ohne Gesetzesangabe
 liefert die RPC Normen aller Rechtsakte, sortiert nach Übereinstimmung.
 
 Jeder Treffer enthält Gesetz, Fassung, `provision_id`, `canonical_key`,
-Bezeichnung, Überschrift, `absatz` und `absatz_available`. Der Absatz wird nur
+Bezeichnung, Überschrift, `absatz`, `absatz_available`, `version_status`,
+`valid_from` und `valid_to`. Der Absatz wird nur
 als vorhanden gemeldet, wenn er in den strukturierten Absätzen der Norm
 vorkommt; der Sprung geht immer auf die Norm, nicht auf eine Absatzzeile.
 

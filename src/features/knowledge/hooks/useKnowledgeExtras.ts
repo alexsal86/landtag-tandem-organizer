@@ -6,7 +6,12 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { knowledgeKey, useKnowledgeScope } from "./useKnowledgeQuestions";
+import { useKnowledgeScope } from "./useKnowledgeQuestions";
+import {
+  hasQueryId,
+  invalidateKnowledgeRoots,
+  knowledgeKey,
+} from "../queryRoots";
 import type {
   KnowledgeTag,
   KnowledgeSource,
@@ -84,11 +89,12 @@ export function useKnowledgeExtraWrite() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (request: KnowledgeExtraRequest) => {
+      if (!userId || !tenantId)
+        throw new Error("Bitte anmelden und ein Büro wählen.");
       const { error } = await supabase.rpc(request.name, request.args);
       if (error) throw new Error(error.message);
     },
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: knowledgeKey(userId, tenantId) }),
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }
 
@@ -96,7 +102,7 @@ export function useKnowledgeQuestionTopics(questionId: string) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "question-topics", questionId],
-    enabled: Boolean(userId && tenantId && questionId),
+    enabled: Boolean(userId && tenantId && hasQueryId(questionId)),
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("knowledge_question_topics")
@@ -115,7 +121,9 @@ export function useKnowledgeSources(questionId: string, enabled = true) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "sources", questionId],
-    enabled: Boolean(enabled && userId && tenantId && questionId),
+    enabled: Boolean(
+      enabled && userId && tenantId && hasQueryId(questionId),
+    ),
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("knowledge_question_sources")
@@ -174,7 +182,7 @@ export function useKnowledgeFollow(questionId: string) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "following", questionId],
-    enabled: Boolean(userId && tenantId),
+    enabled: Boolean(userId && tenantId && hasQueryId(questionId)),
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("knowledge_question_followers")
@@ -193,7 +201,9 @@ export function useKnowledgeComments(questionId: string, enabled: boolean) {
   const { userId, tenantId } = useKnowledgeScope();
   return useInfiniteQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "comments", questionId],
-    enabled: Boolean(enabled && userId && tenantId),
+    enabled: Boolean(
+      enabled && userId && tenantId && hasQueryId(questionId),
+    ),
     initialPageParam: null as number | null,
     getNextPageParam: (last: {
       items: KnowledgeComment[];

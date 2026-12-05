@@ -341,3 +341,72 @@ it("hält Gesetzesbezüge an archivierten Fragen entfernbar", async () => {
     ),
   );
 });
+
+it("hält einen Gesetzesbezug ohne eingebetteten Rechtsakt über die Link-ID entfernbar", async () => {
+  state.links = [makeLink({ legal_act: null })];
+  renderPanel();
+
+  expect(screen.getByText("Gesetz nicht verfügbar")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /bearbeiten/ }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug ohne verfügbares Gesetz entfernen",
+    }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_law_link_remove",
+      args: { p_link: "link-1", p_expected_revision: 7 },
+    }),
+  );
+});
+
+it("entfernt ohne eingebetteten Rechtsakt genau den gewählten Bezug über seine Link-ID", async () => {
+  state.links = [
+    makeLink({ legal_act: null }),
+    makeLink({
+      id: "link-2",
+      legal_act_id: "law-2",
+      legal_act: {
+        id: "law-2",
+        title: "Bauordnung",
+        short_title: "BauO",
+        official_abbreviation: "BauO",
+      },
+    }),
+  ];
+  renderPanel();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug ohne verfügbares Gesetz entfernen",
+    }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith({
+      name: "knowledge_law_link_remove",
+      args: { p_link: "link-1", p_expected_revision: 7 },
+    }),
+  );
+  expect(state.mutateAsync).toHaveBeenCalledTimes(1);
+});
+
+it("zeigt einen übernommenen Bezug ohne embedded Rechtsakt weiterhin nur lesbar", () => {
+  state.links = [
+    makeLink({
+      legal_act: null,
+      superseded_at: "2026-02-01T10:00:00Z",
+    }),
+  ];
+  renderPanel();
+
+  expect(screen.getByText("In Zielfrage übernommen")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /entfernen/ }),
+  ).not.toBeInTheDocument();
+});

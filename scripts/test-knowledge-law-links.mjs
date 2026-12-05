@@ -58,10 +58,22 @@ const createLink = async (question, act, provision = null, date = null) =>
     [question.id, act.id, question.revision, provision, date],
   ))[0];
 
-const lawKnowledge = async (tenant, act, mode = 'all', provision = null, status = '') =>
+// Der Cursor ist für den Client undurchsichtig: Er wird nur unverändert
+// zurückgegeben. Eine Zeichenkette gilt als bereits serialisierter Cursor,
+// damit auch ungültige Zeiger geprüft werden können.
+const serializedCursor = cursor =>
+  cursor == null
+    ? null
+    : typeof cursor === 'string'
+      ? cursor
+      : JSON.stringify(cursor);
+
+const lawKnowledge = async (
+  tenant, act, mode = 'all', provision = null, status = '', limit = 50, cursor = null,
+) =>
   (await read(
-    'SELECT * FROM public.law_knowledge_list($1,$2,$3,$4,$5,$6,$7)',
-    [tenant, act.id, 50, 0, mode, provision, status],
+    'SELECT * FROM public.law_knowledge_list($1,$2,$3,$4,$5,$6,$7::jsonb)',
+    [tenant, act.id, limit, mode, provision, status, serializedCursor(cursor)],
   ))[0];
 
 const qaPage = async (tenant, query, status, act) =>
@@ -243,6 +255,45 @@ try {
     [q2.id, q3.id, question.id],
     'Neueste Antwort zuerst, obwohl ein anderer Eintrag später bearbeitet wurde',
   );
+
+  // Der Keyset-Cursor folgt derselben Sortierung und meldet die harte Grenze.
+  assert.equal(ordered.limit_cap, 50, 'Die Wissensliste nennt ihre harte Seitengrenze');
+  const firstKnowledge = await lawKnowledge(officeA, act, 'all', null, '', 2);
+  assert.deepEqual(firstKnowledge.items.map(item => item.id), [q2.id, q3.id]);
+  assert.ok(firstKnowledge.next_cursor, 'Seite 1 meldet einen Cursor');
+  const restKnowledge = await lawKnowledge(
+    officeA, act, 'all', null, '', 2, firstKnowledge.next_cursor,
+  );
+  assert.deepEqual(restKnowledge.items.map(item => item.id), [question.id]);
+  assert.equal(restKnowledge.next_cursor, null, 'Die letzte Seite meldet keinen Cursor');
+  await rejectsWith(
+    lawKnowledge(officeA, act, 'all', null, '', 20, {}),
+    '22023',
+    'Leerer Cursor wird abgelehnt',
+  );
+  await rejectsWith(
+    lawKnowledge(officeA, act, 'all', null, '', 20, '[]'),
+    '22023',
+    'Cursor mit falschem Typ wird abgelehnt',
+  );
+  // Ein neuer Eintrag vor der gelieferten Position verschiebt die Folgeseite
+  // über den Cursor nicht: kein Eintrag wird doppelt geliefert.
+  const lateQuestion = await askWithLaw(officeA, act, 'Späte Frage', '§ 5', '2026-06-01');
+  const stableKnowledge = await lawKnowledge(
+    officeA, act, 'all', null, '', 2, firstKnowledge.next_cursor,
+  );
+  assert.deepEqual(
+    stableKnowledge.items.map(item => item.id),
+    [question.id],
+    'Die Folgeseite bleibt trotz neuer Frage stabil',
+  );
+  assert.ok(
+    !stableKnowledge.items.some(item => item.id === lateQuestion.id),
+    'Der neue Eintrag erscheint nicht rückwirkend in der Folgeseite',
+  );
+  await owner();
+  await read('DELETE FROM public.knowledge_questions WHERE id=$1', [lateQuestion.id]);
+  await actor(alice);
 
   await actor(bob);
   await rejectsWith(

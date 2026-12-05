@@ -2,7 +2,7 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-431 Tabellen, 664 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+432 Tabellen, 668 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
@@ -269,6 +269,28 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decision_topics` | `decision_id` |
 | `task_decision_vote_effects` | `decision_id` |
 
+### `legal_acts` — 17 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `fraktion_berater_vorgaenge` | `rechtsakt_id` |
+| `fraktion_fachvermerke` | `act_id` |
+| `knowledge_law_links` | `legal_act_id` |
+| `law_catalog_pins` | `legal_act_id` |
+| `law_fraktion_notes` | `act_id` |
+| `law_private_notes` | `act_id` |
+| `law_proceedings` | `legal_act_id` |
+| `law_provision_notes` | `act_id` |
+| `law_task_links` | `act_id` |
+| `law_text_highlights` | `act_id` |
+| `legal_act_topics` | `legal_act_id` |
+| `legal_act_versions` | `act_id` |
+| `legal_hyphenation_reports` | `act_id` |
+| `legal_import_conflicts` | `act_id` |
+| `legal_import_runs` | `act_id` |
+| `legal_provisions` | `act_id` |
+| `legal_watchlist` | `legal_act_id` |
+
 ### `profiles` — 17 eingehende Verweise
 
 | Von | Spalte |
@@ -333,27 +355,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `case_items` | `case_file_id` |
 | `knowledge_question_sources` | `case_id` |
 | `task_decisions` | `case_file_id` |
-
-### `legal_acts` — 16 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `fraktion_berater_vorgaenge` | `rechtsakt_id` |
-| `fraktion_fachvermerke` | `act_id` |
-| `knowledge_law_links` | `legal_act_id` |
-| `law_catalog_pins` | `legal_act_id` |
-| `law_fraktion_notes` | `act_id` |
-| `law_private_notes` | `act_id` |
-| `law_proceedings` | `legal_act_id` |
-| `law_provision_notes` | `act_id` |
-| `law_task_links` | `act_id` |
-| `law_text_highlights` | `act_id` |
-| `legal_act_topics` | `legal_act_id` |
-| `legal_act_versions` | `act_id` |
-| `legal_import_conflicts` | `act_id` |
-| `legal_import_runs` | `act_id` |
-| `legal_provisions` | `act_id` |
-| `legal_watchlist` | `legal_act_id` |
 
 ### `appointments` — 15 eingehende Verweise
 
@@ -475,6 +476,22 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `knowledge_questions` | `tenant_id`, `merged_into` |
 | `law_provision_notes` | `tenant_id`, `question_id` |
 
+### `legal_provisions` — 11 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `fraktion_fachvermerke` | `act_id`, `provision_id` |
+| `knowledge_law_links` | `legal_provision_id` |
+| `law_fraktion_notes` | `act_id`, `provision_id` |
+| `law_private_notes` | `act_id`, `provision_id` |
+| `law_provision_notes` | `act_id`, `provision_id` |
+| `law_task_links` | `act_id`, `provision_id` |
+| `law_text_highlights` | `act_id`, `provision_id` |
+| `legal_hyphenation_reports` | `provision_id` |
+| `legal_norm_daily_views` | `provision_id` |
+| `legal_provision_versions` | `act_id`, `parent_provision_id` |
+| `legal_provision_versions` | `act_id`, `provision_id` |
+
 ### `dossiers` — 10 eingehende Verweise
 
 | Von | Spalte |
@@ -489,21 +506,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `facts` | `dossier_id` |
 | `fraktion_berater_vorgaenge` | `dossier_id` |
 | `fraktion_fachvermerke` | `dossier_id` |
-
-### `legal_provisions` — 10 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `fraktion_fachvermerke` | `act_id`, `provision_id` |
-| `knowledge_law_links` | `legal_provision_id` |
-| `law_fraktion_notes` | `act_id`, `provision_id` |
-| `law_private_notes` | `act_id`, `provision_id` |
-| `law_provision_notes` | `act_id`, `provision_id` |
-| `law_task_links` | `act_id`, `provision_id` |
-| `law_text_highlights` | `act_id`, `provision_id` |
-| `legal_norm_daily_views` | `provision_id` |
-| `legal_provision_versions` | `act_id`, `parent_provision_id` |
-| `legal_provision_versions` | `act_id`, `provision_id` |
 
 ### `case_items` — 9 eingehende Verweise
 
@@ -533,6 +535,20 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `employee_hr_evidence` | `document_id` |
 | `knowledge_question_sources` | `document_id` |
 
+### `legal_act_versions` — 9 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `law_private_notes` | `act_id`, `version_id` |
+| `law_provision_notes` | `act_id`, `version_id` |
+| `law_task_links` | `act_id`, `version_id` |
+| `law_text_highlights` | `act_id`, `version_id` |
+| `legal_hyphenation_reports` | `version_id` |
+| `legal_import_conflicts` | `candidate_version_id` |
+| `legal_import_conflicts` | `version_id` |
+| `legal_import_runs` | `act_version_id` |
+| `legal_provision_versions` | `act_id`, `act_version_id` |
+
 ### `event_plannings` — 8 eingehende Verweise
 
 | Von | Spalte |
@@ -545,19 +561,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `event_planning_speakers` | `event_planning_id` |
 | `event_planning_timeline_assignments` | `event_planning_id` |
 | `event_rsvps` | `event_planning_id` |
-
-### `legal_act_versions` — 8 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `law_private_notes` | `act_id`, `version_id` |
-| `law_provision_notes` | `act_id`, `version_id` |
-| `law_task_links` | `act_id`, `version_id` |
-| `law_text_highlights` | `act_id`, `version_id` |
-| `legal_import_conflicts` | `candidate_version_id` |
-| `legal_import_conflicts` | `version_id` |
-| `legal_import_runs` | `act_version_id` |
-| `legal_provision_versions` | `act_id`, `act_version_id` |
 
 ### `election_history_periods` — 7 eingehende Verweise
 
@@ -1261,6 +1264,10 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `legal_act_topics` | `tenant_id` | `tenants` |
 | `legal_act_topics` | `tenant_id`, `topic_id` | `topics` |
 | `legal_act_versions` | `act_id` | `legal_acts` |
+| `legal_hyphenation_reports` | `version_id` | `legal_act_versions` |
+| `legal_hyphenation_reports` | `act_id` | `legal_acts` |
+| `legal_hyphenation_reports` | `provision_version_id` | `legal_provision_versions` |
+| `legal_hyphenation_reports` | `provision_id` | `legal_provisions` |
 | `legal_import_conflict_events` | `conflict_id` | `legal_import_conflicts` |
 | `legal_import_conflicts` | `candidate_version_id` | `legal_act_versions` |
 | `legal_import_conflicts` | `version_id` | `legal_act_versions` |

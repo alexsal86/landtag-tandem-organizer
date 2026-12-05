@@ -329,6 +329,8 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `knowledge.law-annotations` | `knowledge.law-provision-notes` |
 | `knowledge.law-annotations` | `tasks.create` |
 | `knowledge.legal-watchlist` | `knowledge.law-text-reader` |
+| `knowledge.law-change-impacts` | `knowledge.law-text-reader` |
+| `knowledge.law-change-impacts` | `knowledge.laws-catalog` |
 
 ## Bereichsübergänge
 

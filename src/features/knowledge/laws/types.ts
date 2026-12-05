@@ -80,7 +80,8 @@ export type KnowledgeLawLink =
 export interface LawCatalogPage {
   items: LawListItem[];
   total_count: number;
-  next_offset: number | null;
+  next_cursor: Json | null;
+  limit_cap: number;
 }
 
 export interface LawKnowledgeLinkRef {
@@ -157,6 +158,9 @@ export interface LawProvisionNoteSaveInput {
 export interface LawTextHighlight {
   id: string;
   quote: string;
+  /** Zeichenoffset im gespeicherten Abschnitt der Fassung; alt ohne Offset. */
+  quote_start: number | null;
+  quote_end: number | null;
   context_before: string;
   context_after: string;
   paragraph_label: string | null;
@@ -252,6 +256,54 @@ export interface LawFactionNoteSaveInput {
   expectedRevision: number | null;
 }
 
+/** Ein Wissensbezug, der von einer Normänderung möglicherweise betroffen ist. */
+export interface LawChangeKnowledgeImpact {
+  link_id: string;
+  question_id: string;
+  question_title: string;
+  question_status: string;
+  provision_id: string;
+  canonical_key: string | null;
+  provision_label: string;
+  /** Deutsche Bezeichnung der Änderungsart, z. B. „geänderter Wortlaut“. */
+  change: string;
+  linked_version_id: string | null;
+  linked_version_label: string | null;
+  /** `norm` = ohne Fassungsbindung, `previous`/`other` = Fassungsbezug. */
+  version_scope: "norm" | "previous" | "other";
+}
+
+/** Ein Fraktions-Fachvermerk an einer betroffenen Norm. */
+export interface LawChangeNoteImpact {
+  note_id: string;
+  faction_id: string;
+  faction_name: string | null;
+  provision_id: string;
+  canonical_key: string | null;
+  provision_label: string;
+  change: string;
+  revision: number;
+  updated_at: string;
+  author_name: string | null;
+  body_excerpt: string;
+  body_length: number;
+}
+
+export interface LawChangeImpactPage {
+  selected_version_id: string;
+  selected_version_label: string;
+  selected_valid_from: string | null;
+  previous_version_id: string | null;
+  previous_version_label: string | null;
+  comparison_available: boolean;
+  affected_norm_count: number;
+  knowledge_impact_count: number;
+  knowledge_link_count: number;
+  knowledge_impacts: LawChangeKnowledgeImpact[];
+  faction_note_impact_count: number;
+  faction_note_impacts: LawChangeNoteImpact[];
+}
+
 export type LawKnowledgeItem = KnowledgeSummary & {
   links: LawKnowledgeLinkRef[];
 };
@@ -264,7 +316,8 @@ export interface LawKnowledgePage {
   verified_count: number;
   needs_review_count: number;
   provisions: string[];
-  next_offset: number | null;
+  next_cursor: Json | null;
+  limit_cap: number;
 }
 
 export interface KnowledgeLawLinkWithLaw extends KnowledgeLawLink {
@@ -316,4 +369,6 @@ export type KnowledgeLawWriteRequest =
 export type LawCatalogResultRow = {
   items: Json;
   total_count: number;
+  next_cursor: Json | null;
+  limit_cap: number;
 };

@@ -25,6 +25,16 @@ const buildHighlightPath = (basePath: string, id: string | null): string => {
   return id ? `${basePath}${basePath.includes('?') ? '&' : '?'}highlight=${id}` : basePath;
 };
 
+const firstAffectedNormKey = (value: unknown): string | null => {
+  if (!Array.isArray(value)) return null;
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue;
+    const key = (entry as Record<string, unknown>).canonical_key;
+    if (typeof key === 'string' && key.trim() !== '') return key;
+  }
+  return null;
+};
+
 /**
  * Build a granular deep-link path based on notification type and data.
  * Shared between NotificationCenter (popover) and NotificationsPage.
@@ -183,16 +193,26 @@ export const buildDeepLinkPath = (notification: Notification): string => {
 
     case 'legal_watch_update': {
       // Beobachtete Akte oder beobachtetes Thema: Eine Veröffentlichung führt
-      // auf die genaue neue Fassung, ein Rückzug nur auf die Akte, weil es die
-      // Fassung nicht mehr öffentlich gibt.
+      // auf den Fassungsvergleich mit der vorherigen Fassung und optional auf
+      // die erste betroffene Norm. Ein Rückzug führt nur auf die Akte, weil es
+      // die Fassung nicht mehr öffentlich gibt.
       const lawId = getNotificationDataId(data, 'legal_act_id', 'legalActId');
       if (!lawId) return '/wissen?ansicht=gesetze';
       const publishedVersion = data.watch_event === 'published'
         ? getNotificationDataId(data, 'legal_act_version_id')
         : null;
-      return publishedVersion
-        ? lawTextPath(lawId, { versionId: publishedVersion, normKey: null })
-        : lawDetailPath(lawId);
+      const previousVersion = data.watch_event === 'published'
+        ? getNotificationDataId(data, 'previous_version_id', 'previousVersionId')
+        : null;
+      if (!publishedVersion) return lawDetailPath(lawId);
+      return lawTextPath(
+        lawId,
+        {
+          versionId: publishedVersion,
+          normKey: firstAffectedNormKey(data.affected_norms),
+        },
+        { comparisonVersionId: previousVersion },
+      );
     }
 
     case 'law_note_mention': {

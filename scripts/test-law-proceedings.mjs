@@ -38,17 +38,29 @@ const updateLink = async (link, revision, relation, provision = null, note = nul
     [link.id, revision, relation, provision, note],
   ))[0];
 
-const listPage = async (tenant, act, legislature = null, relation = null, limit = 20, offset = 0) =>
+// Der Cursor ist für den Client undurchsichtig: Er wird nur unverändert
+// zurückgegeben. Eine Zeichenkette gilt als bereits serialisierter Cursor,
+// damit auch ungültige Zeiger geprüft werden können.
+const serializedCursor = cursor =>
+  cursor == null
+    ? null
+    : typeof cursor === 'string'
+      ? cursor
+      : JSON.stringify(cursor);
+
+const listPage = async (
+  tenant, act, legislature = null, relation = null, limit = 20, cursor = null,
+) =>
   (await read(
-    'SELECT * FROM public.law_proceeding_list($1,$2,$3,$4,$5,$6)',
-    [tenant, act.id, legislature, relation, limit, offset],
+    'SELECT * FROM public.law_proceeding_list($1,$2,$3,$4,$5,$6::jsonb)',
+    [tenant, act.id, legislature, relation, limit, serializedCursor(cursor)],
   ))[0];
 
 const chronology = async (
-  tenant, act, kind = 'all', from = null, to = null, provision = null, limit = 20, offset = 0,
+  tenant, act, kind = 'all', from = null, to = null, provision = null, limit = 20, cursor = null,
 ) => (await read(
-  'SELECT * FROM public.law_chronology($1,$2,$3,$4,$5,$6,$7,$8)',
-  [tenant, act.id, kind, from, to, provision, limit, offset],
+  'SELECT * FROM public.law_chronology($1,$2,$3,$4,$5,$6,$7,$8::jsonb)',
+  [tenant, act.id, kind, from, to, provision, limit, serializedCursor(cursor)],
 ))[0];
 
 const insertProceeding = async (legislature, vorgangsId, title) => {
@@ -127,9 +139,24 @@ try {
   const onlyAmend = await listPage(officeA, act, null, 'aenderungsantrag');
   assert.deepEqual(onlyAmend.items.map(item => item.vorgangs_id), ['V-17-001']);
   assert.equal(Number((await listPage(officeA, act, 99)).total_count), 0);
-  const paged = await listPage(officeA, act, null, null, 1, 0);
+  const paged = await listPage(officeA, act, null, null, 1);
   assert.equal(paged.items.length, 1);
   assert.ok(Number(paged.total_count) >= 2);
+  assert.equal(paged.limit_cap, 50, 'Die Vorgangsliste nennt ihre harte Seitengrenze');
+  assert.ok(paged.next_cursor, 'Seite 1 meldet einen Cursor, solange weitere Einträge folgen');
+  const pagedNext = await listPage(officeA, act, null, null, 1, paged.next_cursor);
+  assert.equal(pagedNext.items.length, 1);
+  assert.notEqual(pagedNext.items[0].id, paged.items[0].id, 'Die Folgeseite wiederholt keinen Eintrag');
+  await rejectsWith(
+    listPage(officeA, act, null, null, 20, {}),
+    '22023',
+    'Leerer Vorgangs-Cursor wird abgelehnt',
+  );
+  await rejectsWith(
+    listPage(officeA, act, null, null, 20, []),
+    '22023',
+    'Vorgangs-Cursor mit falschem Typ wird abgelehnt',
+  );
 
   // 4. Verlauf ist append-only und mandantenbezogen.
   await rejectsWith(
@@ -178,6 +205,33 @@ try {
     4,
     'Zwei Vorgänge, ein Wissenseintrag und die Änderung des Gesetzesbezugs',
   );
+  assert.equal(chronik.limit_cap, 50, 'Die Chronik nennt ihre harte Seitengrenze');
+  const chronikFirst = await chronology(officeA, act, 'all', null, null, null, 2);
+  assert.equal(chronikFirst.items.length, 2);
+  assert.ok(chronikFirst.next_cursor, 'Seite 1 meldet einen Cursor');
+  const chronikRest = await chronology(
+    officeA, act, 'all', null, null, null, 2, chronikFirst.next_cursor,
+  );
+  assert.equal(chronikRest.items.length, 2);
+  assert.equal(chronikRest.next_cursor, null, 'Die letzte Seite meldet keinen Cursor');
+  const chronikKeys = item => `${item.kind}:${item.id}`;
+  const pagedKeys = [...chronikFirst.items, ...chronikRest.items].map(chronikKeys);
+  assert.equal(new Set(pagedKeys).size, 4, 'Der Cursor liefert jede Chronikzeile genau einmal');
+  assert.deepEqual(
+    pagedKeys.slice().sort(),
+    chronik.items.map(chronikKeys).sort(),
+    'Die Cursor-Seiten ergeben zusammen die vollständige Chronik',
+  );
+  await rejectsWith(
+    chronology(officeA, act, 'all', null, null, null, 20, {}),
+    '22023',
+    'Leerer Chronik-Cursor wird abgelehnt',
+  );
+  await rejectsWith(
+    chronology(officeA, act, 'all', null, null, null, 20, '[]'),
+    '22023',
+    'Chronik-Cursor mit falschem Typ wird abgelehnt',
+  );
   assert.ok(
     chronik.items.every(item => item.event_type !== 'law_link_created'),
     'Die Chronik zeigt keinen Eintrag zum Anlegen des Gesetzesbezugs',
@@ -199,6 +253,75 @@ try {
   const knowledgeOnly = await chronology(officeA, act, 'knowledge');
   assert.equal(Number(knowledgeOnly.total_count), 1);
   assert.equal(knowledgeOnly.items[0].legal_as_of, '2026-02-01');
+
+  // 5a. Unbeantwortete Fragen werden in Chronik, Zeitraumfiltern und
+  // Kennzahlen gleich behandelt: Tag der Frage, offen, kein Wissensstand.
+  const openState = (await read(
+    `SELECT answered_at,
+            (created_at AT TIME ZONE 'Europe/Berlin')::date AS question_day
+     FROM public.knowledge_questions WHERE id=$1`,
+    [question.id],
+  ))[0];
+  assert.equal(openState.answered_at, null, 'Die Chronikfrage ist noch unbeantwortet');
+  const openItem = knowledgeOnly.items.find(item => item.question_id === question.id);
+  assert.ok(openItem, 'Die offene Frage erscheint in der Chronik');
+  assert.equal(openItem.open, true, 'Die Chronik kennzeichnet die fehlende Antwort');
+  assert.equal(openItem.knowledge_as_of, null, 'Ohne Antwort gibt es keinen Wissensstand');
+  const asDay = value =>
+    (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10);
+  const openDay = asDay(openState.question_day);
+  assert.equal(
+    asDay(openItem.event_date),
+    openDay,
+    'Die offene Frage zählt in der Chronik mit dem Tag der Frage',
+  );
+  const allDays = await chronology(officeA, act);
+  assert.equal(
+    Number(allDays.total_count),
+    4,
+    'Ohne Zeitraumfilter bleibt die offene Frage in der Chronik',
+  );
+  const inOpenDay = await chronology(officeA, act, 'knowledge', openDay, openDay);
+  assert.equal(Number(inOpenDay.total_count), 1, 'Der Zeitraumfilter zählt die offene Frage');
+  assert.equal(inOpenDay.items.length, 1, 'Der Zeitraumfilter zeigt die offene Frage');
+  const beforeOpenDay = await chronology(officeA, act, 'knowledge', '2000-01-01', '2000-12-31');
+  assert.equal(
+    Number(beforeOpenDay.total_count),
+    0,
+    'Ein Zeitraum vor der Frage enthält die offene Frage nicht',
+  );
+  const knowledgeCounts = (await read(
+    'SELECT * FROM public.law_knowledge_list($1,$2,$3)',
+    [officeA, act.id, 50],
+  ))[0];
+  assert.equal(
+    Number(knowledgeCounts.open_count),
+    Number(inOpenDay.total_count),
+    'Kennzahlen und Chronik zählen dieselbe offene Frage',
+  );
+  const archived = (await read(
+    'SELECT * FROM public.knowledge_qa_create_question_with_law($1,$2,$3,$4,$5,$6,$7)',
+    [officeA, 'Archivierte Chronikfrage', '', null, act.id, null, null],
+  ))[0];
+  await read(
+    "SELECT * FROM public.knowledge_qa_manage($1,$2,'archive')",
+    [archived.id, archived.revision],
+  );
+  const afterArchive = await chronology(officeA, act);
+  assert.equal(
+    Number(afterArchive.total_count),
+    4,
+    'Archivierte Fragen erscheinen nicht als offenes Wissen in der Chronik',
+  );
+  const countsAfterArchive = (await read(
+    'SELECT * FROM public.law_knowledge_list($1,$2,$3)',
+    [officeA, act.id, 50],
+  ))[0];
+  assert.equal(
+    Number(countsAfterArchive.open_count),
+    1,
+    'Archivierte Fragen zählen nicht als offen',
+  );
   const ordering = (await read(
     'SELECT public.law_knowledge_ordering_selftest($1) AS result',
     [officeA],
@@ -284,6 +407,26 @@ try {
     .map(item => item.provision_reference)
     .sort();
   assert.deepEqual(ambiguousKnowledge, ['Art. 10', 'Art. 11']);
+
+  // Ein neues Ereignis vor der bereits gelieferten Position darf die
+  // Folgeseite über den Cursor weder doppeln noch einen noch nicht
+  // gelieferten Eintrag überspringen.
+  const currentQuestionRevision = (await read(
+    'SELECT revision FROM public.knowledge_questions WHERE id=$1',
+    [question.id],
+  ))[0].revision;
+  await read(
+    'SELECT public.knowledge_law_link_update($1,$2,$3,$4,$5)',
+    [questionLink.id, currentQuestionRevision, act.id, 'Art. 1', '2026-02-03'],
+  );
+  const stableChronikRest = await chronology(
+    officeA, act, 'all', null, null, null, 2, chronikFirst.next_cursor,
+  );
+  assert.deepEqual(
+    stableChronikRest.items.map(chronikKeys),
+    chronikRest.items.map(chronikKeys),
+    'Die Folgeseite bleibt trotz neuerem Ereignis stabil',
+  );
 
   // 6. Mandantengrenzen für Lesen und Schreiben.
   await actor(bob);

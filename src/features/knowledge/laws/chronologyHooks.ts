@@ -1,8 +1,10 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { useKnowledgeScope } from "../hooks/useKnowledgeQuestions";
+import { hasQueryId } from "../queryRoots";
 import { lawsKey } from "./hooks";
-import { nextLawOffset } from "./logic";
+import { LAW_LIST_PAGE_CAP } from "./limits";
 import {
   clampLawChronologyPageSize,
   DEFAULT_LAW_CHRONOLOGY_PAGE_SIZE,
@@ -43,14 +45,13 @@ export function useLawChronology(
 ) {
   const { userId, tenantId } = useKnowledgeScope();
   const limit = clampLawChronologyPageSize(pageSize);
-  return useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: lawChronologyKey(userId, tenantId, lawId, filters, limit),
-    enabled: Boolean(userId && tenantId && lawId),
-    initialPageParam: 0,
-    getNextPageParam: (last: LawChronologyPage) => last.next_offset ?? undefined,
+    enabled: Boolean(userId && tenantId && hasQueryId(lawId)),
+    initialPageParam: null as Json | null,
+    getNextPageParam: (last: LawChronologyPage) => last.next_cursor ?? undefined,
     staleTime: 30_000,
     queryFn: async ({ signal, pageParam }) => {
-      const offset = pageParam ?? 0;
       const { data, error } = await supabase
         .rpc("law_chronology", {
           p_tenant: tenantId!,
@@ -60,18 +61,25 @@ export function useLawChronology(
           p_to: filters.to || undefined,
           p_provision: filters.provision || undefined,
           p_limit: limit,
-          p_offset: offset,
+          // Der Cursor liegt auf der Ereigniszeit; neue Ereignisse schieben
+          // keine bereits ausgelieferten Einträge auf die Folgeseite.
+          p_cursor: pageParam ?? undefined,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
       const row = data?.[0] as LawChronologyListResultRow | undefined;
       const items = (row?.items ?? []) as unknown as LawChronologyItem[];
-      const total = Number(row?.total_count ?? 0);
       return {
         items,
-        total_count: total,
-        next_offset: nextLawOffset(offset, items.length, total),
+        total_count: Number(row?.total_count ?? 0),
+        next_cursor: (row?.next_cursor ?? null) as Json | null,
+        limit_cap: Number(row?.limit_cap ?? LAW_LIST_PAGE_CAP),
       } satisfies LawChronologyPage;
     },
   });
+  return {
+    ...query,
+    /** Vom Server gemeldete harte Seitengrenze für die Anzeige. */
+    pageSizeMax: query.data?.pages[0]?.limit_cap ?? LAW_LIST_PAGE_CAP,
+  };
 }

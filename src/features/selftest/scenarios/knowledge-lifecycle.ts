@@ -1,6 +1,7 @@
 import { knowledgePersonColor, knowledgePersonInitials, knowledgePersonLabel } from '@/features/knowledge/person';
 import { answerText, effectiveReviewStatus, formatKnowledgeCitation, knowledgeUrlState, knowledgeQuestionPath, normalizeShortAnswer, parseAnswer, validateAttachment, validateQuestion, validateShortAnswer } from '@/features/knowledge/logic';
 import { supabase } from '@/integrations/supabase/client';
+import { hasQueryId, knowledgeKey, lawsKey } from '@/features/knowledge/queryRoots';
 import type { TestScenario } from '../types';
 
 export const knowledgeLifecycleScenario: TestScenario = {
@@ -40,6 +41,15 @@ export const knowledgeLifecycleScenario: TestScenario = {
       const page = data?.[0];
       const items = Array.isArray(page?.items) ? page.items : [];
       return { ok: !error && Boolean(page) && items.length <= 1 && items.every(item => item && typeof item === 'object' && !('answer_content' in item) && !('answer_text' in item)), message: error?.message || 'Listen-Payload bleibt begrenzt; Antworten werden bei Bedarf geladen.' };
+    } },
+    { id: 'query-scope-guard', label: 'Abfragen ohne gültige ID oder aktiven Mandanten verhindern', kind: 'logic', run: async () => ({
+      ok: !hasQueryId(undefined) && !hasQueryId(null) && !hasQueryId('') && !hasQueryId('   ') && hasQueryId('office-a'),
+      message: 'Fehlende, leere und reine Leerzeichen-IDs lösen keine Wissens- oder Gesetzesabfrage aus; ein aktiver Mandant und eine gesetzte ID bleiben Voraussetzung.',
+    }) },
+    { id: 'query-roots', label: 'Wissens- und Gesetzeswurzel invalidieren gemeinsam', kind: 'logic', run: async () => {
+      const knowledge = knowledgeKey('user-a', 'office-a');
+      const laws = lawsKey('user-a', 'office-a');
+      return { ok: laws.length === knowledge.length + 1 && laws.slice(0, knowledge.length).every((part, index) => part === knowledge[index]) && laws.at(-1) === 'laws', message: 'Jede Schreibaktion invalidiert die gemeinsame Wissenswurzel und den Gesetzeszweig; Listen, Normwissen, Wissenszähler und Tab-Zähler aktualisieren sich zusammen.' };
     } },
     { id: 'real-workflow', label: 'Echte Speicherung, Verlauf, Prüfbestätigung und Rücksetzung ohne bleibende Testdaten', kind: 'workflow', run: async ctx => {
       const response = await supabase.rpc('knowledge_qa_selftest', { p_tenant: ctx.tenantId });

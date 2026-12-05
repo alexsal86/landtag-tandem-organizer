@@ -2,6 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { applyLegalImport, prepareLegalImport } from "@/features/knowledge/legal-import/adapters/flow";
 import { analyzeImportPreview } from "@/features/knowledge/legal-import/preview";
+import { expandArchive } from "@/features/knowledge/legal-import/adapters/formats/zip";
+import { manualSource } from "@/features/knowledge/legal-import/adapters/sources/registry";
 import {
   confirmationHints,
   isSyntheticLegalSource,
@@ -35,6 +37,7 @@ export const legalCorpusScenario: TestScenario = {
     "legal_norm_daily_views",
     "legal_sources",
     "legal_source_documents",
+    "legal_hyphenation_reports",
   ],
   features: ["knowledge", "legislation", "permissions"],
   checks: [
@@ -66,6 +69,11 @@ export const legalCorpusScenario: TestScenario = {
     "Importkonflikte werden aus dem Bestand abgeleitet, bleiben nach einer Entscheidung geschlossen und sind nur über den begründeten Prüfworkflow änderbar",
     "Das Qualitätsdashboard und die Konflikte-RPCs liefern nur Superadmins Daten; reguläre Nutzer erhalten 42501",
     "Die Nutzungsstatistik ergänzt Suchanfragen, erfolglose Suchen und anonyme Normaufrufe, ohne Konten, Büros oder einzelne Suchverläufe auszugeben",
+    "Normaufrufe werden je 30-Sekunden-Fenster dedupliziert und bei 500 Aufrufen pro Tag begrenzt; eine abgelehnte Zählung lässt das Lesen unverändert",
+    "Der Bestandsscan findet Bindestrich mit Leerzeichen, fehlenden Bindestrich, getrenntes Wortende und offenen Bindestrich als Prüfliste, ohne zu korrigieren",
+    "Eine Trennfehler-Korrektur ändert nur den Wortlaut einer Normfassung, behält Normidentität und Fassungsbezug und setzt die Prüfung zurück",
+    "Veröffentlichte Fassungen bleiben beim Trennfehler-Scan unverändert; die Korrektur entsteht als neue, unveröffentlichte Korrekturfassung",
+    "Der Korrekturverlauf ist append-only und nur über die Superadmin-RPC lesbar; reguläre Nutzer erhalten 42501",
   ],
   limitations: [
     "Der Server-Selbsttest läuft in einer Untertransaktion und rollt alle Prüfdaten zurück; es bleiben keine globalen Rechtsdaten zurück.",
@@ -75,6 +83,7 @@ export const legalCorpusScenario: TestScenario = {
     "Gleichzeitige Schreibvorgänge werden nicht geprüft; Revisionskonflikte werden über eine veraltete Revision simuliert, nicht durch zwei parallele Sitzungen.",
     "Die Bearbeitungs- und Löschoberfläche wird statisch und über die RPC-Verträge geprüft; ein Browser-Klicktest ist in dieser Umgebung nicht verfügbar.",
     "Der Selbsttest prüft Archivierung, Wiederherstellung, Depublikation, den separaten Purge und den erneuten Import nach einem Purge in einer zurückgerollten Untertransaktion; ein Browser-Klicktest ist in dieser Umgebung nicht verfügbar.",
+    "Der Normaufruf-Schutz wird serverseitig in einer zurückgerollten Untertransaktion geprüft; ein Browser-Klicktest der Zählung ist in dieser Umgebung nicht verfügbar.",
   ],
   writes: [
     {
@@ -161,6 +170,49 @@ export const legalCorpusScenario: TestScenario = {
           message: ok
             ? "Rechtsakt-, Norm- und Fassungsidentitäten, Intervalle, Hierarchie, Umnummerierung, Aufhebung, Vollständigkeit und Veröffentlichungsschutz sind geprüft; die Daten wurden zurückgerollt."
             : result?.message ?? `Server-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
+          details: {
+            mode: result?.mode ?? null,
+            failed,
+            unverified: result?.unverified ?? [],
+            checks,
+          },
+        };
+      },
+    },
+    {
+      id: "norm-view-rate-limit",
+      label: "Deduplizierung und Tagesobergrenze der Normaufrufe",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_corpus_norm_view_selftest");
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Normaufruf-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        const checks = result?.checks ?? {};
+        const failed = Object.entries(checks).filter(([, value]) => value !== true).map(([key]) => key);
+        const ok = result?.ok === true
+          && result.mode === "rollback"
+          && failed.length === 0
+          && Object.keys(checks).length > 0;
+        return {
+          ok,
+          message: ok
+            ? "Normaufrufe werden je 30-Sekunden-Fenster dedupliziert und bei 500 Aufrufen pro Tag begrenzt; es werden keine personenbezogenen Spalten gespeichert."
+            : result?.message ?? `Normaufruf-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
           details: {
             mode: result?.mode ?? null,
             failed,
@@ -381,6 +433,48 @@ export const legalCorpusScenario: TestScenario = {
       },
     },
     {
+      id: "hyphenation-selftest",
+      label: "Worttrennung: Scan, Korrektur ohne Identitätsverlust und Korrekturfassung",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_corpus_hyphenation_selftest");
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Worttrennungs-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              skipped?: string;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        const checks = result?.checks ?? {};
+        const failed = Object.entries(checks).filter(([, value]) => value !== true).map(([key]) => key);
+        const ok = result?.ok === true && failed.length === 0;
+        return {
+          ok,
+          skipped: result?.skipped,
+          message: ok
+            ? result?.skipped ?? "Trennfehler-Scan, Korrektur in place, idempotente Wiederholung, Korrekturfassung veröffentlichter Fassungen, Identitätserhalt, PrüfungsrückSetzung und das append-only-Protokoll sind geprüft; die Daten wurden zurückgerollt."
+            : result?.message ?? `Worttrennungs-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
+          details: {
+            mode: result?.mode ?? null,
+            failed,
+            unverified: result?.unverified ?? [],
+            checks,
+          },
+        };
+      },
+    },
+    {
       id: "global-read",
       label: "Globaler Bestand ist für angemeldete Personen lesbar",
       kind: "db",
@@ -446,7 +540,7 @@ export const legalCorpusScenario: TestScenario = {
         const previewApplied = (preparation.preview as { applied?: boolean } | null)?.applied;
         const dryRunOnly = calls.length === 1 && calls.every(call => call.dryRun) && previewApplied === false;
 
-        let blockedReason: string | null = null;
+        let blockedReason: string | null;
         try {
           const blocked = await prepareLegalImport(
             { kind: "url", url: "https://www.landesrecht-bw.de/bsbw/document/jlr-Synthetisch" },
@@ -478,6 +572,68 @@ export const legalCorpusScenario: TestScenario = {
             ? "Textimport erzeugt einen geprüften Entwurf ohne Schreibzugriff, gesperrte Quellen werden vor dem Abruf abgewiesen und die Übernahme verlangt eine Bestätigung."
             : "Adapter-Selbsttest nicht bestanden.",
           details: { draftCreated, dryRunOnly, sourceBlocked, confirmationRequired, blockedReason, calls },
+        };
+      },
+    },
+    {
+      id: "archive-limits",
+      label: "Archive: Signatur statt Endung, eine Ebene, Dokument- und Größenlimit",
+      kind: "logic",
+      run: async () => {
+        const { default: JSZip } = await import("jszip");
+        const now = new Date().toISOString();
+        const limits = {
+          maxBytes: 1024 * 1024,
+          maxProvisions: 5000,
+          maxDepth: 20,
+          maxArchiveEntries: 10,
+          maxArchiveEntryBytes: 1024 * 1024,
+          maxArchiveTotalBytes: 1024 * 1024,
+          maxDocuments: 1,
+          maxArchiveDepth: 0,
+          maxImportBytes: 1024 * 1024,
+        };
+        const archiveOf = async (nested: boolean): Promise<Uint8Array> => {
+          const zip = new JSZip();
+          zip.file("gesetz.txt", "Synthetisches Testgesetz");
+          if (nested) {
+            const inner = new JSZip();
+            inner.file("gesetz.txt", "Synthetisches Testgesetz");
+            zip.file("archiv.txt", await inner.generateAsync({ type: "uint8array" }));
+          } else {
+            zip.file("zweit.txt", "Synthetisches Zweitgesetz");
+          }
+          return zip.generateAsync({ type: "uint8array" });
+        };
+        const artifactOf = (bytes: Uint8Array) => ({
+          bytes,
+          mediaType: "application/zip",
+          fileName: "sammlung.zip",
+          sourceUrl: null,
+          finalUrl: null,
+          retrievedAt: now,
+          http: { status: null, etag: null, lastModified: null, contentLength: bytes.byteLength },
+          sha256: "a".repeat(64),
+        });
+        const context = { source: manualSource, now, limits };
+        const expansion = await expandArchive(artifactOf(await archiveOf(true)), context);
+        const nestedSkipped = expansion.skipped.some(
+          (entry) => entry.name === "archiv.txt" && entry.reason.includes("verschachtelt"),
+        );
+        const singleDocument = expansion.entries.length === 1 && expansion.entries[0]?.format === "text";
+        let limitEnforced = false;
+        try {
+          await expandArchive(artifactOf(await archiveOf(false)), context);
+        } catch (error) {
+          limitEnforced = error instanceof Error && /mehr als 1 Dokumente/.test(error.message);
+        }
+        const ok = nestedSkipped && singleDocument && limitEnforced;
+        return {
+          ok,
+          message: ok
+            ? "Ein umbenanntes Archiv wird an seiner Signatur abgewiesen; die oberste Archivebene bleibt die einzige, und das Dokumentlimit greift vor der Aufnahme weiterer Dateien."
+            : "Archivgrenzen-Selbsttest nicht bestanden.",
+          details: { nestedSkipped, singleDocument, limitEnforced },
         };
       },
     },
@@ -558,7 +714,6 @@ export const legalCorpusScenario: TestScenario = {
         const conflicts = await call("legal_import_conflicts_list", {
           p_status: "open",
           p_limit: 10,
-          p_offset: 0,
         });
         const denied =
           quality.error?.code === "42501" && conflicts.error?.code === "42501";

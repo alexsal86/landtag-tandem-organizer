@@ -174,3 +174,49 @@ it.each(['social_post_reminder', 'social_post_change_requested', 'social_post_ap
     ).toBe('/mywork?tab=redaktion&highlight=item-7');
   },
 );
+
+it('verlinkt eine Beobachtungsmeldung auf betroffene Norm und Fassungsvergleich', () => {
+  const path = buildDeepLinkPath(
+    makeNotification({
+      notification_types: { name: 'legal_watch_update', label: 'Rechtsbestand' },
+      data: {
+        legal_act_id: 'law-1',
+        legal_act_version_id: '11111111-1111-4111-8111-111111111111',
+        previous_version_id: '22222222-2222-4222-8222-222222222222',
+        watch_event: 'published',
+        affected_norms: [
+          {
+            provision_id: 'province-1',
+            canonical_key: 'de-bw/test/paragraph-1',
+            label: '§ 1',
+            change: 'changed',
+          },
+        ],
+      },
+    }),
+  );
+  const url = new URL(path, 'https://example.test');
+  expect(url.pathname).toBe('/wissen/gesetze/law-1');
+  expect(url.searchParams.get('reiter')).toBe('gesetzestext');
+  expect(url.searchParams.get('fassung')).toBe('11111111-1111-4111-8111-111111111111');
+  expect(url.searchParams.get('norm')).toBe('de-bw/test/paragraph-1');
+  expect(url.searchParams.get('vergleich')).toBe('22222222-2222-4222-8222-222222222222');
+});
+
+it('öffnet ohne betroffene Norm den Vergleich beider Fassungen', () => {
+  const path = buildDeepLinkPath(
+    makeNotification({
+      notification_types: { name: 'legal_watch_update', label: 'Rechtsbestand' },
+      data: {
+        legal_act_id: 'law-1',
+        legal_act_version_id: '11111111-1111-4111-8111-111111111111',
+        previous_version_id: '22222222-2222-4222-8222-222222222222',
+        watch_event: 'published',
+        affected_norms: [],
+      },
+    }),
+  );
+  const url = new URL(path, 'https://example.test');
+  expect(url.searchParams.get('norm')).toBeNull();
+  expect(url.searchParams.get('vergleich')).toBe('22222222-2222-4222-8222-222222222222');
+});

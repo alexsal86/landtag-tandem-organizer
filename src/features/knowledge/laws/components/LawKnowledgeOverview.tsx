@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLawKnowledge } from "../hooks";
+import { readLawTextUrl } from "../reader";
 import type { LawKnowledgeItem } from "../types";
 import {
   LAW_KNOWLEDGE_STATUS_LABELS,
@@ -11,6 +12,7 @@ import {
   type LawProvisionMode,
 } from "../logic";
 import { KnowledgeQuestionRow } from "../../components/KnowledgeQuestionRow";
+import { LawChangeImpacts } from "./LawChangeImpacts";
 import { formatKnowledgeCalendarDate } from "../../components/presentation";
 import { knowledgeQuestionPath } from "../../logic";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
@@ -95,7 +97,14 @@ function LinkMeta({ item }: { item: LawKnowledgeItem }) {
  * Wissensübersicht eines zentralen Rechtsakts. Die Abfrage liefert nur die
  * Wissenseinträge des aktiven Büros; der Rechtsakt selbst ist schreibgeschützt.
  */
-export function LawKnowledgeOverview({ lawId }: { lawId: string }) {
+export function LawKnowledgeOverview({
+  lawId,
+  params,
+}: {
+  lawId: string;
+  params?: URLSearchParams;
+}) {
+  const versionId = params ? readLawTextUrl(params).versionId : null;
   const navigate = useNavigate();
   const [provisionSelection, setProvisionSelection] =
     useState<ProvisionSelection>(ALL_PROVISIONS);
@@ -150,6 +159,8 @@ export function LawKnowledgeOverview({ lawId }: { lawId: string }) {
         ist keine automatische Bestätigung, dass der Gesetzestext heute noch
         unverändert gilt; prüfe ihn bei Bedarf am amtlichen Gesetzestext.
       </p>
+
+      <LawChangeImpacts lawId={lawId} versionId={versionId} />
 
       <div className={styles.toolbar}>
         <h2 className={styles.sectionHeading}>Zugeordnete Wissenseinträge</h2>

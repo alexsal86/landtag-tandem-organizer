@@ -17,6 +17,8 @@ import {
   emptyReport,
   type SeedReport,
 } from "../_shared/tenant-seed.ts";
+type SupabaseAdmin = ReturnType<typeof createClient>;
+
 class HttpError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -34,7 +36,7 @@ function generatePassword(): string {
   return password;
 }
 
-async function assertOfficeCloneTenants(supabaseAdmin: any, tenantIds: string[]): Promise<void> {
+async function assertOfficeCloneTenants(supabaseAdmin: SupabaseAdmin, tenantIds: string[]): Promise<void> {
   const { data, error } = await supabaseAdmin.from('tenants')
     .select('id, tenant_type')
     .in('id', tenantIds);
@@ -51,7 +53,7 @@ async function assertOfficeCloneTenants(supabaseAdmin: any, tenantIds: string[])
  * Audit-Protokoll und in der Antwort.
  */
 async function revokeMatrixCredentials(
-  supabaseAdmin: any,
+  supabaseAdmin: SupabaseAdmin,
   input: { userId: string; tenantId: string | null },
 ): Promise<MatrixRevocationReport | { error: string }> {
   try {

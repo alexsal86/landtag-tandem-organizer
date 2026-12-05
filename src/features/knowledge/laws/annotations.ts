@@ -1,3 +1,4 @@
+import { lawVersionCitationLabel } from "../lawLabels";
 import type {
   LawPrivateNote,
   LawProvisionNoteHistoryEntry,
@@ -9,10 +10,24 @@ export const LAW_QUOTE_MAX = 1000;
 export const LAW_HIGHLIGHT_CONTEXT_MAX = 400;
 export const LAW_PARAGRAPH_MAX = 40;
 
-function hasControlChars(value: string): boolean {
+/** Zählt wie PostgreSQL char_length nach Unicode-Codepunkten, nicht UTF-16-Einheiten. */
+function lawTextLength(value: string): number {
+  return Array.from(value).length;
+}
+
+/** Erlaubt Tab, Zeilenumbruch und Wagenrücklauf; alle übrigen C0-, DEL- und C1-Zeichen sind gesperrt. */
+function hasForbiddenControlChars(value: string): boolean {
   for (const character of value) {
     const code = character.codePointAt(0) ?? 0;
-    if (code < 9 || (code > 13 && code < 32)) return true;
+    if (
+      (code <= 8) ||
+      code === 11 ||
+      code === 12 ||
+      (code >= 14 && code <= 31) ||
+      (code >= 127 && code <= 159)
+    ) {
+      return true;
+    }
   }
   return false;
 }
@@ -23,23 +38,70 @@ function compact(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-/** Prüft eine Markierung vor dem Absenden; der Server prüft dieselben Grenzen. */
+/**
+ * Prüft eine Markierung vor dem Absenden; der Server prüft dieselben Grenzen.
+ * Überschreitungen und Kontrollzeichen werden abgelehnt, nicht gekürzt oder
+ * bereinigt.
+ */
 export function validateLawHighlightInput({
   quote,
   paragraphLabel,
+  contextBefore,
+  contextAfter,
+  quoteStart,
+  quoteEnd,
 }: {
   quote: string;
   paragraphLabel?: string | null;
+  contextBefore?: string | null;
+  contextAfter?: string | null;
+  quoteStart?: number | null;
+  quoteEnd?: number | null;
 }): string | null {
   const value = quote.trim();
   if (!value) return "Bitte zuerst einen Text markieren.";
-  if (value.length > LAW_QUOTE_MAX) {
+  if (lawTextLength(value) > LAW_QUOTE_MAX) {
     return `Markierungen können höchstens ${LAW_QUOTE_MAX} Zeichen enthalten.`;
   }
-  if (hasControlChars(value)) return "Die Markierung enthält unzulässige Zeichen.";
-  const paragraph = compact(paragraphLabel ?? "");
-  if (paragraph.length > LAW_PARAGRAPH_MAX) {
+  if (hasForbiddenControlChars(quote)) {
+    return "Die Markierung enthält unzulässige Steuerzeichen.";
+  }
+
+  const rawParagraph = paragraphLabel ?? "";
+  if (hasForbiddenControlChars(rawParagraph)) {
+    return "Der Absatzbezug enthält unzulässige Steuerzeichen.";
+  }
+  const paragraph = rawParagraph.trim();
+  if (lawTextLength(paragraph) > LAW_PARAGRAPH_MAX) {
     return `Der Absatzbezug darf höchstens ${LAW_PARAGRAPH_MAX} Zeichen lang sein.`;
+  }
+
+  const before = contextBefore ?? "";
+  const after = contextAfter ?? "";
+  if (
+    lawTextLength(before) > LAW_HIGHLIGHT_CONTEXT_MAX ||
+    lawTextLength(after) > LAW_HIGHLIGHT_CONTEXT_MAX
+  ) {
+    return `Der Kontext vor und nach einer Markierung darf je höchstens ${LAW_HIGHLIGHT_CONTEXT_MAX} Zeichen enthalten.`;
+  }
+  if (hasForbiddenControlChars(before) || hasForbiddenControlChars(after)) {
+    return "Der Kontext einer Markierung enthält unzulässige Steuerzeichen.";
+  }
+
+  const start = quoteStart ?? null;
+  const end = quoteEnd ?? null;
+  if ((start === null) !== (end === null)) {
+    return "Die Zeichenposition einer Markierung muss Anfang und Ende gemeinsam angeben.";
+  }
+  if (
+    start !== null &&
+    end !== null &&
+    (!Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end <= start)
+  ) {
+    return "Die Zeichenposition einer Markierung ist ungültig.";
   }
   return null;
 }
@@ -54,14 +116,78 @@ export function lawParagraphLabel(value: string | null | undefined): string {
   return label ? `Abs. ${label}` : "";
 }
 
-/** Stabiler Ankersprung für geteilte Fundstellen mit Absatzbezug. */
-export function lawParagraphAnchorId(value: string | null | undefined): string | null {
+const SAFE_PARAGRAPH_ANCHOR_LABEL = /^[A-Za-z0-9._-]{1,40}$/;
+const SAFE_PARAGRAPH_ANCHOR_CHAR = /^[A-Za-z0-9._-]$/;
+
+/**
+ * Absatzlabels behalten für einfache Zeichen ihren bisherigen Anker. Alles
+ * andere wird als feste sechsstellige Unicode-Escape-Sequenz kodiert. Dadurch
+ * können zwei verschiedene Labels nie denselben Anker erhalten, auch wenn sie
+ * sich nur durch ein entferntes Prozentzeichen unterscheiden würden.
+ */
+function lawParagraphAnchorToken(label: string): string {
+  if (SAFE_PARAGRAPH_ANCHOR_LABEL.test(label)) return label;
+  return Array.from(label, (character) => {
+    if (SAFE_PARAGRAPH_ANCHOR_CHAR.test(character)) return character;
+    const code = character.codePointAt(0) ?? 0;
+    return `~${code.toString(16).padStart(6, "0")}`;
+  }).join("");
+}
+
+/**
+ * Alter Anker aus der Zeit vor der kollisionsfreien Kodierung. Er bleibt als
+ * Kompatibilitätsziel erhalten, damit bereits geteilte Fundstellen weiterhin
+ * springen. Neue Links verwenden ihn nicht mehr.
+ */
+export function lawParagraphLegacyAnchorId(
+  value: string | null | undefined,
+): string | null {
   const label = compact(value ?? "")
     .replace(/^\(/, "")
     .replace(/\)$/, "")
     .trim();
   if (!label) return null;
   return `law-abs-${encodeURIComponent(label).replace(/%/g, "")}`;
+}
+
+/**
+ * Stabiler Ankersprung für geteilte Fundstellen mit Absatzbezug. Der erste
+ * Absatz eines Labels behält den bisherigen Anker; weitere gleiche Labels
+ * erhalten `~2`, `~3` usw. Die Ergänzung ist innerhalb der geöffneten Norm
+ * eindeutig, weil einfache Labels kein `~` enthalten.
+ */
+export function lawParagraphAnchorId(
+  value: string | null | undefined,
+  occurrence = 0,
+): string | null {
+  const label = compact(value ?? "")
+    .replace(/^\(/, "")
+    .replace(/\)$/, "")
+    .trim();
+  if (!label) return null;
+  const base = `law-abs-${lawParagraphAnchorToken(label)}`;
+  const index = Number.isFinite(occurrence)
+    ? Math.max(0, Math.trunc(occurrence))
+    : 0;
+  return index > 0 ? `${base}~${index + 1}` : base;
+}
+
+/**
+ * Vergibt die Anker für alle Absätze einer geöffneten Norm in einem Durchlauf.
+ * Gleiche Labels werden durchnummeriert; der erste Absatz bleibt mit dem alten
+ * Anker kompatibel.
+ */
+export function lawParagraphAnchorIds(
+  labels: Array<string | null | undefined>,
+): Array<string | null> {
+  const nextOccurrence = new Map<string, number>();
+  return labels.map((value) => {
+    const base = lawParagraphAnchorId(value);
+    if (!base) return null;
+    const occurrence = nextOccurrence.get(base) ?? 0;
+    nextOccurrence.set(base, occurrence + 1);
+    return lawParagraphAnchorId(value, occurrence);
+  });
 }
 
 /**
@@ -73,7 +199,10 @@ export function lawVersionBadgeLabel(
   item: Pick<LawTextHighlight, "version_label" | "is_other_version" | "version_valid_from">,
 ): string {
   if (!item.is_other_version) return "";
-  const label = item.version_label?.trim() || item.version_valid_from || "frühere Fassung";
+  const label = lawVersionCitationLabel({
+    version_label: item.version_label,
+    version_valid_from: item.version_valid_from,
+  });
   return `Anmerkung zur Fassung ${label}`;
 }
 
@@ -172,5 +301,5 @@ export function lawAnnotationVersionLabel(item: {
   version_label?: string | null;
   version_valid_from?: string | null;
 }): string {
-  return item.version_label?.trim() || item.version_valid_from || "unbekannte Fassung";
+  return lawVersionCitationLabel(item);
 }

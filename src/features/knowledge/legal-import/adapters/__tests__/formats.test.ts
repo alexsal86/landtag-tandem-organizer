@@ -198,6 +198,49 @@ describe("ZIP adapter", () => {
     expect(isSafeArchivePath("/etc/passwd")).toBe(false);
     expect(isSafeArchivePath("ordner/gesetz.txt")).toBe(true);
   });
+
+  it("weist umbenannte Archive anhand der Signatur ab und erkennt Formate am Inhalt", async () => {
+    const nested = new JSZip();
+    nested.file("gesetz.txt", "Synthetisches Testgesetz\nInkrafttreten am 1. Januar 2026.\n§ 1 Zweck");
+    const nestedBytes = await nested.generateAsync({ type: "uint8array" });
+    const zip = new JSZip();
+    zip.file("tarntext.txt", nestedBytes);
+    zip.file("gesetz.txt", "<?xml version=\"1.0\"?><dokumente/>");
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const expansion = await expandArchive(artifactOf(bytes, { fileName: "sammlung.zip" }), contextFor());
+    expect(expansion.entries.map((entry) => entry.name)).toEqual(["gesetz.txt"]);
+    expect(expansion.entries[0].format).toBe("xml");
+    expect(expansion.entries[0].artifact.mediaType).toBe("application/xml");
+    expect(
+      expansion.skipped.some(
+        (entry) => entry.name === "tarntext.txt" && entry.reason.includes("verschachtelt"),
+      ),
+    ).toBe(true);
+  });
+
+  it("erzwingt Dokument- und Gesamtlimits", async () => {
+    const zip = new JSZip();
+    zip.file("a.txt", "Synthetisches Testgesetz");
+    zip.file("b.txt", "Synthetisches Zweitgesetz");
+    const bytes = await zip.generateAsync({ type: "uint8array" });
+    const artifact = artifactOf(bytes, { fileName: "sammlung.zip" });
+    const single = contextFor();
+    await expect(
+      expandArchive(artifact, {
+        ...single,
+        limits: { ...single.limits, maxDocuments: 1 },
+      }),
+    ).rejects.toThrow(/mehr als 1 Dokumente/);
+    await expect(
+      expandArchive(artifact, {
+        ...single,
+        limits: { ...single.limits, maxArchiveTotalBytes: 4 },
+      }),
+    ).rejects.toThrow(/Gesamtgröße/);
+    await expect(
+      expandArchive(artifact, single, { depth: 1 }),
+    ).rejects.toThrow(/Verschachtelte Archive/);
+  });
 });
 
 describe("PDF layout", () => {

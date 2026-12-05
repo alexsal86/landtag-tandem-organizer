@@ -325,6 +325,16 @@ try {
     );
   }
 
+  // 14. Status und Gültigkeitsintervall stehen im Volltexttreffer.
+  const statusAct = await createAct('Statusgesetz Volltext', 'StatVT');
+  await actor(clara);
+  const statusPage = await search('Selbsttestnorm');
+  const statusHit = statusPage.items.find((item) => item.act_id === statusAct.id);
+  assert.ok(statusHit, 'Statusakte erscheint im Volltexttreffer');
+  assert.equal(statusHit.version_status, 'in_force');
+  assert.equal(statusHit.valid_from, '2020-01-01');
+  assert.equal(statusHit.valid_to, null);
+
   console.log('Legal-Volltextsuche und Publish-Filter: alle Prüfungen bestanden.');
 } finally {
   await owner();

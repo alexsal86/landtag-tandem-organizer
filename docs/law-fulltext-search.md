@@ -15,10 +15,14 @@ erreichbar:
 
 Je Rechtsakt wird genau eine Fassung durchsucht:
 
-1. die Fassung, deren Gültigkeitsintervall den heutigen Tag enthält,
-2. ersatzweise die jüngste veröffentlichte Fassung.
+1. die Fassung mit Status `in_force`, deren Gültigkeitsintervall den heutigen
+   Tag enthält,
+2. ersatzweise die jüngste veröffentlichte, bereits begonnene Fassung mit Status
+   `in_force`, `repealed` oder `unknown`.
 
-Das entspricht der Standardauswahl des Readers (`defaultLawTextVersion`).
+Entwürfe und zukünftige Fassungen sind nie durchsuchbar; das entspricht der
+Standardauswahl des Readers (`defaultLawTextVersion`). Jeder Treffer trägt
+`version_status`, `valid_from` und `valid_to`.
 Historische Fassungen und unveröffentlichte Entwürfe sind nicht Teil des
 Suchraums; jede Norm erscheint dadurch höchstens einmal. Archivierte
 Rechtsakte werden ausgeblendet.

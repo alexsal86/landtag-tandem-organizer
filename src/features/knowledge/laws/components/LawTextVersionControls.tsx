@@ -9,6 +9,7 @@ import {
   normalizeLawTextDate,
   readLawTextCutoffDate,
   readLawTextUrl,
+  withLawTextComparison,
   withLawTextCutoffDate,
   withLawTextUrlParams,
 } from "../reader";
@@ -33,6 +34,7 @@ export function LawTextVersionControls({
 }) {
   const versions = useLegalActVersions(legalActId);
   const urlState = readLawTextUrl(params);
+  const currentNormKey = urlState.normKey;
   const cutoffDate = readLawTextCutoffDate(params);
   const fallbackVersion = defaultLawTextVersion(versions.data ?? []);
   const cutoffVersion = cutoffDate
@@ -65,6 +67,9 @@ export function LawTextVersionControls({
     } else if (options.clearCutoff) {
       next = withLawTextCutoffDate(next, null);
     }
+    // Eine andere Fassung oder ein anderer Stichtag beendet den offenen
+    // Fassungsvergleich, weil dessen linke Fassung sonst nicht mehr passt.
+    next = withLawTextComparison(next, null);
     onParamsChange(next);
   };
 
@@ -74,7 +79,7 @@ export function LawTextVersionControls({
     if (!normalized) {
       if (!value) {
         navigate(
-          { versionId: null, normKey: null },
+          { versionId: null, normKey: currentNormKey },
           { cutoffDate: null },
         );
       }
@@ -83,7 +88,7 @@ export function LawTextVersionControls({
     if (!versions.data) return;
     const selected = lawTextVersionAtDate(versions.data, normalized);
     navigate(
-      { versionId: selected?.id ?? null, normKey: null },
+      { versionId: selected?.id ?? null, normKey: currentNormKey },
       { cutoffDate: normalized },
     );
   };
@@ -101,7 +106,7 @@ export function LawTextVersionControls({
             navigate(
               {
                 versionId: event.target.value || null,
-                normKey: null,
+                normKey: currentNormKey,
               },
               { clearCutoff: true },
             )
@@ -131,7 +136,7 @@ export function LawTextVersionControls({
               variant="outline"
               onClick={() =>
                 navigate(
-                  { versionId: null, normKey: null },
+                  { versionId: null, normKey: currentNormKey },
                   { cutoffDate: null },
                 )
               }
