@@ -136,6 +136,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-lifecycle` | `create-preparation` | Briefing/Vorbereitung mit allen Strukturfeldern | db | — |
 | `appointment-lifecycle` | `create-feedback` | Feedback (abgeschlossen, mit Notizen) | db | — |
 | `appointment-lifecycle` | `feedback-unique` | Zweite Rückmeldung zum selben Termin wird abgewiesen | workflow | — |
+| `appointment-request-lifecycle` | `request-urgency` | Automatische und manuelle Dringlichkeit | logic | — |
 | `appointment-request-lifecycle` | `create` | Anfrage anlegen | db | — |
 | `appointment-request-lifecycle` | `guard` | Direkte Statusänderung wird blockiert | db | — |
 | `appointment-request-lifecycle` | `decide` | Über Freigabe-Funktion zusagen → Termin entsteht | workflow | — |
@@ -642,7 +643,7 @@ Erzeugt ICS-Einladungen, versendet sie und stempelt den Versand am Termin.
 - Keine.
 
 ### `appointments.requests` — Terminanfrage stellen und entscheiden
-Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht. Im Abgeordneten-Dashboard stehen eilige Anfragen mit dem Chip „Eilig“ unter „Braucht deine Entscheidung“. Die erste eilige Anfrage ist standardmäßig geöffnet und zeigt Zusage und Absage als beschriftete Schaltflächen unter der Anfrage. Die Entscheidungszeilen verwenden eine gemeinsame Auswahl, sodass immer nur eine Zeile geöffnet ist.
+Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht. Im Abgeordneten-Dashboard stehen eilige Anfragen mit dem Chip „Eilig“ unter „Braucht deine Entscheidung“. Die erste eilige Anfrage ist standardmäßig geöffnet. Zusage und Absage verwenden dieselbe Schaltflächenkomponente und dieselben Optionen wie Ja und Nein. Im Erfassungsdialog ist „Rückmeldung bis“ immer sichtbar. Die automatische Vorschau nennt Termindatum und Rückmeldefrist als Gründe, sobald sie bis zum Jour fixe (oder ohne Jour fixe innerhalb von sieben Tagen) liegen. „Eilige Entscheidung erforderlich“ wird als eigenes Datenbankfeld gespeichert und ergänzt die automatische Einstufung in den Übersichten. Die Entscheidungszeilen verwenden eine gemeinsame Auswahl, sodass immer nur eine Zeile geöffnet ist.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -651,7 +652,7 @@ Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf �
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/features/appointment-requests/AppointmentRequestHost.tsx`, `src/features/appointment-requests/AppointmentRequestCreateDialog.tsx`, `src/features/appointment-requests/AppointmentRequestDetailDialog.tsx`, `src/features/appointment-requests/AppointmentRequestList.tsx`
+- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/features/appointment-requests/AppointmentRequestHost.tsx`, `src/features/appointment-requests/AppointmentRequestCreateDialog.tsx`, `src/features/appointment-requests/AppointmentRequestDetailDialog.tsx`, `src/features/appointment-requests/AppointmentRequestList.tsx`, `src/components/task-decisions/DecisionOptionButton.tsx`
 - **Services:** —
 - **Hooks:** `src/features/appointment-requests/useAppointmentRequests.ts`
 - **Edge Functions:** —
@@ -669,6 +670,7 @@ Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf �
 - src/features/appointment-requests/AppointmentRequestHost.tsx
 - src/features/appointment-requests/logic.ts
 - src/features/selftest/scenarios/appointment-request-lifecycle.ts
+- supabase/migrations/20261205131000_appointment_request_manual_urgency.sql
 
 **Bekannte Einschränkungen**
 

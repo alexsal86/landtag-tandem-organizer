@@ -1,3 +1,5 @@
+import { DecisionOptionButton } from "@/components/task-decisions/DecisionOptionButton";
+import { DECISION_TEMPLATES } from "@/lib/decisionTemplates";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
@@ -11,6 +13,8 @@ import { AcceptWithBriefingPopover, type AcceptBriefingChoice } from "@/features
 import { RECOMMENDATION_LABELS, canDecide, isUrgent, requestStart, sortByEarliest } from "./logic";
 import { openAppointmentRequestCreate, openAppointmentRequestDetail } from "./events";
 import { useAppointmentRequestMutations, useNextJourFixeDate, useOpenAppointmentRequests } from "./useAppointmentRequests";
+
+const [yesOption, noOption] = DECISION_TEMPLATES.yesNo.options;
 
 interface Props {
   /** "urgent" shows only requests that cannot wait for the next Jour fixe. */
@@ -93,17 +97,16 @@ export function AppointmentRequestList({ mode, hideWhenEmpty, readOnly = false, 
                 <p className="rounded-xl bg-muted px-3 py-2 text-meta">{r.recommendation_note.trim()}</p>
               )}
               {mayDecide && (
-                <div className={cn("flex", decisionPanel ? "flex-wrap gap-2" : "shrink-0 gap-1")}>
+                <div className={decisionPanel ? "flex flex-wrap items-center gap-2 p-1 [&_button]:text-body [&_button]:font-medium" : "flex shrink-0 gap-1"}>
                   <AcceptWithBriefingPopover start={requestStart(r)} disabled={decide.isPending} onAccept={(c) => quick(r.id, "accepted", c)}
-                    trigger={<Button size={decisionPanel ? "default" : "icon"} variant={decisionPanel ? "default" : "ghost"}
-                      className={decisionPanel ? "text-body font-medium" : "h-8 w-8"} aria-label="Zusagen" title="Zusagen" disabled={decide.isPending}>
-                      <CalendarCheck className="h-4 w-4" />{decisionPanel && "Zusagen"}
-                    </Button>} />
-                  <Button size={decisionPanel ? "default" : "icon"} variant={decisionPanel ? "outline" : "ghost"}
-                    className={decisionPanel ? "text-body font-medium" : "h-8 w-8"} aria-label="Absagen" title="Absagen" disabled={decide.isPending}
-                    onClick={() => quick(r.id, "declined")}>
-                    <CalendarX className="h-4 w-4" />{decisionPanel && "Absagen"}
-                  </Button>
+                    trigger={decisionPanel
+                      ? <DecisionOptionButton option={{ ...yesOption, label: "Zusagen" }} disabled={decide.isPending} />
+                      : <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Zusagen" title="Zusagen" disabled={decide.isPending}><CalendarCheck className="h-4 w-4" /></Button>} />
+                  {decisionPanel
+                    ? <DecisionOptionButton option={{ ...noOption, label: "Absagen" }} disabled={decide.isPending} onClick={() => quick(r.id, "declined")} />
+                    : <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Absagen" title="Absagen" disabled={decide.isPending} onClick={() => quick(r.id, "declined")}>
+                      <CalendarX className="h-4 w-4" />
+                    </Button>}
                   {decisionPanel && <Button variant="ghost" onClick={() => openAppointmentRequestDetail(r.id)}>Details</Button>}
                 </div>
               )}

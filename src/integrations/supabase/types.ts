@@ -1176,6 +1176,7 @@ export type Database = {
           tenant_id: string
           title: string
           updated_at: string
+          urgent_override: boolean
         }
         ComputedFields: never
         Insert: {
@@ -1200,6 +1201,7 @@ export type Database = {
           tenant_id: string
           title: string
           updated_at?: string
+          urgent_override?: boolean
         }
         Update: {
           appointment_id?: string | null
@@ -1223,6 +1225,7 @@ export type Database = {
           tenant_id?: string
           title?: string
           updated_at?: string
+          urgent_override?: boolean
         }
         Relationships: [
           {

@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { berlinDateShort } from "@/utils/berlinDate";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarClock, Loader2 } from "lucide-react";
 import { notify } from "@/lib/notify";
-import { CHANNEL_LABELS, type RequestChannel } from "./logic";
-import { useAppointmentRequestMutations, type NewRequestInput } from "./useAppointmentRequests";
+import { automaticUrgency, CHANNEL_LABELS, type RequestChannel } from "./logic";
+import { useAppointmentRequestMutations, useNextJourFixeDate, type NewRequestInput } from "./useAppointmentRequests";
 import type { RequestPrefill } from "./events";
 
 interface Props {
@@ -27,6 +30,7 @@ const empty = (p: RequestPrefill): NewRequestInput => ({
   duration_minutes: 60,
   location: p.location ?? "",
   response_deadline: "",
+  urgent_override: false,
   notes: p.notes ?? "",
 });
 
@@ -34,6 +38,20 @@ export function AppointmentRequestCreateDialog({ open, prefill, onOpenChange }: 
   const [form, setForm] = useState<NewRequestInput>(() => empty(prefill));
   const [showMore, setShowMore] = useState(false);
   const { create } = useAppointmentRequestMutations();
+  const nextJourFixe = useNextJourFixeDate();
+  const jourFixe = nextJourFixe.data ?? null;
+  const { appointment, deadline } = automaticUrgency(form, jourFixe);
+  const automatic = appointment || deadline;
+  const automaticAvailable = nextJourFixe.isSuccess;
+  const urgent = form.urgent_override || (automaticAvailable && automatic);
+  const cutoffLabel = jourFixe ? `spätestens am Tag des nächsten Jour fixe (${berlinDateShort(jourFixe)})`
+    : "innerhalb der nächsten sieben Tage";
+  const automaticReason = appointment && deadline ? `Termin und Rückmeldefrist liegen ${cutoffLabel}.`
+    : appointment ? `Der Termin liegt ${cutoffLabel}.`
+    : deadline ? `Die Rückmeldefrist liegt ${cutoffLabel}.`
+    : form.requested_date ? jourFixe ? `Die Anfrage kann bis zum Jour fixe am ${berlinDateShort(jourFixe)} warten.`
+      : "Termin und Rückmeldefrist liegen außerhalb der nächsten sieben Tage."
+    : "Trage das Termindatum oder die Rückmeldefrist für die automatische Einstufung ein.";
 
   useEffect(() => {
     if (open) {
@@ -60,7 +78,7 @@ export function AppointmentRequestCreateDialog({ open, prefill, onOpenChange }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CalendarClock className="h-5 w-5 text-primary" />
@@ -108,12 +126,28 @@ export function AppointmentRequestCreateDialog({ open, prefill, onOpenChange }: 
             </Select>
           </div>
 
+          <div className="sm:col-span-2">
+            <Label htmlFor="req-deadline">Rückmeldung bis</Label>
+            <Input id="req-deadline" type="date" value={form.response_deadline} onChange={(e) => set("response_deadline", e.target.value)} />
+          </div>
+          <div className="space-y-3 rounded-lg border p-3 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="req-urgent">Eilige Entscheidung erforderlich</Label>
+              <Switch id="req-urgent" checked={form.urgent_override} onCheckedChange={(checked) => set("urgent_override", checked)} />
+            </div>
+            <div aria-live="polite" className="flex items-baseline gap-2 text-sm text-muted-foreground">
+              {urgent && <Badge variant="destructive" className="shrink-0">Eilig</Badge>}
+              <p>
+                {form.urgent_override && "Manuell als eilig markiert. "}
+                {nextJourFixe.isError ? "Der nächste Jour fixe konnte für die automatische Einstufung nicht geladen werden."
+                  : automaticAvailable ? automaticReason : "Der nächste Jour fixe wird geladen."}
+                {automaticAvailable && !jourFixe && " Es ist kein Jour fixe geplant."}
+              </p>
+            </div>
+          </div>
+
           {showMore ? (
             <>
-              <div>
-                <Label htmlFor="req-deadline">Rückmeldung bis</Label>
-                <Input id="req-deadline" type="date" value={form.response_deadline} onChange={(e) => set("response_deadline", e.target.value)} />
-              </div>
               <div>
                 <Label htmlFor="req-duration">Dauer (Minuten)</Label>
                 <Input id="req-duration" type="number" min={15} step={15} value={form.duration_minutes} onChange={(e) => set("duration_minutes", Math.max(15, Number(e.target.value) || 60))} />
@@ -125,7 +159,7 @@ export function AppointmentRequestCreateDialog({ open, prefill, onOpenChange }: 
             </>
           ) : (
             <button type="button" className="sm:col-span-2 text-left text-sm text-muted-foreground hover:text-foreground" onClick={() => setShowMore(true)}>
-              + Rückmeldefrist, Dauer, Notiz
+              + Dauer, Notiz
             </button>
           )}
 

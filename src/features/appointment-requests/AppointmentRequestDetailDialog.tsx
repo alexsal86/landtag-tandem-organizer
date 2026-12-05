@@ -1,10 +1,12 @@
+import { DecisionOptionButton } from "@/components/task-decisions/DecisionOptionButton";
+import { DECISION_TEMPLATES } from "@/lib/decisionTemplates";
 import { Link } from "react-router-dom";
 import { caseSourceHref } from "@/features/cases/items/appointmentLink";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
-import { AlertTriangle, CalendarCheck, CalendarX, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -172,13 +174,10 @@ export function AppointmentRequestDetailDialog({ requestId, onOpenChange }: Prop
               )}
               {mayDecide ? (
                 <>
-                  <Button type="button" variant="outline" onClick={() => doDecide("declined")} disabled={decide.isPending}>
-                    <CalendarX className="mr-1 h-4 w-4" /> Absagen
-                  </Button>
-                  <Button type="button" onClick={() => doDecide("accepted")} disabled={decide.isPending}>
-                    {decide.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CalendarCheck className="mr-1 h-4 w-4" />}
-                    Zusagen
-                  </Button>
+                  <DecisionOptionButton option={{ ...DECISION_TEMPLATES.yesNo.options[0], label: "Zusagen" }}
+                    onClick={() => doDecide("accepted")} disabled={decide.isPending} />
+                  <DecisionOptionButton option={{ ...DECISION_TEMPLATES.yesNo.options[1], label: "Absagen" }}
+                    onClick={() => doDecide("declined")} disabled={decide.isPending} />
                 </>
               ) : (
                 <p className={cn("text-xs text-muted-foreground")}>Zusagen oder absagen können Abgeordnete und Büroleitung.</p>
