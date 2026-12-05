@@ -35,9 +35,10 @@ describe("getDecisionButtonStyle", () => {
 });
 
 describe("getDecisionButtonClasses", () => {
-  it("gibt zustimmenden Buttons ohne Empfehlung Hintergrund, aber keinen Ring", () => {
+  it("gibt zustimmenden Buttons ohne Empfehlung Hover-Hintergrund, aber keinen Ring", () => {
     const classes = getDecisionButtonClasses({ key: "yes", color: "green", outcome: "accept" });
-    expect(classes).toContain("bg-(--recommendation-background)");
+    expect(classes).toContain("hover:bg-(--recommendation-background)");
+    expect(classes).not.toMatch(/(^|\s)bg-\(--recommendation-background\)/);
     expect(classes).not.toContain("ring-4");
   });
 

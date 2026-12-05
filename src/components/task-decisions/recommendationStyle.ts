@@ -7,10 +7,10 @@ type RecommendationStyle = CSSProperties & {
   "--recommendation-border": string;
 };
 
-/** Zusage-Farbe der empfohlenen Entscheidung – ohne Ring, damit nur eine
- * tatsächlich empfohlene Antwort den Ring trägt. */
+/** Zusage-Farbe der empfohlenen Entscheidung – Hintergrund erst beim Hover,
+ * damit nur eine tatsächlich empfohlene Antwort den Ring trägt. */
 export const DECISION_APPROVAL_BUTTON_CLASS =
-  "border-(--recommendation-border) bg-(--recommendation-background) text-(color:--recommendation-text) hover:bg-(--recommendation-background) hover:text-(color:--recommendation-text) focus-visible:ring-2 focus-visible:ring-(--recommendation-border)";
+  "border-(--recommendation-border) text-(color:--recommendation-text) hover:bg-(--recommendation-background) hover:text-(color:--recommendation-text) focus-visible:ring-2 focus-visible:ring-(--recommendation-border)";
 
 /** Ring nur für die ausdrücklich empfohlene Antwort, unabhängig von ihrem
  * Beschlusswert. */
@@ -63,7 +63,8 @@ export function getDecisionButtonStyle(option?: DecisionButtonOption | null): Re
 }
 
 /** Der Ring gehört ausschließlich zur empfohlenen Antwort; zustimmende Buttons
- * ohne Empfehlung tragen nur Schrift-, Border- und Hintergrundfarbe. */
+ * ohne Empfehlung tragen Schrift- und Borderfarbe, der Hintergrund erscheint
+ * erst beim Hover. */
 export function getDecisionButtonClasses(option?: DecisionButtonOption | null): string | undefined {
   if (!option) return undefined;
   if (option.recommended) {
