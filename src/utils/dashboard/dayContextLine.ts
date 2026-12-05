@@ -29,10 +29,14 @@ export function dayContextLine(events: SummaryAppointment[], alerts: Appointment
   const urgentDecisions = open.filter(item => (item.priority ?? 0) > 0);
   const urgentRequests = requests.filter(request => isUrgent(request, nextJourFixe, now));
   const urgentCount = urgentDecisions.length + urgentRequests.length;
+  const relevantCount = new Set([...due, ...urgentDecisions]).size + urgentRequests.length;
   if (due.length && urgentCount) {
-    const urgentDue = due.some(item => (item.priority ?? 0) > 0);
-    if (open.length + urgentRequests.length === 1) return 'Eine eilige Entscheidung ist überfällig.';
-    return `${open.length + urgentRequests.length} Entscheidungen stehen an, darunter ${urgentDue ? 'eine eilige und überfällige' : 'eine eilige und eine überfällige'}.`;
+    const overdueCount = due.filter(item => item.response_deadline! < today).length;
+    const deadlineLabel = overdueCount ? 'überfällige' : 'heute fällige';
+    if (relevantCount === 1) return `Eine eilige und ${deadlineLabel} Entscheidung steht an.`;
+    if (relevantCount === 2 && urgentCount === 1 && due.length === 1)
+      return `Zwei Entscheidungen stehen an: eine eilige und eine ${deadlineLabel}.`;
+    return `${relevantCount} Entscheidungen brauchen Aufmerksamkeit: ${urgentCount} eilig, ${due.length} ${overdueCount ? 'überfällig' : 'heute fällig'}.`;
   }
   if (due.length) {
     const days = berlinDaysSince(due[0].response_deadline!, now);
