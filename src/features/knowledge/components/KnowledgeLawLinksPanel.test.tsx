@@ -353,7 +353,7 @@ it("hält einen Gesetzesbezug ohne eingebetteten Rechtsakt über die Link-ID ent
 
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Gesetzesbezug ohne verfügbares Gesetz entfernen",
+      name: "Gesetzesbezug § 23 Abs. 2 (Link link-1) entfernen",
     }),
   );
 
@@ -363,6 +363,35 @@ it("hält einen Gesetzesbezug ohne eingebetteten Rechtsakt über die Link-ID ent
       args: { p_link: "link-1", p_expected_revision: 7 },
     }),
   );
+});
+
+it("benennt mehrere Bezüge ohne Rechtsakt über Normangabe und Link-ID unterscheidbar", () => {
+  state.links = [
+    makeLink({ legal_act: null }),
+    makeLink({
+      id: "link-3",
+      legal_act_id: "law-3",
+      legal_act: null,
+      provision_reference: "§ 24",
+    }),
+  ];
+  renderPanel();
+
+  expect(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug § 23 Abs. 2 (Link link-1) entfernen",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug § 24 (Link link-3) entfernen",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryAllByRole("button", {
+      name: "Gesetzesbezug ohne verfügbares Gesetz entfernen",
+    }),
+  ).toHaveLength(0);
 });
 
 it("entfernt ohne eingebetteten Rechtsakt genau den gewählten Bezug über seine Link-ID", async () => {
@@ -383,7 +412,7 @@ it("entfernt ohne eingebetteten Rechtsakt genau den gewählten Bezug über seine
 
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Gesetzesbezug ohne verfügbares Gesetz entfernen",
+      name: "Gesetzesbezug § 23 Abs. 2 (Link link-1) entfernen",
     }),
   );
 

@@ -43,27 +43,66 @@ try {
   // 1. Persönliche Markierungen ------------------------------------------
   const first = (
     await read(
-      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
-      [officeA, actId, provision.id, version.id, "Selbsttestnorm"],
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7,$8) AS r",
+      [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+        "Selbsttestnorm",
+        0,
+        20,
+        "law-abs-2",
+      ],
     )
   )[0].r;
   assert.ok(first.id);
+  assert.equal(first.paragraph_anchor, "law-abs-2");
 
   const again = (
     await read(
-      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
-      [officeA, actId, provision.id, version.id, "Selbsttestnorm"],
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7,$8) AS r",
+      [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+        "Selbsttestnorm",
+        0,
+        20,
+        "law-abs-2",
+      ],
     )
   )[0].r;
   assert.equal(again.id, first.id, "Dieselbe Markierung wird nicht doppelt angelegt");
 
   const second = (
     await read(
-      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,$6,NULL,NULL) AS r",
-      [officeA, actId, provision.id, version.id, "Selbsttestnorm", "(2)"],
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,$6,NULL,NULL,$7,$8,$9) AS r",
+      [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+        "Selbsttestnorm",
+        "(2)",
+        20,
+        40,
+        "law-abs-2~2",
+      ],
     )
   )[0].r;
   assert.ok(second.id && second.id !== first.id);
+  assert.equal(second.paragraph_anchor, "law-abs-2~2");
+
+  await rejectsWith(
+    read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,NULL,NULL,$6)",
+      [officeA, actId, provision.id, version.id, "Ungültiger Anker", "kein-anchor"],
+    ),
+    "22023",
+    "Ungültiger Absatz-Anker einer Markierung",
+  );
 
   const list = (
     await read("SELECT public.law_text_highlights_list($1,$2,$3,$4) AS r", [
@@ -76,6 +115,11 @@ try {
   assert.equal(list.total, 2);
   assert.equal(list.items[0].version_id, version.id);
   assert.equal(list.items[0].is_other_version, false);
+  assert.deepEqual(
+    list.items.map((item) => item.paragraph_anchor).sort(),
+    ["law-abs-2", "law-abs-2~2"],
+    "Beide Markierungen liefern ihren exakten Absatz-Anker",
+  );
 
   await actor(alice);
   const aliceList = (
@@ -112,8 +156,17 @@ try {
 
   const secondOffice = (
     await read(
-      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
-      [officeB, actId, provision.id, version.id, "Selbsttestnorm"],
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7,$8) AS r",
+      [
+        officeB,
+        actId,
+        provision.id,
+        version.id,
+        "Selbsttestnorm",
+        0,
+        20,
+        "law-abs-2",
+      ],
     )
   )[0].r;
   assert.ok(
@@ -123,15 +176,33 @@ try {
 
   const officeARepeat = (
     await read(
-      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
-      [officeA, actId, provision.id, version.id, "Selbsttestnorm"],
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7,$8) AS r",
+      [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+        "Selbsttestnorm",
+        0,
+        20,
+        "law-abs-2",
+      ],
     )
   )[0].r;
   assert.equal(officeARepeat.id, first.id);
   const officeBRepeat = (
     await read(
-      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
-      [officeB, actId, provision.id, version.id, "Selbsttestnorm"],
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7,$8) AS r",
+      [
+        officeB,
+        actId,
+        provision.id,
+        version.id,
+        "Selbsttestnorm",
+        0,
+        20,
+        "law-abs-2",
+      ],
     )
   )[0].r;
   assert.equal(officeBRepeat.id, secondOffice.id);
@@ -327,7 +398,7 @@ try {
   // 2. Private Notizen ---------------------------------------------------
   const note = (
     await read(
-      "SELECT public.law_private_note_save($1,$2,$3,$4,$5,$6,$7,NULL,NULL) AS r",
+      "SELECT public.law_private_note_save($1,$2,$3,$4,$5,$6,$7,NULL,NULL,$8) AS r",
       [
         officeA,
         actId,
@@ -336,10 +407,29 @@ try {
         version.id,
         "(2)",
         first.id,
+        "law-abs-2~2",
       ],
     )
   )[0].r;
   assert.equal(note.revision, 1);
+  assert.equal(note.paragraph_anchor, "law-abs-2~2");
+
+  await rejectsWith(
+    read(
+      "SELECT public.law_private_note_save($1,$2,$3,$4,$5,$6,NULL,NULL,NULL,$7)",
+      [
+        officeA,
+        actId,
+        provision.id,
+        "Ungültiger Anker.",
+        version.id,
+        "(2)",
+        "kein-anchor",
+      ],
+    ),
+    "22023",
+    "Ungültiger Absatz-Anker einer privaten Notiz",
+  );
 
   const noteList = (
     await read("SELECT public.law_private_notes_list($1,$2,$3,$4) AS r", [
@@ -351,6 +441,7 @@ try {
   )[0].r;
   assert.equal(noteList.total, 1);
   assert.equal(noteList.items[0].paragraph_label, "(2)");
+  assert.equal(noteList.items[0].paragraph_anchor, "law-abs-2~2");
   assert.equal(noteList.items[0].highlight_id, first.id);
 
   await actor(alice);
@@ -367,7 +458,7 @@ try {
   await actor(clara);
   const updated = (
     await read(
-      "SELECT public.law_private_note_save($1,$2,$3,$4,$5,$6,$7,$8,$9) AS r",
+      "SELECT public.law_private_note_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS r",
       [
         officeA,
         actId,
@@ -378,10 +469,12 @@ try {
         first.id,
         note.id,
         1,
+        "law-abs-2~3",
       ],
     )
   )[0].r;
   assert.equal(updated.revision, 2);
+  assert.equal(updated.paragraph_anchor, "law-abs-2~3");
   await rejectsWith(
     read("SELECT public.law_private_note_save($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
       officeA,
@@ -409,14 +502,16 @@ try {
 
   // 3. Gemeinsame Notiz: Absatz, Historie, Erwähnung ---------------------
   const mention = `Wichtig für @[Alice Beispiel](${alice}) zum Absatz.`;
+  const sharedAnchor = "law-abs-2~2";
   const shared = (
     await read(
-      "SELECT public.law_provision_note_save($1,$2,$3,$4,NULL,$5,NULL,NULL,$6) AS r",
-      [officeA, actId, provision.id, version.id, mention, "(2)"],
+      "SELECT public.law_provision_note_save($1,$2,$3,$4,NULL,$5,NULL,NULL,$6,$7) AS r",
+      [officeA, actId, provision.id, version.id, mention, "(2)", sharedAnchor],
     )
   )[0].r;
   assert.ok(shared.id);
   assert.equal(shared.paragraph_label, "(2)");
+  assert.equal(shared.paragraph_anchor, sharedAnchor);
 
   const history = async () =>
     (
@@ -454,19 +549,23 @@ try {
   assert.equal(notificationType[0].name, "law_note_mention");
 
   await actor(clara);
-  await read(
-    "SELECT public.law_provision_note_save($1,$2,$3,$4,NULL,$5,$6,$7,$8)",
-    [
-      officeA,
-      actId,
-      provision.id,
-      version.id,
-      `${mention} Ergänzt.`,
-      shared.id,
-      1,
-      "(2)",
-    ],
-  );
+  const changedShared = (
+    await read(
+      "SELECT public.law_provision_note_save($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9) AS r",
+      [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+        `${mention} Ergänzt.`,
+        shared.id,
+        1,
+        "(2)",
+        sharedAnchor,
+      ],
+    )
+  )[0].r;
+  assert.equal(changedShared.paragraph_anchor, sharedAnchor);
   entries = await history();
   assert.equal(entries.length, 2);
   assert.equal(entries[0].event, "updated");

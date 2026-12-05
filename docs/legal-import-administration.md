@@ -37,11 +37,11 @@ Die Frontend-Prüfung ist damit nur eine Bedienhilfe, keine Sicherheitsgrenze.
 | RPC | Zweck | Berechtigung |
 | --- | --- | --- |
 | `legal_corpus_admin_overview()` | Kennzahlen, letzte Importe, offene Fassungen | Superadmin |
-| `legal_corpus_admin_acts(p_query,p_limit,p_offset)` | durchsuchbare, paginierte Aktenliste | Superadmin |
+| `legal_corpus_admin_acts(p_query,p_limit,p_cursor)` | durchsuchbare Aktenliste über Keyset-Cursor; `limit_cap` = 50 | Superadmin |
 | `legal_corpus_admin_act(p_act)` | Akte mit allen Fassungen | Superadmin |
 | `legal_corpus_admin_version(p_version)` | vollständige Fassungsvorschau, auch unveröffentlicht | Superadmin |
 | `legal_corpus_admin_identity(p_canonical_key)` | Identitätsabgleich für den Import | Superadmin |
-| `legal_corpus_admin_imports(...)` | filterbare, paginierte Importhistorie | Superadmin |
+| `legal_corpus_admin_imports(..., p_limit, p_cursor)` | filterbare Importhistorie über Keyset-Cursor; `limit_cap` = 50 | Superadmin |
 | `legal_corpus_admin_sources()` | Datenquellenübersicht aus `legal_sources` | Superadmin |
 | `legal_corpus_admin_verify(p_version,p_status,p_note)` | fachliche Prüfung einer unveröffentlichten Fassung | Superadmin |
 | `legal_corpus_admin_act_archive(p_act,p_revision,p_reason)` | Archiviert eine Akte mit Begründung; blendet sie aus Katalog und Verknüpfungssuche aus, ohne Inhalte zu entfernen | Superadmin |
@@ -54,9 +54,11 @@ Die Frontend-Prüfung ist damit nur eine Bedienhilfe, keine Sicherheitsgrenze.
 
 Alle Funktionen sind `SECURITY DEFINER` mit festem `search_path`. `PUBLIC` und
 `anon` haben kein `EXECUTE`; `authenticated` und `service_role` erhalten es,
-die inhaltliche Prüfung erfolgt in der Funktion. Die RPCs sind auf 50 Treffer
-pro Seite begrenzt und klemmen negative Offsets ab. Die Suche behandelt `%`
-und `_` als Literale.
+die inhaltliche Prüfung erfolgt in der Funktion. Akten und Importe melden
+`limit_cap = 50`, Konflikte `limit_cap = 100`; `p_limit` wird serverseitig
+entsprechend geklemmt. Geblättert wird ausschließlich über `p_cursor`; ein
+ungültiger Cursor wird mit `22023` abgelehnt. Die Suche behandelt `%` und `_`
+als Literale.
 
 ## 3. Aufbau der Oberfläche
 

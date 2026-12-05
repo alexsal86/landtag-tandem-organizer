@@ -1,5 +1,8 @@
 import type { ExistingActSnapshot } from "../legal-import/adapters/types";
 
+/** Undurchsichtiger Keyset-Cursor des Servers; der Client gibt ihn unverändert zurück. */
+export type AdminCursor = Record<string, unknown>;
+
 /** Rohformen der serverseitigen Verwaltungs-RPCs (snake_case aus Postgres). */
 
 export type AdminOverviewImport = {
@@ -73,7 +76,8 @@ export type AdminActListItem = {
 export type AdminActsPage = {
   total: number;
   limit: number;
-  offset: number;
+  limit_cap: number;
+  next_cursor: AdminCursor | null;
   items: AdminActListItem[];
 };
 
@@ -290,7 +294,8 @@ export type AdminConflict = {
 export type AdminConflictsPage = {
   total: number;
   limit: number;
-  offset: number;
+  limit_cap: number;
+  next_cursor: AdminCursor | null;
   items: AdminConflict[];
 };
 
@@ -513,7 +518,8 @@ export type AdminImportDetail = AdminImportRun & {
 export type AdminImportsPage = {
   total: number;
   limit: number;
-  offset: number;
+  limit_cap: number;
+  next_cursor: AdminCursor | null;
   items: AdminImportRun[];
 };
 
@@ -575,6 +581,18 @@ export type AdminHyphenationFinding = {
   issue: AdminHyphenationIssue;
   matched: string;
   snippet: string;
+};
+
+export type AdminHyphenationScanPage = {
+  limit_cap: number;
+  next_cursor: AdminCursor | null;
+  items: AdminHyphenationFinding[];
+};
+
+export type AdminHyphenationHistoryPage = {
+  limit_cap: number;
+  next_cursor: AdminCursor | null;
+  items: AdminHyphenationHistoryRow[];
 };
 
 export type AdminHyphenationProvision = {

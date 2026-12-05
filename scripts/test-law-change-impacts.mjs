@@ -355,8 +355,61 @@ try {
     "22023",
     "Akte ohne veröffentlichte Fassung",
   );
+  // 9. Reine Whitespace-/Unicode-Formatänderung ist keine betroffene Norm.
+  // Die Erkennung verwendet denselben normalisierten sichtbaren Text wie
+  // compare.ts; Leerzeichenvarianten und unsichtbare Zeichen zählen nicht.
+  await owner();
+  const currentText = (
+    await read(
+      "SELECT text_content FROM public.legal_provision_versions WHERE id = $1",
+      [currentProvisionVersion],
+    )
+  )[0].text_content;
+  const formatVersion = (
+    await read(
+      `INSERT INTO public.legal_act_versions
+         (act_id, version_kind, version_label, status, completeness, valid_from,
+          source_key, content_hash, imported_by)
+       VALUES ($1,'consolidated','Fassung 2027 mit reiner Formatänderung',
+               'in_force','complete',DATE '2027-02-01',
+               'change-impact-format',$2,$3)
+       RETURNING id`,
+      [actA.id, "c".repeat(64), alice],
+    )
+  )[0].id;
+  const formattedText = `${currentText.replaceAll(" ", "\u00a0")}\u200b`;
+  await read(
+    `INSERT INTO public.legal_provision_versions
+       (act_id, act_version_id, provision_id, label, text_content, completeness,
+        valid_from, source_key, content_hash, imported_by)
+     VALUES ($1,$2,$3,'§ 1',$4,'complete',DATE '2027-02-01',
+             'change-impact-format',$5,$6)`,
+    [
+      actA.id,
+      formatVersion,
+      provision,
+      formattedText,
+      "b".repeat(64),
+      alice,
+    ],
+  );
+  await actor(alice);
+  await read("SELECT public.legal_act_version_publish($1)", [formatVersion]);
+  const formatOnly = await impactsOf(alice, officeA, actA.id, formatVersion);
+  assert.equal(formatOnly.comparison_available, true);
+  assert.equal(
+    formatOnly.affected_norm_count,
+    0,
+    "reine Whitespace-/Unicode-Formatänderung ist keine betroffene Norm",
+  );
+  assert.deepEqual(
+    formatOnly.affected_norms,
+    [],
+    "Formatänderung liefert keine betroffene Norm",
+  );
+
   console.log(
-    "[test:law-change-impacts:db] OK: Normänderungen werden nur über bestätigte Norm- und Fassungs-IDs auf sichtbare Wissensbezüge und Fraktions-Fachvermerke abgebildet.",
+    "[test:law-change-impacts:db] OK: Normänderungen werden nur über bestätigte Norm- und Fassungs-IDs auf sichtbare Wissensbezüge und Fraktions-Fachvermerke abgebildet; reine Formatänderungen zählen nicht.",
   );
   process.exitCode = 0;
 } catch (error) {

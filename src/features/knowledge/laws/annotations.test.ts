@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appendLawNoteMention,
+  lawAnnotationParagraphAnchor,
   lawAnnotationVersionLabel,
   lawHighlightIsCarriable,
   lawNoteHistoryEventLabel,
@@ -118,6 +119,22 @@ describe("law annotation helpers", () => {
     expect(lawAnnotationVersionLabel({ version_valid_from: "2024-02-01" })).toBe("2024-02-01");
     expect(lawHighlightIsCarriable({ is_other_version: true })).toBe(true);
     expect(lawPrivateNoteIsCarriable({ is_other_version: false })).toBe(false);
+  });
+
+  it("bevorzugt den gespeicherten Absatz-Anker vor dem Label", () => {
+    expect(
+      lawAnnotationParagraphAnchor("law-abs-2~2", "(2)"),
+    ).toBe("law-abs-2~2");
+    expect(
+      lawAnnotationParagraphAnchor("#law-abs-2~3", "(2)"),
+    ).toBe("law-abs-2~3");
+    expect(lawAnnotationParagraphAnchor(null, "(2)")).toBe("law-abs-2");
+    expect(lawAnnotationParagraphAnchor(" ", "(3)")).toBe("law-abs-3");
+    expect(
+      lawAnnotationParagraphAnchor("law-abs-2~bad space", "(2)"),
+    ).toBe("law-abs-2");
+    expect(lawAnnotationParagraphAnchor(null, null)).toBeNull();
+    expect(lawAnnotationParagraphAnchor("", "")).toBeNull();
   });
 
   it("baut ein kopierfertiges Zitat mit Fundstelle", () => {

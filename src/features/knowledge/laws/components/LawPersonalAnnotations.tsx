@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawPersonalAnnotations.module.css";
 import {
+  lawAnnotationParagraphAnchor,
   lawAnnotationVersionLabel,
   lawHighlightIsCarriable,
-  lawParagraphAnchorId,
   lawParagraphLabel,
   lawPrivateNoteIsCarriable,
   lawVersionBadgeLabel,
@@ -134,7 +134,10 @@ export function LawPersonalAnnotations({
         ) : (
           <ul className={styles.list}>
             {highlightItems.map((highlight) => {
-              const anchor = lawParagraphAnchorId(highlight.paragraph_label);
+              const anchor = lawAnnotationParagraphAnchor(
+                highlight.paragraph_anchor,
+                highlight.paragraph_label,
+              );
               const version = lawVersionBadgeLabel(highlight);
               return (
                 <li key={highlight.id} className={styles.item}>
@@ -211,6 +214,10 @@ export function LawPersonalAnnotations({
         ) : (
           <ul className={styles.list}>
             {noteItems.map((note) => {
+              const noteAnchor = lawAnnotationParagraphAnchor(
+                note.paragraph_anchor,
+                note.paragraph_label,
+              );
               const version = lawVersionBadgeLabel({
                 version_label: note.version_label,
                 version_valid_from: null,
@@ -218,7 +225,15 @@ export function LawPersonalAnnotations({
               });
               return (
                 <li key={note.id} className={styles.item}>
-                  <p className={styles.itemBody}>{plainLawNoteBody(note.body)}</p>
+                  <p className={styles.itemBody}>
+                    {noteAnchor ? (
+                      <a className={styles.taskLink} href={`#${noteAnchor}`}>
+                        {plainLawNoteBody(note.body)}
+                      </a>
+                    ) : (
+                      plainLawNoteBody(note.body)
+                    )}
+                  </p>
                   <p className={styles.meta}>
                     {note.paragraph_label
                       ? `${lawParagraphLabel(note.paragraph_label)} · `

@@ -1,4 +1,5 @@
 import { lawVersionCitationLabel } from "../lawLabels";
+import { lawTextParagraphAnchor } from "./reader";
 import type {
   LawPrivateNote,
   LawProvisionNoteHistoryEntry,
@@ -188,6 +189,23 @@ export function lawParagraphAnchorIds(
     nextOccurrence.set(base, occurrence + 1);
     return lawParagraphAnchorId(value, occurrence);
   });
+}
+
+/**
+ * Linkziel einer gespeicherten persönlichen Markierung oder Notiz: Der
+ * persistierte exakte Absatz-Anker hat Vorrang, damit wiederholte Labels den
+ * richtigen Absatz öffnen. Ältere Zeilen ohne Anker fallen auf den
+ * labelbasierten Anker zurück; das bleibt eine Näherung an den ersten Absatz
+ * und markiert nie eine andere Textstelle.
+ */
+export function lawAnnotationParagraphAnchor(
+  paragraphAnchor: string | null | undefined,
+  paragraphLabel: string | null | undefined,
+): string | null {
+  return (
+    lawTextParagraphAnchor(paragraphAnchor) ??
+    lawParagraphAnchorId(paragraphLabel)
+  );
 }
 
 /**

@@ -719,6 +719,7 @@ export function LawTextReader({
         versionId: version.id,
         quote: excerpt.quoteText,
         paragraphLabel: paragraph,
+        paragraphAnchor: excerpt.paragraphAnchorId,
         contextBefore: excerpt.contextBefore,
         contextAfter: excerpt.contextAfter,
         quoteStart: excerpt.quoteStart,
@@ -860,7 +861,14 @@ export function LawTextReader({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const shortcut = lawTextKeyboardShortcut(event);
+      const shortcut = lawTextKeyboardShortcut(event, {
+        blocked:
+          asking ||
+          assigning ||
+          Boolean(noteExcerpt) ||
+          Boolean(taskExcerpt) ||
+          comparisonOpen,
+      });
       if (!shortcut) return;
       if (shortcut === "toggle-reading") {
         event.preventDefault();
@@ -880,11 +888,16 @@ export function LawTextReader({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    asking,
+    assigning,
     changeReading,
+    comparisonOpen,
     navigate,
     nextProvision,
+    noteExcerpt,
     previousProvision,
     reading,
+    taskExcerpt,
     version,
   ]);
 
@@ -1583,8 +1596,8 @@ export function LawTextReader({
                   variant="outline"
                   disabled={!previousProvision}
                   aria-label="Vorherige Norm"
-                  aria-keyshortcuts="Alt+ArrowLeft"
-                  title="Vorherige Norm (Alt+←)"
+                  aria-keyshortcuts="K"
+                  title="Vorherige Norm (K)"
                   onClick={() => {
                     if (!previousProvision) return;
                     navigate(
@@ -1604,7 +1617,7 @@ export function LawTextReader({
                   {navigationPosition && (
                     <span className={styles.normPosition}>
                       Norm {navigationPosition.index} von{" "}
-                      {navigationPosition.count} · Alt+←/→
+                      {navigationPosition.count} · J/K
                     </span>
                   )}
                 </span>
@@ -1614,8 +1627,8 @@ export function LawTextReader({
                   variant="outline"
                   disabled={!nextProvision}
                   aria-label="Nächste Norm"
-                  aria-keyshortcuts="Alt+ArrowRight"
-                  title="Nächste Norm (Alt+→)"
+                  aria-keyshortcuts="J"
+                  title="Nächste Norm (J)"
                   onClick={() => {
                     if (!nextProvision) return;
                     navigate(
@@ -1915,6 +1928,7 @@ export function LawTextReader({
           provisionId={selectedProvision.provision_id}
           versionId={version.id}
           paragraphLabel={noteExcerpt.paragraphLabel}
+          paragraphAnchor={noteExcerpt.paragraphAnchorId}
           quote={noteExcerpt.text}
           provisionReference={noteExcerpt.provisionReference}
           canWriteShared={canWrite && knowledgeEnabled}

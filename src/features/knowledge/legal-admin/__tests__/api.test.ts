@@ -23,8 +23,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: mocks.supabase }));
 
 import {
   archiveAdminAct,
+  getAdminActs,
   getAdminActUsage,
   getAdminSources,
+  scanAdminHyphenation,
   purgeAdminAct,
   restoreAdminAct,
   restoreSoftDeletedAdminAct,
@@ -164,6 +166,51 @@ describe("legal-admin api", () => {
     expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_act_soft_delete_restore", {
       p_act: "11111111-1111-4111-8111-111111111111",
       p_revision: 6,
+    });
+  });
+
+  it("übergibt Keyset-Cursor und die gemeldete Seitengrenze statt Offset", async () => {
+    const cursor = {
+      title: "Testgesetz",
+      id: "11111111-1111-4111-8111-111111111111",
+    };
+    mocks.inner.mockResolvedValueOnce({
+      data: {
+        total: 2,
+        limit: 1,
+        limit_cap: 50,
+        next_cursor: null,
+        items: [],
+      },
+      error: null,
+    });
+    await expect(getAdminActs("Test", 1, cursor)).resolves.toMatchObject({
+      limit_cap: 50,
+      next_cursor: null,
+    });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_admin_acts", {
+      p_query: "Test",
+      p_limit: 1,
+      p_cursor: cursor,
+    });
+
+    mocks.inner.mockResolvedValueOnce({
+      data: { limit_cap: 200, next_cursor: { created_at: "2026-12-05T10:00:00Z" }, items: [] },
+      error: null,
+    });
+    await expect(
+      scanAdminHyphenation({
+        reason: null,
+        limit: 1,
+        cursor,
+        includeUnpublished: true,
+      }),
+    ).resolves.toMatchObject({ limit_cap: 200 });
+    expect(mocks.inner).toHaveBeenCalledWith("legal_corpus_hyphenation_scan", {
+      p_limit: 1,
+      p_include_unpublished: true,
+      p_reason: null,
+      p_cursor: cursor,
     });
   });
 

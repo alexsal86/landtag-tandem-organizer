@@ -27,6 +27,14 @@ werden für den Vergleich normalisiert (`(1)` und `Abs. 1` bezeichnen denselben
 Absatz; ohne Absatzlabel gilt der Normtext). Eine Markierung aus einer anderen
 Fassung oder einem anderen Absatz wird nie in den geöffneten Text gemischt.
 
+Jede neue Markierung und jede private Notiz speichert zusätzlich den exakten
+Absatz-Anker der Auswahl (`law-abs-2`, bei wiederholtem Label `law-abs-2~2`).
+Der Link aus der persönlichen Liste verwendet diesen gespeicherten Anker und
+öffnet damit auch bei wiederholten Labels genau den markierten Absatz. Ältere
+Zeilen ohne Anker fallen auf den bisherigen labelbasierten Anker zurück; das
+ist nur eine Näherung an den ersten Absatz. Der Anker wird nicht aus einer
+Textposition geraten und ersetzt weder Label noch Fassungsbindung.
+
 Beim ausdrücklichen Übernehmen in eine andere Fassung prüft der Server weiterhin,
 ob der Wortlaut dort noch steht. Die Zeichenoffsets der Quellfassung werden
 nicht übernommen, weil sie in der Zielfassung eine andere Stelle bezeichnen
@@ -53,8 +61,10 @@ eindeutigen Index und die RPC-Signaturen.
   farbigen Bereiche im Normtext; der Reader reicht die Markierungen der aktiven
   Fassung hinein.
 - Unit-, Komponenten- und Reader-Tests decken wiederholte Stellen, mehrdeutige
-  Altmarkierungen, Fassungs- und Absatzgrenzen ab; der Selbsttest
-  `law-text-reader` prüft dieselben Regeln als Logic-Schritt.
+  Altmarkierungen, Fassungs- und Absatzgrenzen ab; der Komponententest
+  `LawPersonalAnnotations.test.tsx` prüft die Anker-Links aus der persönlichen
+  Liste. Der Selbsttest `law-text-reader` prüft dieselben Regeln als
+  Logic-Schritt und speichert den Anker im Datenbankschritt.
 - Ein echter Browser-Klicktest wurde nicht ausgeführt. Alte Markierungen ohne
   Offsets und ohne eindeutigen Kontext bleiben bewusst ungefärbt, statt eine
   falsche Stelle zu markieren.

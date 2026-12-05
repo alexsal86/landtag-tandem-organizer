@@ -1,10 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { LawProvisionKnowledgeItem } from "../types";
+import type { LawProvisionKnowledgeItem, LawProvisionNote } from "../types";
 
 const state = vi.hoisted(() => ({
   items: [] as LawProvisionKnowledgeItem[],
+  notes: [] as LawProvisionNote[],
   isPending: false,
   isError: false,
   refetch: vi.fn(),
@@ -29,7 +30,7 @@ vi.mock("../hooks", () => ({
     refetch: state.refetch,
   }),
   useLawProvisionNotes: () => ({
-    data: { items: [], total: 0 },
+    data: { items: state.notes, total: state.notes.length },
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -83,6 +84,7 @@ const item = (
 
 beforeEach(() => {
   state.items = [];
+  state.notes = [];
   state.isPending = false;
   state.isError = false;
   state.refetch.mockReset();
@@ -141,6 +143,43 @@ it("zeigt die drei Fassungsgruppen nur mit vorhandenen Beiträgen", () => {
   expect(
     screen.getByText(/Bezug auf die ausgewählte Fassung · Lesefassung 2026/),
   ).toBeInTheDocument();
+});
+
+it("verlinkt eine Büronotiz mit ihrem exakten Absatz-Anker", () => {
+  state.notes = [
+    {
+      id: "note-1",
+      provision_id: "prov-1",
+      version_id: "version-1",
+      paragraph_label: "(2)",
+      paragraph_anchor: "law-abs-2~2",
+      question_id: null,
+      body: "Hinweis zum zweiten Absatz.",
+      revision: 1,
+      created_by: "user-1",
+      created_at: "2026-01-02T10:00:00Z",
+      updated_at: "2026-01-02T10:00:00Z",
+      author_name: "Clara Beispiel",
+      version_label: "Lesefassung 2026",
+      question_title: null,
+      can_edit: false,
+      can_delete: false,
+    },
+  ];
+  render(
+    <MemoryRouter>
+      <LawProvisionKnowledge
+        lawId="law-1"
+        provisionId="prov-1"
+        versionId="version-1"
+      />
+    </MemoryRouter>,
+  );
+
+  const link = screen.getByRole("link", {
+    name: "Hinweis zum zweiten Absatz.",
+  });
+  expect(link).toHaveAttribute("href", "#law-abs-2~2");
 });
 
 it("zeigt ohne bestätigte Norm keinen Wissensbereich", () => {

@@ -11,6 +11,7 @@ import {
   knowledgeLawLinkLabel,
   knowledgeLawLinkPayload,
   knowledgeLawLinkRemoveArgs,
+  knowledgeLawLinkRemoveLabel,
   lawKnowledgeAssignPayload,
   lawDetailPath,
   lawJurisdictionLabel,
@@ -253,6 +254,49 @@ describe("structured provision references", () => {
 });
 
 describe("law link actions", () => {
+  it("benennt den Entfernen-Button mit Rechtsakt über dessen Titel", () => {
+    expect(
+      knowledgeLawLinkRemoveLabel({
+        legalActTitle: "Schulgesetz Baden-Württemberg",
+        provisionLabel: "§ 23 Abs. 2",
+        linkId: "link-1",
+      }),
+    ).toBe("Gesetzesbezug Schulgesetz Baden-Württemberg entfernen");
+  });
+
+  it("unterscheidet Bezüge ohne Rechtsakt über Normangabe und Link-ID", () => {
+    expect(
+      knowledgeLawLinkRemoveLabel({
+        legalActTitle: null,
+        provisionLabel: "§ 23 Abs. 2",
+        linkId: "link-1",
+      }),
+    ).toBe("Gesetzesbezug § 23 Abs. 2 (Link link-1) entfernen");
+    expect(
+      knowledgeLawLinkRemoveLabel({
+        legalActTitle: " ",
+        provisionLabel: " § 23 Abs. 2 ",
+        linkId: " link-2 ",
+      }),
+    ).toBe("Gesetzesbezug § 23 Abs. 2 (Link link-2) entfernen");
+    expect(
+      knowledgeLawLinkRemoveLabel({
+        legalActTitle: null,
+        provisionLabel: "Allgemeiner Gesetzesbezug ohne Paragraph",
+        linkId: "link-3",
+      }),
+    ).toBe(
+      "Gesetzesbezug Allgemeiner Gesetzesbezug ohne Paragraph (Link link-3) entfernen",
+    );
+    expect(
+      knowledgeLawLinkRemoveLabel({
+        legalActTitle: null,
+        provisionLabel: " ",
+        linkId: " link-4 ",
+      }),
+    ).toBe("Gesetzesbezug Link link-4 entfernen");
+  });
+
   it("entfernt über die stabile Link-ID, auch ohne eingebetteten Rechtsakt", () => {
     expect(knowledgeLawLinkRemoveArgs(" link-1 ", 7)).toEqual({
       p_link: "link-1",

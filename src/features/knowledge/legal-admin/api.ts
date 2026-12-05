@@ -9,9 +9,9 @@ import type {
 import type { LegalImportRpc } from "../legal-import/pipeline";
 import { identitySnapshotFromRpc } from "./logic";
 import type {
-  AdminHyphenationFinding,
-  AdminHyphenationHistoryRow,
+  AdminHyphenationHistoryPage,
   AdminHyphenationIssue,
+  AdminHyphenationScanPage,
   AdminHyphenationProvision,
   AdminHyphenationResult,
   AdminActArchiveResult,
@@ -26,6 +26,7 @@ import type {
   AdminConflictsPage,
   AdminConflictStatus,
   AdminCorrectionInput,
+  AdminCursor,
   AdminImportDetail,
   AdminImportFilters,
   AdminImportsPage,
@@ -74,12 +75,12 @@ export const scanAdminConflicts = (): Promise<AdminConflictScan> =>
 export const getAdminConflicts = (
   status: AdminConflictStatus | null,
   limit: number,
-  offset: number,
+  cursor: AdminCursor | null,
 ): Promise<AdminConflictsPage> =>
   call<AdminConflictsPage>("legal_import_conflicts_list", {
     p_status: status,
     p_limit: limit,
-    p_offset: offset,
+    p_cursor: cursor,
   });
 
 export const updateAdminConflict = (input: {
@@ -97,11 +98,15 @@ export const updateAdminConflict = (input: {
     p_expected_revision: input.expectedRevision,
   });
 
-export const getAdminActs = (query: string, limit: number, offset: number): Promise<AdminActsPage> =>
+export const getAdminActs = (
+  query: string,
+  limit: number,
+  cursor: AdminCursor | null,
+): Promise<AdminActsPage> =>
   call<AdminActsPage>("legal_corpus_admin_acts", {
     p_query: query,
     p_limit: limit,
-    p_offset: offset,
+    p_cursor: cursor,
   });
 
 export const getAdminAct = (actId: string): Promise<AdminActDetail | null> =>
@@ -119,7 +124,7 @@ export const getAdminIdentity = async (canonicalKey: string): Promise<ExistingAc
 export const getAdminImports = (
   filters: AdminImportFilters,
   limit: number,
-  offset: number,
+  cursor: AdminCursor | null,
 ): Promise<AdminImportsPage> =>
   call<AdminImportsPage>("legal_corpus_admin_imports", {
     p_from: filters.from || null,
@@ -128,7 +133,7 @@ export const getAdminImports = (
     p_act: filters.act || null,
     p_status: filters.status || null,
     p_limit: limit,
-    p_offset: offset,
+    p_cursor: cursor,
   });
 
 export const getAdminImportDetail = async (runId: string): Promise<AdminImportDetail | null> => {
@@ -361,14 +366,14 @@ export const provisionText = (provision: AdminProvision): string =>
 export const scanAdminHyphenation = (input: {
   reason: AdminHyphenationIssue | null;
   limit: number;
-  offset: number;
+  cursor: AdminCursor | null;
   includeUnpublished: boolean;
-}): Promise<AdminHyphenationFinding[]> =>
-  call<AdminHyphenationFinding[]>("legal_corpus_hyphenation_scan", {
+}): Promise<AdminHyphenationScanPage> =>
+  call<AdminHyphenationScanPage>("legal_corpus_hyphenation_scan", {
     p_limit: input.limit,
-    p_offset: input.offset,
     p_include_unpublished: input.includeUnpublished,
     p_reason: input.reason,
+    p_cursor: input.cursor,
   });
 
 export const getAdminHyphenationProvision = (
@@ -398,9 +403,9 @@ export const correctAdminHyphenation = (input: {
 
 export const getAdminHyphenationHistory = (
   limit: number,
-  offset: number,
-): Promise<AdminHyphenationHistoryRow[]> =>
-  call<AdminHyphenationHistoryRow[]>("legal_corpus_hyphenation_history", {
+  cursor: AdminCursor | null,
+): Promise<AdminHyphenationHistoryPage> =>
+  call<AdminHyphenationHistoryPage>("legal_corpus_hyphenation_history", {
     p_limit: limit,
-    p_offset: offset,
+    p_cursor: cursor,
   });

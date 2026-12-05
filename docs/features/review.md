@@ -1306,7 +1306,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `knowledge.law-text-reader`
 
-- Absatz-Anker werden aus dem gespeicherten Label abgeleitet und nicht in der Datenbank gespeichert. Bei nachträglich geänderten Labels kann ein alter Anker ins Leere zeigen; vorhandene alte Anker bleiben, soweit sie eindeutig sind, als Kompatibilitätsziel erhalten.
+- Markierungen, private Notizen und gemeinsame Büronotizen speichern ihren exakten Absatz-Anker; ältere Zeilen ohne Anker werden weiterhin aus dem Label abgeleitet. Bei nachträglich geänderten Labels kann ein alter Anker ins Leere zeigen; vorhandene alte Anker bleiben, soweit sie eindeutig sind, als Kompatibilitätsziel erhalten.
 - Der Reader zeigt ausschließlich veröffentlichte Fassungen. Unveröffentlichte Entwürfe und historische Stände ohne veröffentlichte Fassung werden nicht als geltender Text dargestellt. Zusätzlich zur RLS prüft legal_act_version_read den Publish-Status selbst; damit bleibt ein Entwurf auch aus einem Definer-Kontext ohne Adminrechte NULL.
 - Ein Wissensbezug mit Rechtsstand wird nur angenommen, wenn der Tag im halboffenen Gültigkeitsintervall der gewählten Normfassung liegt. Der Austrittstag selbst ist ausgeschlossen; reine Freitextbezüge ohne Fassung bleiben ohne Intervallprüfung.
 - Die Suche im Reader läuft im Browser über die bereits geladene Fassung. Die bestandsweite Volltextsuche über die heute geltende Fassung je Gesetz ist als eigene Funktion knowledge.law-fulltext-search umgesetzt.

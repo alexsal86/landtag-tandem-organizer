@@ -43,10 +43,10 @@ Eigenschaften:
   fremdartiger Cursor wird mit SQLSTATE `22023` abgelehnt, statt still Seite 1
   zu liefern.
 - **Stabile Grenze:** `p_limit` wird serverseitig auf 1–50 begrenzt; `p_offset`
-  existiert nicht mehr. Ausgelieferte Fassungen ohne Cursor erhalten die erste
-  Seite. Die früheren Offset-Signaturen bleiben ausschließlich für historische
-  Selbsttestfunktionen als Kompatibilitätsshims bestehen: Sie liefern nur die
-  erste Seite und lehnen jeden Offset ungleich 0 mit `22023` ab.
+  existiert in den fünf Admin-Listen nicht mehr, ihre alten Signaturen wurden
+  entfernt. Ausgelieferte Fassungen ohne Cursor erhalten die erste Seite.
+  Ein Offset ungleich 0 ist nicht mehr aufrufbar; die Oberfläche hält für
+  „Zurück“ die bereits gelieferten Cursor fest.
 
 ## Offengelegte Listengrenzen
 
@@ -108,10 +108,15 @@ ab, ersetzt sein `limit_cap` den lokalen Wert in der Anzeige.
 - Die Grenzen der übrigen, nicht veränderlichen Nachschlagelisten
   (Volltextsuche, Suchvorschläge, Suchhistorie) sind unverändert und nicht
   Gegenstand dieser Umstellung.
-- Die Verwaltungslisten des Super-Admins (`legal-admin`: Rechtsakte, Importe,
-  Konflikte, Silbentrennungssuche und -historie) bleiben bewusst bei
-  ausdrücklichen Seitenzahlen. Sie sind ein eigener Verwaltungsbereich mit
-  zufälligem Sprung zu einer Seite, keine Wissens-Gesetzesliste; ihre
-  Seitengrößen werden weiterhin serverseitig begrenzt. Wer sie ebenfalls auf
-  Cursor umstellen will, verliert den direkten Seitensprung und muss die
-  Verwaltungsoberfläche mit umstellen.
+- Auch die fünf veränderlichen Verwaltungslisten des Super-Admins
+  (`legal-admin`: Rechtsakte, Importe, Konflikte, Silbentrennungssuche und
+  -historie) blättern ausschließlich über einen Keyset-Cursor. Rechtsakte
+  sortieren nach Titel und ID, Importe nach `created_at` und ID, Konflikte nach
+  Status-Rang, `updated_at` und ID, die Trennfehlersuche nach Akte, Fassung,
+  Norm, Normfassung und Prüffall, der Korrekturverlauf nach `created_at` und
+  ID. Nicht-null-Offsets werden mit `22023` abgelehnt; ein alter Cursor wird
+  nicht weiterverwendet. Jede Liste meldet `limit_cap` (50, 50, 100, 200, 200)
+  und zeigt diese harte Seitengrenze in der Oberfläche an.
+- Die Oberfläche hält die bereits gelieferten Cursor für „Zurück“ fest. Ein
+  Cursor ist an Sortierung und Filter gebunden; nach einer Filteränderung
+  beginnt die Liste wieder ohne Cursor.

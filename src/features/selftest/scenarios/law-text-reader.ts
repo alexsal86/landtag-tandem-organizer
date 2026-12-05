@@ -93,6 +93,7 @@ import {
 } from "@/features/knowledge/laws/provisionActions";
 import {
   appendLawNoteMention,
+  lawAnnotationParagraphAnchor,
   lawNoteHistoryEventLabel,
   lawNoteMentionIds,
   lawNoteMentionToken,
@@ -399,6 +400,11 @@ export const lawTextReaderScenario: TestScenario = {
           lawTextParagraphAnchor("#law-abs-2~2") === "law-abs-2~2",
           lawTextParagraphAnchor(`#${legacy}`) === legacy,
           lawTextParagraphAnchor("#law-abs-2~bad space") === null,
+          lawAnnotationParagraphAnchor("law-abs-2~2", "(2)") ===
+            "law-abs-2~2",
+          lawAnnotationParagraphAnchor(null, "(2)") === "law-abs-2",
+          lawAnnotationParagraphAnchor("law-abs-2~bad space", "(3)") ===
+            "law-abs-3",
         ];
         const failed = checks.filter((value) => !value).length;
         return {
@@ -589,7 +595,7 @@ export const lawTextReaderScenario: TestScenario = {
         const third = norm("drei", "Dritter Paragraf.");
         const all = [first, heading, second, third];
         const shortcuts = {
-          altKey: true,
+          altKey: false,
           ctrlKey: false,
           metaKey: false,
           shiftKey: false,
@@ -608,19 +614,31 @@ export const lawTextReaderScenario: TestScenario = {
           lawTextProvisionPosition(all, second.canonical_key)?.count === 3,
           lawTextKeyboardShortcut({
             ...shortcuts,
-            key: "ArrowLeft",
+            key: "k",
           }) === "previous-norm",
           lawTextKeyboardShortcut({
             ...shortcuts,
-            key: "ArrowRight",
+            key: "j",
           }) === "next-norm",
-          lawTextKeyboardShortcut({ ...shortcuts, key: "L" }) ===
-            "toggle-reading",
+          lawTextKeyboardShortcut({
+            ...shortcuts,
+            key: "L",
+            altKey: true,
+          }) === "toggle-reading",
+          lawTextKeyboardShortcut({
+            ...shortcuts,
+            key: "j",
+            ctrlKey: true,
+          }) === null,
           lawTextKeyboardShortcut({
             ...shortcuts,
             key: "ArrowRight",
-            ctrlKey: true,
+            altKey: true,
           }) === null,
+          lawTextKeyboardShortcut(
+            { ...shortcuts, key: "j" },
+            { blocked: true },
+          ) === null,
         ];
         return {
           ok: checks.every(Boolean),
@@ -1628,6 +1646,7 @@ export const lawTextReaderScenario: TestScenario = {
         const paragraphLabel = paragraph?.label?.trim() || null;
         const tenant = ctx.tenantId;
 
+        const anchor = "law-abs-selftest";
         const savedHighlight = await call("law_text_highlight_save", {
           p_tenant: tenant,
           p_act: actId,
@@ -1635,6 +1654,7 @@ export const lawTextReaderScenario: TestScenario = {
           p_version: versionId,
           p_quote: quote,
           p_paragraph: paragraphLabel ?? undefined,
+          p_paragraph_anchor: anchor,
         });
         const highlightId =
           savedHighlight.data &&
@@ -1653,6 +1673,9 @@ export const lawTextReaderScenario: TestScenario = {
           highlightId &&
             JSON.stringify(highlightList.data ?? null).includes(highlightId),
         );
+        const highlightAnchorListed = JSON.stringify(
+          highlightList.data ?? null,
+        ).includes(anchor);
 
         const savedNote = await call("law_private_note_save", {
           p_tenant: tenant,
@@ -1661,6 +1684,7 @@ export const lawTextReaderScenario: TestScenario = {
           p_body: "Selbsttestnotiz zur Norm.",
           p_version: versionId,
           p_paragraph: paragraphLabel ?? undefined,
+          p_paragraph_anchor: anchor,
           p_highlight: highlightId ?? undefined,
         });
         const noteId =
@@ -1679,7 +1703,46 @@ export const lawTextReaderScenario: TestScenario = {
         const noteListed = Boolean(
           noteId && JSON.stringify(noteList.data ?? null).includes(noteId),
         );
+        const noteAnchorListed = JSON.stringify(noteList.data ?? null).includes(
+          anchor,
+        );
 
+        const savedOfficeNote = await call("law_provision_note_save", {
+          p_tenant: tenant,
+          p_act: actId,
+          p_provision: provision.provision_id,
+          p_version: versionId,
+          p_body: "Selbsttest der gemeinsamen Büronotiz.",
+          p_paragraph: paragraphLabel ?? undefined,
+          p_paragraph_anchor: anchor,
+        });
+        const officeNoteId =
+          savedOfficeNote.data &&
+          typeof savedOfficeNote.data === "object" &&
+          !Array.isArray(savedOfficeNote.data) &&
+          typeof (savedOfficeNote.data as { id?: unknown }).id === "string"
+            ? (savedOfficeNote.data as { id: string }).id
+            : null;
+        const officeNoteList = await call("law_provision_notes_list", {
+          p_tenant: tenant,
+          p_act: actId,
+          p_provision: provision.provision_id,
+          p_version: versionId,
+        });
+        const officeNoteListed = Boolean(
+          officeNoteId &&
+            JSON.stringify(officeNoteList.data ?? null).includes(officeNoteId),
+        );
+        const officeNoteAnchorListed = JSON.stringify(
+          officeNoteList.data ?? null,
+        ).includes(anchor);
+
+        const deletedOfficeNote = officeNoteId
+          ? await call("law_provision_note_delete", {
+              p_tenant: tenant,
+              p_note: officeNoteId,
+            })
+          : null;
         const deletedNote = noteId
           ? await call("law_private_note_delete", { p_tenant: tenant, p_note: noteId })
           : null;
@@ -1696,20 +1759,34 @@ export const lawTextReaderScenario: TestScenario = {
           !highlightList.error &&
           Boolean(noteId) &&
           noteListed &&
+          highlightAnchorListed &&
+          noteAnchorListed &&
           !noteList.error &&
+          Boolean(officeNoteId) &&
+          officeNoteListed &&
+          officeNoteAnchorListed &&
+          !officeNoteList.error &&
+          deletedOfficeNote?.data === true &&
           deletedNote?.data === true &&
           deletedHighlight?.data === true;
         return {
           ok,
           message: ok
-            ? "Markierung und private Notiz wurden fassungsgebunden gespeichert, gelesen und wieder entfernt."
-            : "Markierung oder private Notiz liefert nicht den erwarteten Vertrag.",
+            ? "Markierung, private Notiz und gemeinsame Büronotiz wurden mit Absatz-Anker gespeichert, gelesen und wieder entfernt."
+            : "Markierung oder Notiz liefert nicht den erwarteten Absatz-Anker-Vertrag.",
           details: {
             highlightSaved: Boolean(highlightId),
             highlightListed: listed,
+            highlightAnchorListed,
             noteSaved: Boolean(noteId),
             noteListed,
-            cleanedUp: Boolean(deletedNote?.data && deletedHighlight?.data),
+            noteAnchorListed,
+            officeNoteSaved: Boolean(officeNoteId),
+            officeNoteListed,
+            officeNoteAnchorListed,
+            cleanedUp: Boolean(
+              deletedOfficeNote?.data && deletedNote?.data && deletedHighlight?.data,
+            ),
           },
         };
       },

@@ -49,8 +49,10 @@ Der Reiterzustand liegt in der URL:
 
 ## Absatz-Anker
 
-Absatz-Anker werden im Browser aus dem gespeicherten Label erzeugt, nicht in
-der Datenbank. Ein einfaches Label behält den bisherigen Anker, zum Beispiel
+Absatz-Anker werden im Browser aus dem gespeicherten Label erzeugt und von
+persönlichen Markierungen, privaten Notizen sowie gemeinsamen Büronotizen als
+exakter Anker gespeichert. Ältere Zeilen ohne Anker werden weiterhin aus dem
+Label abgeleitet. Ein einfaches Label behält den bisherigen Anker, zum Beispiel
 `#law-abs-2`. Wiederholte gleiche Labels derselben geöffneten Norm werden mit
 `~2`, `~3` usw. eindeutig fortgeschrieben; der erste Absatz bleibt unter
 `#law-abs-2` kompatibel. Unsichere Zeichen werden als sechsstellige

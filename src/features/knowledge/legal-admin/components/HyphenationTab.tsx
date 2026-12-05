@@ -28,6 +28,7 @@ import {
   getAdminHyphenationProvision,
   scanAdminHyphenation,
 } from "../api";
+import { useAdminCursorTrail } from "../hooks";
 import {
   HYPHENATION_ISSUES,
   HYPHENATION_ISSUE_LABELS,
@@ -35,12 +36,14 @@ import {
   hyphenationIssueLabel,
 } from "../logic";
 import type {
+  AdminCursor,
   AdminHyphenationFinding,
   AdminHyphenationHistoryRow,
   AdminHyphenationIssue,
   AdminHyphenationProvision,
   AdminHyphenationResult,
 } from "../types";
+import { PaginationControls } from "./PaginationControls";
 
 type Props = {
   onOpenVersion: (actId: string, versionId: string) => void;
@@ -59,7 +62,14 @@ export function HyphenationTab({ onOpenVersion }: Props) {
   const [history, setHistory] = useState<AdminHyphenationHistoryRow[]>([]);
   const [reason, setReason] = useState<AdminHyphenationIssue | "all">("all");
   const [includeUnpublished, setIncludeUnpublished] = useState(true);
-  const [offset, setOffset] = useState(0);
+  const scanTrail = useAdminCursorTrail();
+  const historyTrail = useAdminCursorTrail();
+  const resetScanTrail = scanTrail.reset;
+  const resetHistoryTrail = historyTrail.reset;
+  const [scanNext, setScanNext] = useState<AdminCursor | null>(null);
+  const [scanCap, setScanCap] = useState<number | null>(null);
+  const [historyNext, setHistoryNext] = useState<AdminCursor | null>(null);
+  const [historyCap, setHistoryCap] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,11 +83,13 @@ export function HyphenationTab({ onOpenVersion }: Props) {
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<AdminHyphenationResult | null>(null);
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (cursor: AdminCursor | null) => {
     setHistoryLoading(true);
     try {
-      const rows = await getAdminHyphenationHistory(PAGE_SIZE, 0);
-      setHistory(rows);
+      const page = await getAdminHyphenationHistory(PAGE_SIZE, cursor);
+      setHistory(page.items);
+      setHistoryNext(page.next_cursor);
+      setHistoryCap(page.limit_cap);
     } catch (historyError) {
       setError(historyError instanceof Error ? historyError.message : String(historyError));
     } finally {
@@ -86,18 +98,19 @@ export function HyphenationTab({ onOpenVersion }: Props) {
   }, []);
 
   const loadFindings = useCallback(
-    async (nextOffset: number) => {
+    async (cursor: AdminCursor | null) => {
       setLoading(true);
       setError(null);
       try {
-        const rows = await scanAdminHyphenation({
+        const page = await scanAdminHyphenation({
           reason: reason === "all" ? null : reason,
           limit: PAGE_SIZE,
-          offset: nextOffset,
+          cursor,
           includeUnpublished,
         });
-        setFindings(rows);
-        setOffset(nextOffset);
+        setFindings(page.items);
+        setScanNext(page.next_cursor);
+        setScanCap(page.limit_cap);
       } catch (scanError) {
         setError(scanError instanceof Error ? scanError.message : String(scanError));
       } finally {
@@ -108,12 +121,14 @@ export function HyphenationTab({ onOpenVersion }: Props) {
   );
 
   useEffect(() => {
-    void loadFindings(0);
-  }, [loadFindings]);
+    resetScanTrail();
+    void loadFindings(null);
+  }, [loadFindings, resetScanTrail]);
 
   useEffect(() => {
-    void loadHistory();
-  }, [loadHistory]);
+    resetHistoryTrail();
+    void loadHistory(null);
+  }, [loadHistory, resetHistoryTrail]);
 
   const openCorrection = async (finding: AdminHyphenationFinding) => {
     setOpenFinding(finding);
@@ -167,7 +182,10 @@ export function HyphenationTab({ onOpenVersion }: Props) {
           ? "Die veröffentlichte Fassung bleibt unverändert; die Korrektur wurde als neue, unveröffentlichte Fassung angelegt und muss erneut geprüft und veröffentlicht werden."
           : "Der Wortlaut der unveröffentlichten Fassung wurde berichtigt; die fachliche Prüfung ist zurückgesetzt.",
       );
-      await Promise.all([loadFindings(offset), loadHistory()]);
+      await Promise.all([
+        loadFindings(scanTrail.cursor),
+        loadHistory(historyTrail.cursor),
+      ]);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : String(saveError));
     } finally {
@@ -245,7 +263,13 @@ export function HyphenationTab({ onOpenVersion }: Props) {
               />
               Unveröffentlichte Fassungen einbeziehen
             </label>
-            <Button onClick={() => void loadFindings(0)} disabled={loading}>
+            <Button
+              onClick={() => {
+                scanTrail.reset();
+                void loadFindings(null);
+              }}
+              disabled={loading}
+            >
               {loading ? "Suche läuft …" : "Suchen"}
             </Button>
           </div>
@@ -304,25 +328,25 @@ export function HyphenationTab({ onOpenVersion }: Props) {
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={loading || offset === 0}
-              onClick={() => void loadFindings(Math.max(offset - PAGE_SIZE, 0))}
-            >
-              Zurück
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={loading || findings.length < PAGE_SIZE}
-              onClick={() => void loadFindings(offset + PAGE_SIZE)}
-            >
-              Weiter
-            </Button>
-            <span className="text-xs text-muted-foreground">Seite ab {offset + 1}</span>
-          </div>
+          <PaginationControls
+            loaded={findings.length}
+            limitCap={scanCap}
+            hasPrevious={scanTrail.canGoPrevious}
+            hasNext={Boolean(scanNext)}
+            onPrevious={() => {
+              const previous = scanTrail.previousCursor;
+              scanTrail.goPrevious();
+              void loadFindings(previous);
+            }}
+            onNext={() => {
+              if (scanNext) {
+                scanTrail.goNext(scanNext);
+                void loadFindings(scanNext);
+              }
+            }}
+            busy={loading}
+            label="Prüffälle"
+          />
         </CardContent>
       </Card>
 
@@ -358,6 +382,25 @@ export function HyphenationTab({ onOpenVersion }: Props) {
               ))}
             </ul>
           )}
+          <PaginationControls
+            loaded={history.length}
+            limitCap={historyCap}
+            hasPrevious={historyTrail.canGoPrevious}
+            hasNext={Boolean(historyNext)}
+            onPrevious={() => {
+              const previous = historyTrail.previousCursor;
+              historyTrail.goPrevious();
+              void loadHistory(previous);
+            }}
+            onNext={() => {
+              if (historyNext) {
+                historyTrail.goNext(historyNext);
+                void loadHistory(historyNext);
+              }
+            }}
+            busy={historyLoading}
+            label="Korrekturen"
+          />
         </CardContent>
       </Card>
 

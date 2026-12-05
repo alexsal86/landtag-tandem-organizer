@@ -293,6 +293,31 @@ export function lawKnowledgeAssignPayload(
 }
 
 /**
+ * Barrierefreier Name des Entfernen-Buttons eines Gesetzesbezugs. Mit
+ * eingebettetem Rechtsakt benennt dessen Titel den Bezug. Fehlt er, halten
+ * Normangabe und stabile Link-ID mehrere solche Bezüge unterscheidbar; die
+ * Link-ID ist der einzige Identitätsanker des Löschwegs.
+ */
+export function knowledgeLawLinkRemoveLabel({
+  legalActTitle,
+  provisionLabel,
+  linkId,
+}: {
+  legalActTitle?: string | null;
+  provisionLabel?: string | null;
+  linkId: string;
+}): string {
+  const act = (legalActTitle ?? "").trim();
+  if (act) return `Gesetzesbezug ${act} entfernen`;
+  const provision = (provisionLabel ?? "").trim();
+  const stableId = linkId.trim();
+  const reference = provision
+    ? `${provision} (Link ${stableId})`
+    : `Link ${stableId}`;
+  return `Gesetzesbezug ${reference} entfernen`;
+}
+
+/**
  * Sichtbarer Bezug eines Wissenseintrags: die konkrete Normfassung hat
  * Vorrang vor der dauerhaften Norm, Freitext bleibt der letzte Rückfall.
  */

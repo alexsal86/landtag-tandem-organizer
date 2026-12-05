@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAdminActs } from "../hooks";
+import { useAdminActs, useAdminCursorTrail } from "../hooks";
 import {
   formatAdminDate,
   jurisdictionLabel,
@@ -24,13 +24,13 @@ type Props = {
 export function ActsTab({ onOpenAct }: Props) {
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
-  const [offset, setOffset] = useState(0);
-  const acts = useAdminActs(query, offset, LIMIT);
+  const trail = useAdminCursorTrail();
+  const acts = useAdminActs(query, trail.cursor, LIMIT);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    trail.reset();
     setQuery(input.trim());
-    setOffset(0);
   };
 
   return (
@@ -40,7 +40,7 @@ export function ActsTab({ onOpenAct }: Props) {
           <CardTitle className="text-base">Rechtsvorschriften durchsuchen</CardTitle>
           <CardDescription>
             Titel, Kurzbezeichnung, Abkürzung oder kanonischer Schlüssel. Die Suche läuft
-            serverseitig und liefert höchstens {LIMIT} Treffer pro Seite.
+            serverseitig; die harte Seitengrenze meldet der Server als {"limit_cap"}.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -69,7 +69,7 @@ export function ActsTab({ onOpenAct }: Props) {
                 onClick={() => {
                   setInput("");
                   setQuery("");
-                  setOffset(0);
+                  trail.reset();
                 }}
               >
                 Zurücksetzen
@@ -85,7 +85,7 @@ export function ActsTab({ onOpenAct }: Props) {
             <Skeleton key={index} className="h-32 w-full" />
           ))}
         </div>
-      ) : acts.isError || !acts.data ? (
+      ) : acts.isError ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -102,7 +102,7 @@ export function ActsTab({ onOpenAct }: Props) {
             </Button>
           </CardContent>
         </Card>
-      ) : acts.data.items.length === 0 ? (
+      ) : acts.items.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
             Keine Rechtsvorschrift gefunden.
@@ -111,7 +111,7 @@ export function ActsTab({ onOpenAct }: Props) {
       ) : (
         <>
           <ul className="space-y-3">
-            {acts.data.items.map((act) => (
+            {acts.items.map((act) => (
               <li key={act.id}>
                 <Card>
                   <CardHeader className="pb-3">
@@ -175,10 +175,16 @@ export function ActsTab({ onOpenAct }: Props) {
             ))}
           </ul>
           <PaginationControls
-            total={acts.data.total}
-            limit={acts.data.limit}
-            offset={acts.data.offset}
-            onChange={setOffset}
+            loaded={acts.items.length}
+            total={acts.total}
+            limitCap={acts.limitCap}
+            hasPrevious={trail.canGoPrevious}
+            hasNext={Boolean(acts.nextCursor)}
+            onPrevious={trail.goPrevious}
+            onNext={() => {
+              if (acts.nextCursor) trail.goNext(acts.nextCursor);
+            }}
+            busy={acts.isFetching}
             label="Rechtsvorschriften"
           />
         </>

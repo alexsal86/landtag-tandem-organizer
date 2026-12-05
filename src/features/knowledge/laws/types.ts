@@ -127,6 +127,8 @@ export interface LawProvisionNote {
   provision_id: string;
   version_id: string | null;
   paragraph_label: string | null;
+  /** Exakter Absatz-Anker; alt ohne Anker. */
+  paragraph_anchor: string | null;
   question_id: string | null;
   body: string;
   revision: number;
@@ -150,6 +152,8 @@ export interface LawProvisionNoteSaveInput {
   versionId: string | null;
   questionId: string | null;
   paragraphLabel?: string | null;
+  /** Exakter Absatz-Anker aus der Textauswahl. */
+  paragraphAnchor?: string | null;
   body: string;
   expectedRevision: number | null;
 }
@@ -164,6 +168,8 @@ export interface LawTextHighlight {
   context_before: string;
   context_after: string;
   paragraph_label: string | null;
+  /** Exakter Absatz-Anker; alt ohne Anker. */
+  paragraph_anchor: string | null;
   version_id: string;
   version_label: string | null;
   version_valid_from: string | null;
@@ -182,6 +188,8 @@ export interface LawPrivateNote {
   body: string;
   revision: number;
   paragraph_label: string | null;
+  /** Exakter Absatz-Anker; alt ohne Anker. */
+  paragraph_anchor: string | null;
   version_id: string | null;
   version_label: string | null;
   is_other_version: boolean;

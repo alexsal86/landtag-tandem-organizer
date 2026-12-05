@@ -19,13 +19,14 @@ import {
 /**
  * Notiz aus einer Textauswahl. Private Notizen bleiben beim eigenen Konto,
  * gemeinsame Notizen gehen an das Büro, dürfen nur mit Schreibrecht angelegt
- * werden und tragen denselben Absatzbezug wie die Auswahl.
+ * werden und tragen denselben exakten Absatz-Anker wie die Auswahl.
  */
 export function LawSelectionNoteDialog({
   lawId,
   provisionId,
   versionId,
   paragraphLabel,
+  paragraphAnchor,
   quote,
   provisionReference,
   canWriteShared,
@@ -36,6 +37,8 @@ export function LawSelectionNoteDialog({
   provisionId: string;
   versionId: string;
   paragraphLabel: string | null;
+  /** Exakter Absatz-Anker der Auswahl; private Notizen speichern ihn mit. */
+  paragraphAnchor: string | null;
   quote: string;
   provisionReference: string;
   canWriteShared: boolean;
@@ -69,6 +72,7 @@ export function LawSelectionNoteDialog({
             versionId,
             questionId: null,
             paragraphLabel,
+            paragraphAnchor,
             body,
             expectedRevision: null,
           },
@@ -82,6 +86,7 @@ export function LawSelectionNoteDialog({
           body,
           versionId,
           paragraphLabel,
+          paragraphAnchor,
         });
         notify.success("Private Notiz gespeichert");
         onCreated?.("Private Notiz zur Norm gespeichert.");

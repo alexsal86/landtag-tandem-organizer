@@ -102,27 +102,27 @@ await seedProvision(
 
 // A. Scan
 await actor(alice);
-const issues = (
-  await read(
-    `SELECT DISTINCT issue FROM public.legal_corpus_hyphenation_scan(200, 0, true, NULL)
-     WHERE version_id = $1`,
-    [version.id],
-  )
-).map((row) => row.issue);
+const scan = (
+  await read(`SELECT public.legal_corpus_hyphenation_scan(200, true, NULL, NULL) AS page`)
+)[0].page;
+assert.equal(scan.limit_cap, 200);
+const issues = scan.items
+  .filter((row) => row.version_id === version.id)
+  .map((row) => row.issue);
 for (const issue of Object.keys(defects)) {
   assert.ok(issues.includes(issue), `Scan fehlt ${issue}`);
 }
-const filtered = await read(
-  `SELECT issue FROM public.legal_corpus_hyphenation_scan(200, 0, true, 'hyphenation_split_word')
-   WHERE version_id = $1`,
-  [version.id],
-);
+const filteredPage = (
+  await read(
+    `SELECT public.legal_corpus_hyphenation_scan(200, true, 'hyphenation_split_word', NULL) AS page`,
+  )
+)[0].page;
+const filtered = filteredPage.items.filter((row) => row.version_id === version.id);
 assert.deepEqual(filtered.map((row) => row.issue), ['hyphenation_split_word']);
-const unpublishedOff = await read(
-  `SELECT 1 FROM public.legal_corpus_hyphenation_scan(200, 0, false, NULL)
-   WHERE version_id = $1`,
-  [version.id],
-);
+const publishedOnly = (
+  await read(`SELECT public.legal_corpus_hyphenation_scan(200, false, NULL, NULL) AS page`)
+)[0].page;
+const unpublishedOff = publishedOnly.items.filter((row) => row.version_id === version.id);
 assert.equal(unpublishedOff.length, 0, 'Unveröffentlichte Fassung darf nicht erscheinen');
 
 // B. Korrektur in place
@@ -226,13 +226,16 @@ const reports = await read(
 assert.equal(reports.length, 2);
 assert.equal(reports[1].correction_version_id, publishedResult.correction_version_id);
 assert.equal(reports[1].note, 'PGlite: veröffentlichte Fassung');
-const history = await read(`SELECT report_id FROM public.legal_corpus_hyphenation_history(50, 0)`);
-assert.ok(history.length >= 2);
+const historyPage = (
+  await read(`SELECT public.legal_corpus_hyphenation_history(50, NULL) AS page`)
+)[0].page;
+assert.equal(historyPage.limit_cap, 200);
+assert.ok(historyPage.items.length >= 2);
 
 // E. Reguläre Nutzer
 await actor(bob);
 await rejectsWith(
-  read(`SELECT * FROM public.legal_corpus_hyphenation_scan(10, 0, true, NULL)`),
+  read(`SELECT public.legal_corpus_hyphenation_scan(10, true, NULL, NULL)`),
   '42501',
   'Scan ohne Superadmin',
 );
