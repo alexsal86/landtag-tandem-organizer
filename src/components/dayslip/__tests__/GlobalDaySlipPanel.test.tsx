@@ -66,7 +66,8 @@ describe("Tageszettel panel", () => {
     await switchToFlatList();
 
     // Drei Vortage genügen: Die Frage steht, bevor eine weitere Übernahme passiert.
-    expect(screen.getByText(/abgeleitet aus Vortagen seit/)).toBeInTheDocument();
+    // Der Hinweis hängt am geladenen Tageszettel, deshalb warten wir auf ihn.
+    expect(await screen.findByText(/abgeleitet aus Vortagen seit/)).toBeInTheDocument();
     // Eine verknüpfte Zeile trägt Quellpfeil und abgeleitetes Alterszeichen nebeneinander.
     fireEvent(window, new CustomEvent(DAY_SLIP_APPEND_EVENT, { detail: {
       text, source: { type: "task", id: "task-1" },

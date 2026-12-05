@@ -464,8 +464,13 @@ export function useDaySlipStore(userId: string, tenantId: string, options?: DayS
         const day = prev[todayKey] ?? emptyDay();
         if (day.nodes === nodes && day.html === html) return prev;
         const ids = new Set(extractLinesFromHtml(html).map(line => line.id));
+        // Nur wirklich neue Zeilen erhalten einen Anlege-Zeitstempel. Ein geladener
+        // Zettel ohne Stempel darf beim ersten Serialisieren nicht so aussehen, als
+        // wären alle seine Zeilen heute angelegt worden: Das Alter aus Vortagen
+        // würde sonst beim bloßen Öffnen verschwinden.
+        const previousIds = new Set(extractLinesFromHtml(day.html).map(line => line.id));
         const lineTimestamps = { ...day.lineTimestamps };
-        ids.forEach(id => { lineTimestamps[id] ??= { addedAt: new Date().toISOString() }; });
+        ids.forEach(id => { if (!previousIds.has(id)) lineTimestamps[id] ??= { addedAt: new Date().toISOString() }; });
         const sources = Object.fromEntries(Object.entries({ ...day.sources, ...linked }).filter(([id]) => ids.has(id)));
         // html is the record of checked lines, so a reloaded sheet keeps its state even without the mirror list.
         const doneInHtml = new DOMParser().parseFromString(html, "text/html").querySelectorAll('p[data-done="true"]');
