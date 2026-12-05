@@ -14,7 +14,7 @@ import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
 import { notify } from "@/lib/notify";
 import {
-  DECISION_RECOMMENDATION_BUTTON_CLASS,
+  getDecisionButtonClasses,
   getDecisionButtonStyle,
   getDecisionRecommendationStyle,
 } from "./recommendationStyle";
@@ -387,11 +387,11 @@ export const TaskDecisionResponse = ({
     const isSelected = selectedResponseKey === option.key;
 
     const recommendationStyle = getDecisionButtonStyle(option);
-    const baseButtonClasses = recommendationStyle
-      ? DECISION_RECOMMENDATION_BUTTON_CLASS
-      : isSelected
+    const styledButtonClasses = getDecisionButtonClasses(option);
+    const baseButtonClasses = styledButtonClasses
+      ?? (isSelected
         ? `${solidColorClasses} border`
-        : `${colorClasses.textClass} ${colorClasses.borderClass} hover:${colorClasses.bgClass}`;
+        : `${colorClasses.textClass} ${colorClasses.borderClass} hover:${colorClasses.bgClass}`);
 
     const button = option.requires_comment ? (
       <Dialog key={option.key} open={isQuestionDialogOpen} onOpenChange={setIsQuestionDialogOpen}>
@@ -481,14 +481,15 @@ export const TaskDecisionResponse = ({
     const opt = responseOptions[0];
     const colorClasses = getColorClasses(opt.color);
     const approvalStyle = getDecisionButtonStyle(opt);
+    const styledButtonClasses = getDecisionButtonClasses(opt);
     return (
       <div className="space-y-2">
         <Button
           onClick={() => handleResponse(opt.key)}
           disabled={isLoading}
           style={approvalStyle}
-          className={approvalStyle
-            ? `w-full ${DECISION_RECOMMENDATION_BUTTON_CLASS}`
+          className={styledButtonClasses
+            ? `w-full ${styledButtonClasses}`
             : `w-full ${colorClasses.bgClass} hover:opacity-90 text-white`}
         >
           {decisionOptionIcon(opt.icon)}

@@ -7,8 +7,13 @@ type RecommendationStyle = CSSProperties & {
   "--recommendation-border": string;
 };
 
-/** Gemeinsame Hervorhebung für Zustimmungsbuttons; entspricht der Zusage-Farbe
- * der empfohlenen Entscheidung auf dem Abgeordneten-Dashboard. */
+/** Zusage-Farbe der empfohlenen Entscheidung – ohne Ring, damit nur eine
+ * tatsächlich empfohlene Antwort den Ring trägt. */
+export const DECISION_APPROVAL_BUTTON_CLASS =
+  "border-(--recommendation-border) bg-(--recommendation-background) text-(color:--recommendation-text) hover:bg-(--recommendation-background) hover:text-(color:--recommendation-text) focus-visible:ring-2 focus-visible:ring-(--recommendation-border)";
+
+/** Ring nur für die ausdrücklich empfohlene Antwort, unabhängig von ihrem
+ * Beschlusswert. */
 export const DECISION_RECOMMENDATION_BUTTON_CLASS =
   "border-(--recommendation-border) text-(color:--recommendation-text) ring-4 ring-(--recommendation-background) hover:bg-(--recommendation-background) hover:text-(color:--recommendation-text) focus-visible:ring-2 focus-visible:ring-(--recommendation-border)";
 
@@ -41,6 +46,10 @@ export function getDecisionRecommendationStyle(color?: string): RecommendationSt
 
 type DecisionButtonOption = Pick<ResponseOption, "key" | "color" | "outcome" | "recommended">;
 
+export function isAcceptingDecisionOption(option?: DecisionButtonOption | null): boolean {
+  return !!option && inferOptionOutcome(option.key, option) === "accept";
+}
+
 /**
  * Zustimmende Optionen tragen überall dieselbe grüne Zusage-Farbe wie die
  * empfohlene Entscheidung auf dem Dashboard. Eine ausdrücklich empfohlene
@@ -48,7 +57,19 @@ type DecisionButtonOption = Pick<ResponseOption, "key" | "color" | "outcome" | "
  */
 export function getDecisionButtonStyle(option?: DecisionButtonOption | null): RecommendationStyle | undefined {
   if (!option) return undefined;
-  if (inferOptionOutcome(option.key, option) === "accept") return greenRecommendation;
+  if (isAcceptingDecisionOption(option)) return greenRecommendation;
   if (option.recommended) return getDecisionRecommendationStyle(option.color);
   return undefined;
+}
+
+/** Der Ring gehört ausschließlich zur empfohlenen Antwort; zustimmende Buttons
+ * ohne Empfehlung tragen nur Schrift-, Border- und Hintergrundfarbe. */
+export function getDecisionButtonClasses(option?: DecisionButtonOption | null): string | undefined {
+  if (!option) return undefined;
+  if (option.recommended) {
+    return isAcceptingDecisionOption(option)
+      ? `${DECISION_APPROVAL_BUTTON_CLASS} ring-4 ring-(--recommendation-background)`
+      : DECISION_RECOMMENDATION_BUTTON_CLASS;
+  }
+  return isAcceptingDecisionOption(option) ? DECISION_APPROVAL_BUTTON_CLASS : undefined;
 }
