@@ -10,7 +10,8 @@ import { extractLinesFromHtml, type DaySlipDayData, type DaySlipStore } from "./
  *
  * Bestände von vor dem Zähler kennen kein `carryCount`. Für sie wird das Alter
  * beim Öffnen aus den geladenen Vortagen abgeleitet: gleicher Zeilentext an
- * früheren Tagen, bestätigt durch die `carriedTo`-Kette. Die Ableitung wird
+ * früheren Tagen, ergänzt durch die `carriedTo`-Kette. Neue Zeilen und Zeilen
+ * mit gespeichertem Zähler erben dabei kein Alter von anderen Zeilen. Die Ableitung wird
  * getrennt von einem gespeicherten Zähler ausgewiesen (`derived`, `sinceDayKey`).
  */
 
@@ -91,12 +92,12 @@ function indexPriorDays(store: DaySlipStore, dayKey: string): PriorDayIndex {
 /**
  * Ergänzt die Tage über die `carriedTo`-Kette, wenn der Text unterwegs geändert
  * wurde: Ein Vortag gehört dazu, wenn seine Zeile auf einen bereits erkannten Tag
- * oder auf den geöffneten Tag selbst übernommen wurde. Die Kette läuft über die
+ * übernommen wurde. Die Kette läuft über die
  * einmal aufgebaute Zielindizierung, nicht über alle Zeilen aller Vortage.
  */
-function chainDays(index: PriorDayIndex, dayKey: string, seed: string[]): Set<string> {
+function chainDays(index: PriorDayIndex, seed: string[]): Set<string> {
   const known = new Set(seed);
-  const queue = [...seed, dayKey];
+  const queue = [...seed];
   for (const target of queue) {
     for (const source of index.sourcesByTarget.get(target) ?? []) {
       if (known.has(source)) continue;
@@ -119,16 +120,19 @@ export function carryAgesForDay(store: DaySlipStore, dayKey: string): Record<str
   const ages: Record<string, CarryAge> = {};
   for (const line of extractLinesFromHtml(day.html)) {
     const stored = carriedTimes(day, line.id);
-    const seed = index.daysByText.get(lineTextKey(line.text)) ?? [];
-    const days = chainDays(index, dayKey, seed);
+    // Eine neu angelegte Zeile hat eine eigene Identität. Gleicher Text auf
+    // alten Zetteln oder die Übernahme einer anderen Zeile am selben Tag sind
+    // kein Beleg dafür, dass diese Zeile mitgenommen wurde.
+    const addedToday = day.lineTimestamps?.[line.id]?.addedAt.startsWith(dayKey) ?? false;
+    const seed = stored > 0 || addedToday ? [] : index.daysByText.get(lineTextKey(line.text)) ?? [];
+    const days = seed.length ? chainDays(index, seed) : new Set<string>();
     const derivedCount = days.size;
     const count = Math.max(stored, derivedCount);
     if (count === 0) continue;
     const sinceDayKey = [...days].sort()[0];
     // Ein Vortag mit ausdrücklichem carriedTo auf einen erkannten Tag oder auf
     // heute bestätigt die Kette, auch wenn sein Text unterwegs geändert wurde.
-    const carriedTo = index.sourcesByTarget.has(dayKey)
-      || [...days].some(candidate => index.sourcesByTarget.has(candidate));
+    const carriedTo = [...days].some(candidate => index.sourcesByTarget.has(candidate));
     ages[line.id] = {
       count,
       derived: derivedCount > stored,
