@@ -18,6 +18,8 @@ interface ProfileData {
   display_name: string;
   bio: string;
   avatar_url: string;
+  office_phone: string;
+  mobile_phone: string;
 }
 
 export function EditProfile() {
@@ -29,6 +31,8 @@ export function EditProfile() {
     display_name: "",
     bio: "",
     avatar_url: "",
+    office_phone: "",
+    mobile_phone: "",
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -50,7 +54,7 @@ export function EditProfile() {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('display_name, bio, avatar_url')
+        .select('display_name, bio, avatar_url, office_phone, mobile_phone')
         .eq('user_id', user!.id)
         .maybeSingle();
 
@@ -61,6 +65,8 @@ export function EditProfile() {
           display_name: data.display_name || "",
           bio: data.bio || "",
           avatar_url: data.avatar_url || "",
+          office_phone: data.office_phone || "",
+          mobile_phone: data.mobile_phone || "",
         });
       }
     } catch (error) {
@@ -209,6 +215,8 @@ export function EditProfile() {
             display_name: formData.display_name || null,
             bio: formData.bio || null,
             avatar_url: formData.avatar_url || null,
+            office_phone: formData.office_phone.trim() || null,
+            mobile_phone: formData.mobile_phone.trim() || null,
           })
           .eq('user_id', user.id);
         error = updateError;
@@ -221,6 +229,8 @@ export function EditProfile() {
             display_name: formData.display_name || null,
             bio: formData.bio || null,
             avatar_url: formData.avatar_url || null,
+            office_phone: formData.office_phone.trim() || null,
+            mobile_phone: formData.mobile_phone.trim() || null,
             tenant_id: currentTenant?.id || 'default-tenant-id'
           }]);
         error = insertError;
@@ -383,6 +393,18 @@ export function EditProfile() {
                     </p>
                   </div>
                   
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="office_phone">Büronummer</Label>
+                      <Input id="office_phone" type="tel" autoComplete="tel-national" placeholder="0711 2063-0" value={formData.office_phone} onChange={(e) => handleInputChange("office_phone", e.target.value)} />
+                    </div>
+                    <div>
+                      <Label htmlFor="mobile_phone">Mobilnummer</Label>
+                      <Input id="mobile_phone" type="tel" autoComplete="tel" placeholder="0170 1234567" value={formData.mobile_phone} onChange={(e) => handleInputChange("mobile_phone", e.target.value)} />
+                    </div>
+                    <p className="text-sm text-muted-foreground sm:col-span-2">Beide Nummern sieht dein Büro unter „Team“.</p>
+                  </div>
+
                   <div>
                     <Label htmlFor="bio">Über mich</Label>
                     <Textarea

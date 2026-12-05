@@ -57,6 +57,12 @@ export function TeamMemberRow({ member, onOpenEmployeeArea, dataIssues }: TeamMe
             <span aria-hidden="true">{reachability.emoji}</span> {presence ? reachability.label : "Nicht angemeldet"}
             {presence?.status?.custom_message ? ` · ${presence.status.custom_message}` : ""}
           </p>
+          {(member.officePhone || member.mobilePhone) && (
+            <p className="flex flex-wrap gap-x-3 text-xs">
+              {member.officePhone && <a className="text-primary hover:underline" href={`tel:${member.officePhone.replace(/[^\d+]/g, "")}`}>Büro {member.officePhone}</a>}
+              {member.mobilePhone && <a className="text-primary hover:underline" href={`tel:${member.mobilePhone.replace(/[^\d+]/g, "")}`}>Mobil {member.mobilePhone}</a>}
+            </p>
+          )}
         </div>
       </div>
       <div className="space-y-1 text-sm">

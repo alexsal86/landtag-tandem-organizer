@@ -18451,6 +18451,8 @@ export type Database = {
           id: string
           matrix_homeserver_url: string | null
           matrix_user_id: string | null
+          mobile_phone: string | null
+          office_phone: string | null
           tenant_id: string
           updated_at: string
           user_id: string
@@ -18468,6 +18470,8 @@ export type Database = {
           id?: string
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
+          mobile_phone?: string | null
+          office_phone?: string | null
           tenant_id: string
           updated_at?: string
           user_id: string
@@ -18484,6 +18488,8 @@ export type Database = {
           id?: string
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
+          mobile_phone?: string | null
+          office_phone?: string | null
           tenant_id?: string
           updated_at?: string
           user_id?: string
