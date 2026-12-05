@@ -3312,7 +3312,11 @@
             },
             {
               "id": "admin-access",
-              "label": "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht"
+              "label": "Verwaltungszugriff: Dateiprüfung und Bestätigungspflicht"
+            },
+            {
+              "id": "admin-access-rpc",
+              "label": "Verwaltungs-RPC liefert Kennzahlen nur an Superadmins"
             },
             {
               "id": "import-preview-analysis",

@@ -192,6 +192,9 @@ export const lawTextReaderScenario: TestScenario = {
       label: "Reader: URL, Hierarchie, Suche und Fassungsauswahl",
       kind: "logic",
       run: async () => {
+        // readLawTextUrl übernimmt nur echte UUIDs; eine sprechende Fassungs-ID
+        // wird stillschweigend verworfen und wäre hier kein gültiger Testfall.
+        const versionId = "8d2f4b6a-1c3e-4a5b-9f60-7a1b2c3d4e5f";
         const first = syntheticProvision({});
         const child = syntheticProvision({
           id: "pv-2",
@@ -199,12 +202,13 @@ export const lawTextReaderScenario: TestScenario = {
           parent_provision_id: "prov-1",
           label: "§ 2",
           canonical_key: "de-bw/synthetic/paragraph-2",
+          text_content: "Synthetischer Wortlaut zur Schulpflicht.",
           sort_order: 1,
         });
         const tree = buildLawTextTree([child, first]);
         const onlyPublished = [
           {
-            id: "version-1",
+            id: versionId,
             act_id: "act-1",
             version_label: "Gesamtausgabe 2026",
             status: "in_force",
@@ -217,7 +221,7 @@ export const lawTextReaderScenario: TestScenario = {
           },
         ] as LegalActVersionSummary[];
         const url = lawTextPath("law-1", {
-          versionId: "version-1",
+          versionId,
           normKey: first.canonical_key,
         });
         const parsed = readLawTextUrl(
@@ -228,10 +232,10 @@ export const lawTextReaderScenario: TestScenario = {
           defaultLawTextProvision(tree)?.canonical_key === first.canonical_key,
           searchLawTextProvisions([first, child], "Schulrecht").length === 1,
           searchLawTextProvisions([first, child], "kein-treffer").length === 0,
-          parsed.versionId === "version-1",
+          parsed.versionId === versionId,
           parsed.normKey === first.canonical_key,
           url.includes("reiter=gesetzestext"),
-          defaultLawTextVersion(onlyPublished, "2026-06-01")?.id === "version-1",
+          defaultLawTextVersion(onlyPublished, "2026-06-01")?.id === versionId,
           isLawTextVersionCurrent(onlyPublished[0], "2026-06-01"),
           legalVersionKindLabel("consolidated") === "Konsolidierte Lesefassung",
           legalCompletenessLabel("partial") === "Unvollständig",

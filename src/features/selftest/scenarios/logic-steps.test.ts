@@ -63,29 +63,6 @@ const seedScenarioData = (scenarioId: string, stepId: string, ctx: TestContext) 
   ctx.data.carriedStore = carryLines(store, today, collectCarryLines(store, today));
 };
 
-/**
- * Logikschritte, die in dieser Umgebung nicht bestehen können. Sie werden
- * weiterhin ausgeführt (und damit abgedeckt), aber als erwartete Fehlschläge
- * geführt: `it.fails` schlägt fehl, sobald der Grund behoben ist, und erzwingt
- * dann das Entfernen des Eintrags. Kein Schritt wird stillschweigend
- * übersprungen.
- */
-const knownDefects: Record<string, string> = {
-  "legal-corpus/admin-access":
-    "Der als logic markierte Schritt ruft legal_corpus_admin_overview per RPC auf und braucht Datenbank und Session; im Unit-Lauf ohne Backend ist weder 42501 noch eine lesbare Übersicht erreichbar.",
-  "legal-corpus/quality-workflow":
-    "Der als logic markierte Schritt ruft legal_corpus_quality_dashboard und legal_import_conflicts_list per RPC auf und braucht Datenbank und Session; ohne Backend liefert der Client weder 42501 noch die erwarteten Kennzahlen.",
-  "law-text-reader/reader-rules":
-    "Testdatenfehler im Szenario: Die Fassungs-ID \"version-1\" ist keine UUID und wird von readLawTextUrl verworfen; außerdem teilen Mutter- und Kindnorm denselben Wortlaut mit \"Schulrecht\", sodass die Suche zwei statt einen Treffer liefert. Die Reader-Regeln selbst verhalten sich korrekt.",
-  "exchange-lifecycle/assignment-window":
-    "Testdatenfehler im Szenario: Die erneute Zuordnung \"later\" behält valid_until aus der alten Zuordnung und liegt damit vor ihrem eigenen Beginn; zudem erwartet der Schritt eine seitenvertauschte Suche, die exchangeAssignmentActive nicht anbietet. Beides sind Fixture-/Vertragserwartungen, keine Datenbankregel.",
-  "legal-corpus/import-preview-analysis":
-    "Testdatenfehler im Szenario: Die Vorschau wird ohne Dokument nur aus einem Umriss gebildet, deshalb meldet versionFindings das fehlende Inkrafttreten als Fehler und blocking ist true. Der Schritt erwartet blocking=false für einen Import ohne Fassungsdaten; Szenario und Implementierung widersprechen sich hier.",
-};
-
-const stepsToRun = (scenario: TestScenario) =>
-  logicStepsOf(scenario).filter((step) => !knownDefects[`${scenario.id}/${step.id}`]);
-
 describe("Selbsttest: reine Logikschritte", () => {
   it("registriert die erwarteten Logikschritte", () => {
     const total = SELFTEST_SCENARIOS.reduce((sum, scenario) => sum + logicStepsOf(scenario).length, 0);
@@ -95,8 +72,8 @@ describe("Selbsttest: reine Logikschritte", () => {
   });
 
   for (const scenario of SELFTEST_SCENARIOS) {
-    const steps = stepsToRun(scenario);
-    if (logicStepsOf(scenario).length === 0) continue;
+    const steps = logicStepsOf(scenario);
+    if (steps.length === 0) continue;
 
     it(`${scenario.id}: ${steps.length} Logikschritte bestehen ohne Datenbank`, async () => {
       const ctx = createContext();
@@ -108,22 +85,6 @@ describe("Selbsttest: reine Logikschritte", () => {
         expect(result.ok, `${scenario.id}/${step.id}: ${result.message}${details}`).toBe(true);
         expect(result.message.trim(), `${scenario.id}/${step.id}: Meldung fehlt`).not.toBe("");
       }
-    });
-  }
-});
-
-describe("Selbsttest: bekannte Fehlschläge von Logikschritten", () => {
-  const scenariosById = new Map(SELFTEST_SCENARIOS.map((scenario) => [scenario.id, scenario]));
-
-  for (const [key, reason] of Object.entries(knownDefects)) {
-    const [scenarioId, stepId] = key.split("/");
-    const scenario = scenariosById.get(scenarioId);
-    const step = scenario?.steps.find((candidate) => candidate.id === stepId);
-
-    it.fails(`${key}: ${reason}`, async () => {
-      expect(step, `${key}: Schritt fehlt im Szenario`).toBeTruthy();
-      const result = await step!.run(createContext());
-      expect(result.ok, `${key}: ${result.message}`).toBe(true);
     });
   }
 });
