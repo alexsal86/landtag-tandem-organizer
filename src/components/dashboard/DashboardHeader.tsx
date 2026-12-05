@@ -87,16 +87,16 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
           <DashboardDaySummary />
         </div>
       </div>
-      <div className="w-full min-w-0 max-w-xs space-y-4 lg:justify-self-end">
+      <div className="w-full min-w-0 max-w-xs space-y-2 lg:justify-self-end">
       {weatherItems.length > 0 && (
-        <div className="flex items-center justify-start gap-3 overflow-x-auto whitespace-nowrap">
+        <div className="flex items-center justify-start gap-2 overflow-x-auto whitespace-nowrap">
         {weatherItems.map((item) => (
-          <div key={item.city} className="flex shrink-0 items-center gap-1.5 text-body">
+          <div key={item.city} className="flex shrink-0 items-center gap-2 text-body">
             {(() => {
               const Icon = getWeatherLucideIcon(item.icon);
               return <Icon className={`h-4 w-4 shrink-0 ${Icon === Sun ? "text-[rgb(188,152,84)]" : "text-muted-foreground"}`} />;
             })()}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <p className="text-body text-muted-foreground">{item.city}</p>
               <p className="text-body text-medium">{Math.round(item.temp)}°C</p>
             </div>
