@@ -1,6 +1,53 @@
 # Architektur für Fraktion und Abgeordnetenbüros
 
-**Stand** 3. Dezember 2026 · **Repository-Basis** eda4b57d295f08e9ed0c6a6b4945205f293be63b
+**Stand** 5. Dezember 2026 · **Repository-Basis** eda4b57d295f08e9ed0c6a6b4945205f293be63b
+
+## Vereinfachtes Integrationsmodell (verbindlich ab 5. Dezember 2026)
+
+Dieser Abschnitt ersetzt den bisherigen Zielvertrag für die Fraktion-Büro-Zusammenarbeit.
+Ziel ist keine eigenständige parlamentarische Managementsoftware, sondern die
+unkomplizierte gemeinsame Nutzung der vorhandenen Aufgaben-, Entscheidungs-,
+Kommentar-, Benachrichtigungs- und Meine-Arbeit-Funktionen. Es gelten genau zwei
+Arbeitsabläufe:
+
+1. **Entscheidung mit Abgeordneten.** Ein parlamentarischer Berater erstellt eine
+   normale Entscheidung im Fraktionsmandanten, wählt Abgeordnete als Teilnehmer und
+   fügt bei Bedarf einen Entwurf bei. Die Abgeordneten sehen die Entscheidung unter
+   *Meine Arbeit*, antworten mit Ja, Nein oder Enthaltung, und der Berater sieht
+   Antworten und Ergebnis in der bestehenden Entscheidungsübersicht.
+2. **Aufgabe vom Büro an den Berater.** Ein Abgeordnetenbüro erstellt eine normale
+   Aufgabe und weist sie einem parlamentarischen Berater der zugeordneten Fraktion zu.
+   Der Berater sieht die Aufgabe unter *Meine Arbeit*, bearbeitet sie, ergänzt seine
+   Antwort und gibt sie an das Büro zurück. Das Büro sieht jederzeit den normalen
+   Bearbeitungsstatus.
+
+Grundlagen und Grenzen:
+
+- Verwendet werden ausschließlich die vorhandenen Fachfunktionen. Die
+  Aufgaben-Stafette wird nur für die Rückgabe der Aufgabe genutzt.
+- Zugriff entsteht ausschließlich durch die ausdrückliche Zuordnung am Objekt:
+  Teilnahme an der Entscheidung bzw. Zeile in `task_assignees`. Nicht zugewiesene
+  interne Büro- und Fraktionsdaten bleiben geschützt.
+- Fraktion und Büro verbindet allein eine aktive, zeitlich gültige
+  `fraktion_buero_links`-Zuordnung (`private.active_link_between`).
+- Der aktive Mandant wird nicht gewechselt: Jede Anfrage trägt den Mandanten des
+  Objekts (`x-tenant-id`, `DecisionRequestContext`); die Fraktionsteilnahme der
+  Abgeordneten folgt aus der abgeleiteten Mitgliedschaft, die Aufgabenfreigabe aus
+  `public.task_linked_access` und `list_task_assignees`.
+- Empfängerauswahl: eigene aktive Mitglieder sowie – aus einem Büro – die
+  parlamentarischen Berater der zugeordneten Fraktion bzw. – aus der Fraktion – die
+  Abgeordneten der zugeordneten Büros.
+- Nicht mehr benötigt und deshalb nicht weiter ausgebaut (Bestand und Daten bleiben
+  erhalten): Austauschpakete (`fraktion_exchange_*`), die Berater-Werkbank als
+  eigener Fraktionsvorgang, Kollaborationsbestätigungen (`tenant_collaborations`),
+  Fraktions-Fachvermerke, Arbeitskreise, Beschlussregister und zusätzliche
+  Freigabeketten. Die Abschnitte 2–7 dieses Dokuments bleiben als Bestandsaufnahme
+  und Sicherheitsinventar gültig; ihre Zielaussagen zu diesen Modulen sind nicht mehr
+  verbindlich.
+- Abnahme der beiden Arbeitsabläufe: getrennte Konten, ein Büro mit Abgeordnetem und
+  ein Fraktionsberater, gemeinsame Zuordnung; Prüfung von Anlage, Empfängerauswahl,
+  Antwort, Rückgabe, Sichtbarkeit des Status und Sperre nach Zuordnungsende.
+  Datenbanktest: `npm run test:fraktion-shared-workflows:db`.
 
 Das Zielmodell ist verbindlich für die Umsetzung. Eine Installation betreibt null oder eine Fraktion und beliebig viele eigenständige Abgeordnetenbüros. Fraktion und Büros sind gleichrangige Mandanten mit eigenen Daten, Mitgliedschaften und Berechtigungen. Eine Person kann mit demselben Konto in mehreren Mandanten mitarbeiten. Jede fachliche Berechtigung auf Mandantendaten entsteht durch eine ausdrückliche Mitgliedschaft im betreffenden Mandanten und eine dort erlaubte Aktion. Mandantenübergreifend werden ausschließlich freigegebene, versionierte Datenpakete ausgetauscht.
 

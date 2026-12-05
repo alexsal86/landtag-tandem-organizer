@@ -8,8 +8,14 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **0**
+- Review-Hinweise: **3**
+- Nicht zugeordnete Objekte: **14**, davon ohne Ausnahme: **3**
+
+### Review-Hinweise
+
+- Prüfkandidat ohne Funktionszuordnung (rpc): private.active_link_between
+- Prüfkandidat ohne Funktionszuordnung (rpc): private.linked_partner_member
+- Prüfkandidat ohne Funktionszuordnung (rpc): task_linked_access
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -1409,11 +1415,13 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (0)
+### Datenbankfunktionen ohne Zuordnung (3)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
-- Keine.
+- `private.active_link_between` (supabase/migrations/20261205090000_fraktion_shared_workflows.sql)
+- `private.linked_partner_member` (supabase/migrations/20261205090000_fraktion_shared_workflows.sql)
+- `task_linked_access` (supabase/migrations/20261205090000_fraktion_shared_workflows.sql)
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)
 
