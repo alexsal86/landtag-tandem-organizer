@@ -67,13 +67,7 @@ export function AppNavigation({
 
   const previewGroup: NavPreviewGroup | null = sections.flatMap(section => section.items).find(item => item.id === (context ?? hoveredPreview))?.preview ?? null;
   const data = useNavPanelData({ previewGroup, quickAccessPopoverOpen: pickerOpen, quickAccessAddCategory: category });
-  const { approvalCount, taskCount, caseCount } = useFocusSummary(true, access.isAbgeordneter && isDeputyView, moduleEnabled("module.casefiles"));
-  const personalActions = approvalCount + taskCount + caseCount;
-  const personalActionLabel = [
-    approvalCount && `${approvalCount} offene Freigaben`,
-    taskCount && `${taskCount} persönliche Aufgaben`,
-    caseCount && `${caseCount} Vorgänge mit Handlungsbedarf`,
-  ].filter(Boolean).join(", ");
+  const { taskCount } = useFocusSummary(true, access.isAbgeordneter && isDeputyView, moduleEnabled("module.casefiles"));
   const displayed = useSavedNavigation(pages, access, true);
   const recentlyVisited = useSavedNavigation(showRecent ? recentPages : [], access, !!showRecent);
   const pinnable = [...sections.flatMap(section => section.items), topicsDestination];
@@ -102,7 +96,6 @@ export function AppNavigation({
   }
 
   const badges: Record<string, Badge | undefined> = {
-    mywork: personalActions > 0 ? { value: personalActions, kind: "action", label: personalActionLabel } : undefined,
     tasks: taskCount > 0 ? { value: taskCount, kind: "action", label: `${taskCount} persönliche Aufgaben mit Handlungsbedarf` } : undefined,
     chat: totalUnreadCount > 0 ? { value: totalUnreadCount, kind: "unread", label: `${totalUnreadCount} ungelesene Chatnachrichten` } : undefined,
     calendar: data.nextAppointment ? { value: appointmentLabel(data.nextAppointment), kind: "time", label: `Nächster Termin · ${appointmentLabel(data.nextAppointment)}` } : undefined,
