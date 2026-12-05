@@ -104,7 +104,10 @@ export function MyWorkView() {
     />
   );
 
+  // Dashboard, Notizen, Vorgänge und Aufgaben teilen dieselbe Inhaltsbreite;
+  // die übrigen Reiter bleiben in der vollen Fläche.
   const contentWidth = activeTab === "dashboard" || activeTab === "capture"
+    || activeTab === "tasks" || activeTab === "cases"
     ? "mx-auto w-full max-w-6xl px-4 md:px-6 lg:px-8"
     : undefined;
 
