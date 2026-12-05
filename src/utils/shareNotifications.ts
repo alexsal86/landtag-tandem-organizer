@@ -22,10 +22,10 @@ const createShareNotification = async (
   message: string,
   data: NotificationData,
   tenantId?: string | null,
-): Promise<void> => {
+): Promise<boolean> => {
   if (!tenantId) {
     debugConsole.warn(`Kein Mandant für ${typeName}-Meldung; sie wird nicht zugestellt.`);
-    return;
+    return false;
   }
 
   const { error } = await supabase.rpc('create_tenant_notification', {
@@ -40,7 +40,9 @@ const createShareNotification = async (
 
   if (error) {
     debugConsole.error(`Error creating ${typeName} notification:`, error);
+    return false;
   }
+  return true;
 };
 
 /**
@@ -54,8 +56,8 @@ export const notifyTaskShared = async ({
   itemTitle,
   itemId,
   tenantId,
-}: ShareNotificationParams): Promise<void> => {
-  await createShareNotification(
+}: ShareNotificationParams): Promise<boolean> =>
+  createShareNotification(
     recipientUserId,
     'task_shared',
     'Aufgabe mit dir geteilt',
@@ -63,4 +65,3 @@ export const notifyTaskShared = async ({
     { taskId: itemId ?? null, task_id: itemId ?? null },
     tenantId,
   );
-};

@@ -21,6 +21,7 @@ import { LawCatalog } from "../laws/components/LawCatalog";
 import { LawDetail } from "../laws/components/LawDetail";
 import { useLawFullTextSearch } from "../laws/hooks";
 import { lawFullTextQuestionTitle } from "../laws/fullTextSearch";
+import { LAW_TEXT_SEARCH_PARAM } from "../laws/reader";
 import { LawSearchBar } from "../laws/components/LawSearchBar";
 import { KnowledgeLawFilter } from "./KnowledgeLawFilter";
 
@@ -73,7 +74,9 @@ function KnowledgeWorkspaceContent() {
     return () => document.removeEventListener("keydown", focusSearch);
   }, [area, lawId, lawsActive, params]);
   const [search, setSearch] = useState("");
-  const [lawSearch, setLawSearch] = useState("");
+  // Der Suchbegriff steht in der URL, damit Reload und Zurück die Treffer
+  // behalten; die Eingabe schreibt ihn ohne neuen Verlaufseintrag zurück.
+  const lawSearch = params.get(LAW_TEXT_SEARCH_PARAM) ?? "";
   const [asking, setAsking] = useState<string | null>(null);
   const [lawAsking, setLawAsking] = useState<string | null>(null);
   const questionId = params.get("frage");
@@ -89,9 +92,9 @@ function KnowledgeWorkspaceContent() {
     listFilters,
     !lawsActive,
   );
-  // While the law catalog is open the list query is disabled; keep the other
-  // tab counts available for direct law links.
-  const counts = useKnowledgeCounts(lawsActive);
+  // The question list is disabled while the law catalog is open; its tab
+  // counters belong to the question views, never to the law catalog.
+  const counts = useKnowledgeCounts(!lawsActive);
 
   const updateParam = (key: string, value: string) => {
     setParams((previous) => {
@@ -102,6 +105,17 @@ function KnowledgeWorkspaceContent() {
       else next.delete(key);
       return next;
     });
+  };
+  const updateLawSearch = (value: string) => {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(LAW_TEXT_SEARCH_PARAM, value);
+        else next.delete(LAW_TEXT_SEARCH_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
   };
   const {
     data: profiles,
@@ -122,6 +136,7 @@ function KnowledgeWorkspaceContent() {
       value.delete("schnell");
     } else {
       value.set("ansicht", next);
+      value.delete(LAW_TEXT_SEARCH_PARAM);
       if (["open", "assigned", "review"].includes(next))
         value.set("schnell", next);
       else value.delete("schnell");
@@ -185,7 +200,7 @@ function KnowledgeWorkspaceContent() {
         {lawsActive && !lawId && (
           <LawSearchBar
             query={lawSearch}
-            onQueryChange={setLawSearch}
+            onQueryChange={updateLawSearch}
             inputRef={lawSearchInput}
             fullTextPending={lawFullText.isFetching}
             fullTextDebouncing={lawFullText.debouncing}
@@ -473,7 +488,7 @@ function KnowledgeWorkspaceContent() {
             onClose={() => setLawAsking(null)}
             onCreated={(id) => {
               setLawAsking(null);
-              setLawSearch("");
+              // Die neue Ansicht ersetzt die URL; der Suchbegriff entfällt mit ihr.
               setParams({ ansicht: "open", frage: id });
             }}
             onReturnFocus={() => {

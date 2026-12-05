@@ -103,7 +103,7 @@ export function LawFullTextSearch({
               <li key={`${hit.versionId}-${hit.provisionId}`}>
                 <Link
                   className={styles.result}
-                  to={lawFullTextHitPath(hit)}
+                  to={lawFullTextHitPath(hit, search.query)}
                   aria-label={`${lawFullTextHitTitle(hit)} in ${hit.actTitle} öffnen`}
                 >
                   <span className={styles.resultAct}>

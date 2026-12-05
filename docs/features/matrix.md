@@ -314,7 +314,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.legal-usage` | wissen | administrativ | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `knowledge.legal-watchlist` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 2 | 0 | ja |
 | `knowledge.law-chronicle` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 4 | 0 | 0 | ja |
-| `knowledge.law-text-reader` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 12 | 0 | 0 | ja |
+| `knowledge.law-text-reader` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 13 | 0 | 0 | ja |
 | `knowledge.law-faction-notes` | wissen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 1 | 0 | ja |
 | `knowledge.law-topics` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 1 | 0 | nein |
 | `knowledge.legal-quality` | wissen | administrativ | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 2 | 1 | 0 | ja |
@@ -322,12 +322,12 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.law-search-assist` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
 | `knowledge.legal-import` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 7 | 0 | 0 | ja |
 | `knowledge.law-fulltext-search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 5 | 0 | 0 | ja |
-| `knowledge.law-annotations` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | ja |
-| `knowledge.legal-admin` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 3 | 1 | 0 | ja |
+| `knowledge.law-annotations` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 5 | 0 | 0 | ja |
+| `knowledge.legal-admin` | wissen | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 3 | 2 | 0 | ja |
 | `knowledge.legal-corpus` | wissen | fachlich | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `knowledge.laws-catalog` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 8 | 0 | 0 | ja |
 | `knowledge.law-proceedings` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 10 | 1 | 0 | ja |
-| `knowledge.law-links` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 12 | 0 | 0 | ja |
+| `knowledge.law-links` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 13 | 0 | 0 | ja |
 | `knowledge.validity` | wissen | automatisiert | implementiert | systemseitig | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | ja |
 | `knowledge.versions` | wissen | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `knowledge.review` | wissen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
@@ -336,6 +336,6 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `knowledge.sources` | wissen | fachlich | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `knowledge.tags` | wissen | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 2 | 0 | 0 | nein |
 | `knowledge.persons` | wissen | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
-| `knowledge.search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 3 | 0 | 2 | ja |
+| `knowledge.search` | wissen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 4 | 0 | 2 | ja |
 | `knowledge.collaboration` | wissen | integration | implementiert | systemseitig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `knowledge.comments-follow` | wissen | fachlich | implementiert | UI | teilweise | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |

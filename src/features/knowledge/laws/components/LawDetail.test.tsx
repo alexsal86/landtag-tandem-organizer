@@ -45,6 +45,16 @@ vi.mock("../hooks", () => ({
     isPending: false,
     isError: false,
   }),
+  useLegalWatchlist: () => ({
+    data: { acts: [], topics: [] },
+    isPending: false,
+    isError: false,
+  }),
+  useLegalWatch: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("@/hooks/useActionPermission", () => ({

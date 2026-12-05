@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   lawItems: [] as unknown[],
   lawSearch: "",
+  countsArgs: [] as boolean[],
 }));
 
 vi.mock("../hooks/useKnowledgeQuestions", () => ({
@@ -21,9 +22,17 @@ vi.mock("../hooks/useKnowledgeQuestions", () => ({
     refetch: vi.fn(),
     fetchNextPage: vi.fn(),
   }),
-  useKnowledgeCounts: () => ({
-    data: { answers: 1, open: 0, mine: 0, assigned: 0, review: 0 },
-    isPending: false,
+  useKnowledgeCounts: (enabled = true) => {
+    state.countsArgs.push(enabled);
+    return {
+      data: { answers: 1, open: 0, mine: 0, assigned: 0, review: 0 },
+      isPending: false,
+    };
+  },
+  useKnowledgeQuestion: () => ({
+    data: null,
+    isLoading: false,
+    isError: false,
   }),
   useKnowledgePeople: () => ({
     data: [],
@@ -70,6 +79,7 @@ vi.mock("../laws/hooks", () => ({
       fetchNextPage: vi.fn(),
     };
   },
+  useLegalAct: () => ({ data: null, isPending: false, isError: false }),
   useLawPin: () => ({
     mutate: vi.fn(),
     isPending: false,
@@ -116,6 +126,12 @@ vi.mock("./AskQuestionDialog", () => ({
 }));
 
 import { KnowledgeWorkspace } from "./KnowledgeWorkspace";
+
+/** Gibt die tatsächliche URL der Wissensansicht im Test aus. */
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="suchzustand">{location.search}</output>;
+}
 
 function renderWorkspace() {
   render(
@@ -198,4 +214,52 @@ it("öffnet die Frage aus der Wortlautsuche vorausgefüllt", () => {
   expect(screen.getByRole("dialog", { name: "Frage" })).toHaveTextContent(
     "Schul",
   );
+});
+
+it("hält den Suchbegriff in der URL und stellt ihn nach dem Laden wieder her", () => {
+  render(
+    <MemoryRouter initialEntries={["/wissen?ansicht=gesetze&suche=Schulgesetz"]}>
+      <KnowledgeWorkspace />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+
+  const search = screen.getByRole("combobox", {
+    name: "Gesetzeswortlaut oder Norm durchsuchen",
+  });
+  expect(search).toHaveValue("Schulgesetz");
+  expect(state.lawSearch).toBe("Schulgesetz");
+
+  fireEvent.change(search, { target: { value: "Schulpflicht" } });
+
+  expect(screen.getByTestId("suchzustand")).toHaveTextContent(
+    "suche=Schulpflicht",
+  );
+  expect(state.lawSearch).toBe("Schulpflicht");
+});
+
+it("nimmt den Suchbegriff beim Wechsel in die Fragenansichten aus der URL", () => {
+  render(
+    <MemoryRouter initialEntries={["/wissen?ansicht=gesetze&suche=Schulgesetz"]}>
+      <KnowledgeWorkspace />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /^Antworten/ }));
+
+  expect(screen.getByTestId("suchzustand")).not.toHaveTextContent(
+    "suche=",
+  );
+});
+
+it("lädt die Tab-Zähler in den Wissensansichten, nicht im Gesetzeskatalog", () => {
+  state.countsArgs.length = 0;
+  renderWorkspace();
+
+  expect(state.countsArgs.at(-1)).toBe(false);
+
+  fireEvent.click(screen.getByRole("button", { name: /^Antworten/ }));
+
+  expect(state.countsArgs.at(-1)).toBe(true);
 });

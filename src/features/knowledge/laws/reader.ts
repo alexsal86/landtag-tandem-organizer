@@ -16,6 +16,7 @@ export const LAW_TEXT_TAB: LawDetailTab = "gesetzestext";
 export const LAW_TEXT_VERSION_PARAM = "fassung";
 export const LAW_TEXT_NORM_PARAM = "norm";
 export const LAW_TEXT_CUTOFF_PARAM = "stichtag";
+export const LAW_TEXT_SEARCH_PARAM = "suche";
 export const MAX_LAW_TEXT_NORM_KEY_LENGTH = 220;
 export const MAX_LAW_TEXT_SEARCH_LENGTH = 120;
 
@@ -27,6 +28,8 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 export interface LawTextUrlState {
   versionId: string | null;
   normKey: string | null;
+  /** Suchbegriff aus einer geöffneten Fundstelle; leer ohne Trefferbezug. */
+  searchQuery: string;
 }
 
 export interface LawTextSelection {
@@ -77,7 +80,30 @@ export function normalizeLawTextNormKey(value?: string | null): string | null {
   return normalized;
 }
 
-/** Liest nur die beiden optionalen Reader-Parameter aus der URL. */
+/**
+ * Begrenzt den Suchbegriff aus einer Fundstelle wie die Eingabe im Reader.
+ * Steuerzeichen werden zu Leerzeichen, damit kein Rohwert in die Suche läuft.
+ */
+export function normalizeLawTextSearch(value?: string | null): string {
+  return Array.from(value ?? "", (character) => {
+    const code = character.codePointAt(0) ?? 0;
+    return code < 32 || code === 127 ? " " : character;
+  })
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_LAW_TEXT_SEARCH_LENGTH);
+}
+
+const PARAGRAPH_ANCHOR_PATTERN = /^law-abs-[A-Za-z0-9._-]{1,60}$/;
+
+/** Liest einen Absatz-Anker wie „#law-abs-2“ aus dem URL-Fragment. */
+export function lawTextParagraphAnchor(value?: string | null): string | null {
+  const normalized = (value ?? "").trim().replace(/^#/, "");
+  return PARAGRAPH_ANCHOR_PATTERN.test(normalized) ? normalized : null;
+}
+
+/** Liest die optionalen Reader-Parameter aus der URL. */
 export function readLawTextUrl(
   params: Pick<URLSearchParams, "get">,
 ): LawTextUrlState {
@@ -86,6 +112,7 @@ export function readLawTextUrl(
       params.get(LAW_TEXT_VERSION_PARAM),
     ),
     normKey: normalizeLawTextNormKey(params.get(LAW_TEXT_NORM_PARAM)),
+    searchQuery: normalizeLawTextSearch(params.get(LAW_TEXT_SEARCH_PARAM)),
   };
 }
 
@@ -140,12 +167,18 @@ export function withLawTextUrlParams(
   return next;
 }
 
-/** Direkt teilbarer Pfad auf Gesetz, Fassung und optional eine Norm. */
+/**
+ * Direkt teilbarer Pfad auf Gesetz, Fassung, optional eine Norm und den
+ * Suchbegriff, aus dem der Treffer geöffnet wurde.
+ */
 export function lawTextPath(
   lawId: string,
   selection: LawTextSelection,
+  options: { searchQuery?: string } = {},
 ): string {
   const params = withLawTextUrlParams(new URLSearchParams(), selection);
+  const searchQuery = normalizeLawTextSearch(options.searchQuery);
+  if (searchQuery) params.set(LAW_TEXT_SEARCH_PARAM, searchQuery);
   return `/wissen/gesetze/${encodeURIComponent(lawId)}?${params.toString()}`;
 }
 

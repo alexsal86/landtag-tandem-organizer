@@ -131,6 +131,7 @@
     "test:legal-corpus:db": "node scripts/test-legal-corpus.mjs",
     "test:legal-fulltext:db": "node scripts/test-legal-fulltext-search.mjs",
     "test:legal-security:db": "node scripts/test-legal-security-hardening.mjs",
+    "test:legal-purge:db": "node scripts/test-legal-purge-soft-delete.mjs",
     "test:legal-search-assist:db": "node scripts/test-legal-search-assist.mjs",
     "test:law-links:db": "node scripts/test-knowledge-law-links.mjs",
     "test:law-proceedings:db": "node scripts/test-law-proceedings.mjs",

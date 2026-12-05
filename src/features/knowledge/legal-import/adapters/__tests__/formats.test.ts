@@ -237,6 +237,195 @@ describe("PDF layout", () => {
   });
 });
 
+describe("PDF word wrapping", () => {
+  const pageOf = (
+    pageNumber: number,
+    lines: Array<{ text: string; x: number; y: number }>,
+  ): PdfPageInput => ({ pageNumber, width: 600, height: 800, lines });
+  const textsOf = (pages: readonly PdfPageInput[]): string[] =>
+    reconstructPdfBlocks(pages).blocks.map((block) => block.text);
+
+  it("führt eine Worttrennung innerhalb einer Seite zu einem Wort zusammen", () => {
+    const texts = textsOf([
+      pageOf(1, [
+        { text: "§ 3 Grundrecht", x: 40, y: 120 },
+        { text: "Die Verfassungsän-", x: 40, y: 140 },
+        { text: "derung bleibt vorbehalten.", x: 40, y: 156 },
+      ]),
+    ]);
+    expect(texts).toEqual([
+      "§ 3 Grundrecht",
+      "Die Verfassungsänderung bleibt vorbehalten.",
+    ]);
+    expect(texts.some((text) => text.includes("Verfassungsän derung"))).toBe(false);
+    expect(texts.some((text) => text.includes("Verfassungsän-"))).toBe(false);
+  });
+
+  it("führt eine Worttrennung über einen Seitenumbruch zusammen", () => {
+    const result = reconstructPdfBlocks([
+      pageOf(1, [
+        { text: "§ 3 Grundrecht", x: 40, y: 120 },
+        { text: "Die Verfassungsän-", x: 40, y: 600 },
+      ]),
+      pageOf(2, [{ text: "derung bleibt vorbehalten.", x: 40, y: 120 }]),
+    ]);
+    const texts = result.blocks.map((block) => block.text);
+    expect(texts).toEqual([
+      "§ 3 Grundrecht",
+      "Die Verfassungsänderung bleibt vorbehalten.",
+    ]);
+    const merged = result.blocks.find((block) =>
+      block.text.startsWith("Die Verfassungsän"),
+    );
+    // Der Herkunftsnachweis bleibt bei der Seite, auf der das Wort beginnt.
+    expect(merged?.page).toBe(1);
+    expect(texts.some((text) => text.includes("Verfassungsän derung"))).toBe(false);
+  });
+
+  it("führt einen gewöhnlichen Zeilenumbruch mit einem Leerzeichen zusammen", () => {
+    const texts = textsOf([
+      pageOf(1, [
+        { text: "§ 4 Absatz", x: 40, y: 120 },
+        { text: "Der Text wird hier", x: 40, y: 140 },
+        { text: "fortgesetzt und endet.", x: 40, y: 156 },
+      ]),
+    ]);
+    expect(texts).toEqual([
+      "§ 4 Absatz",
+      "Der Text wird hier fortgesetzt und endet.",
+    ]);
+  });
+
+  it("führt einen laufenden Satz über die Seitengrenze zusammen", () => {
+    const texts = textsOf([
+      pageOf(1, [
+        { text: "§ 5 Laufender Satz", x: 40, y: 120 },
+        { text: "Der Satz läuft über", x: 40, y: 600 },
+      ]),
+      pageOf(2, [{ text: "die Seite und endet.", x: 40, y: 120 }]),
+    ]);
+    expect(texts).toEqual([
+      "§ 5 Laufender Satz",
+      "Der Satz läuft über die Seite und endet.",
+    ]);
+  });
+
+  it("behandelt den Seitenumbruch wie einen Zeilenumbruch", () => {
+    const first = { text: "§ 6 Verweis auf § 12 Abs.", x: 40, y: 120 };
+    const second = { text: "gemäß Satz 2 gilt entsprechend.", x: 40, y: 140 };
+    const withinPage = textsOf([pageOf(1, [first, second])]);
+    const acrossPages = textsOf([
+      pageOf(1, [first]),
+      pageOf(2, [{ ...second, y: 120 }]),
+    ]);
+    expect(acrossPages).toEqual(withinPage);
+    expect(acrossPages).toEqual([
+      "§ 6 Verweis auf § 12 Abs. gemäß Satz 2 gilt entsprechend.",
+    ]);
+  });
+
+  it("führt eine Worttrennung trotz wiederkehrender Ränder zusammen", () => {
+    const result = reconstructPdfBlocks([
+      pageOf(1, [
+        { text: "Amtsblatt für Testland", x: 40, y: 40 },
+        { text: "§ 9 Erster Abschnitt", x: 40, y: 120 },
+        { text: "Der erste Satz endet hier.", x: 40, y: 600 },
+        { text: "Seite 1", x: 300, y: 780 },
+      ]),
+      pageOf(2, [
+        { text: "Amtsblatt für Testland", x: 40, y: 40 },
+        { text: "§ 10 Zweiter Abschnitt", x: 40, y: 120 },
+        { text: "Die Verfassungsän-", x: 40, y: 600 },
+        { text: "Seite 2", x: 300, y: 780 },
+      ]),
+      pageOf(3, [
+        { text: "Amtsblatt für Testland", x: 40, y: 40 },
+        { text: "derung gilt weiter.", x: 40, y: 120 },
+        { text: "Seite 3", x: 300, y: 780 },
+      ]),
+    ]);
+    const texts = result.blocks.map((block) => block.text);
+    expect(texts).toContain("Die Verfassungsänderung gilt weiter.");
+    expect(texts.some((text) => text.includes("Amtsblatt"))).toBe(false);
+    expect(texts.some((text) => /^Seite \d/.test(text))).toBe(false);
+    expect(result.hints.some((hint) => hint.code === "pdf_repeated_margins_removed")).toBe(true);
+  });
+
+  it("verbindet keine Spalten einer zweispaltigen Seite", () => {
+    const texts = textsOf([
+      pageOf(1, [
+        { text: "§ 11 Zweispaltig", x: 40, y: 120 },
+        { text: "Der linke Text wird gelesen.", x: 40, y: 140 },
+        { text: "Die Verfassungsän-", x: 40, y: 600 },
+        { text: "Der rechte Text folgt.", x: 320, y: 120 },
+        { text: "Der rechte Absatz endet.", x: 320, y: 140 },
+      ]),
+    ]);
+    expect(texts).toEqual([
+      "§ 11 Zweispaltig",
+      "Der linke Text wird gelesen.",
+      "Die Verfassungsän-",
+      "Der rechte Text folgt.",
+      "Der rechte Absatz endet.",
+    ]);
+  });
+
+  it("verbindet keine Worttrennung über eine Kopfzeile hinweg", () => {
+    const texts = textsOf([
+      pageOf(1, [
+        { text: "Amtsblatt für Testland", x: 40, y: 40 },
+        { text: "§ 12 Geltungsbereich", x: 40, y: 120 },
+        { text: "Geltung für Baden-", x: 40, y: 600 },
+      ]),
+      pageOf(2, [
+        { text: "Amtsblatt für Testland", x: 40, y: 40 },
+        { text: "Württemberg.", x: 40, y: 120 },
+      ]),
+    ]);
+    expect(texts).toEqual([
+      "Amtsblatt für Testland",
+      "§ 12 Geltungsbereich",
+      "Geltung für Baden-",
+      "Amtsblatt für Testland",
+      "Württemberg.",
+    ]);
+  });
+
+  it("zerlegt einen echten Bindestrich vor einem großen Wort nicht", () => {
+    const texts = textsOf([
+      pageOf(1, [
+        { text: "§ 7 Geltungsbereich", x: 40, y: 120 },
+        { text: "Geltung für Baden-", x: 40, y: 140 },
+        { text: "Württemberg.", x: 40, y: 156 },
+      ]),
+    ]);
+    expect(texts).toEqual([
+      "§ 7 Geltungsbereich",
+      "Geltung für Baden-",
+      "Württemberg.",
+    ]);
+    expect(texts.some((text) => text.includes("BadenWürttemberg"))).toBe(false);
+  });
+
+  it("entfernt eine Seitennummer im Fuß ohne wiederkehrende Kopfzeile", () => {
+    const result = reconstructPdfBlocks([
+      pageOf(1, [
+        { text: "§ 8 Verweis", x: 40, y: 120 },
+        { text: "Die Verfassungsän-", x: 40, y: 600 },
+        { text: "Seite 1", x: 40, y: 780 },
+      ]),
+      pageOf(2, [
+        { text: "derung gilt weiter.", x: 40, y: 120 },
+        { text: "Seite 2", x: 40, y: 780 },
+      ]),
+    ]);
+    expect(result.blocks.map((block) => block.text)).toEqual([
+      "§ 8 Verweis",
+      "Die Verfassungsänderung gilt weiter.",
+    ]);
+  });
+});
+
 describe("format detection", () => {
   it("erkennt PDF, ZIP, DOCX, XML, HTML, JSON und Text an Signatur und Endung", () => {
     expect(detectFormat(artifactOf("%PDF-1.7", { fileName: "x.pdf" }))[0]?.format).toBe("pdf");

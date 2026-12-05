@@ -12159,6 +12159,9 @@ export type Database = {
           canonical_key: string
           created_at: string
           created_by: string | null
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           ever_published: boolean
           external_identifiers: NonNullable<Json>
@@ -12184,6 +12187,9 @@ export type Database = {
           canonical_key: string
           created_at?: string
           created_by?: string | null
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           ever_published?: boolean
           external_identifiers?: NonNullable<Json>
@@ -12208,6 +12214,9 @@ export type Database = {
           canonical_key?: string
           created_at?: string
           created_by?: string | null
+          delete_reason?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           description?: string
           ever_published?: boolean
           external_identifiers?: NonNullable<Json>
@@ -26622,6 +26631,14 @@ export type Database = {
         Args: { p_act: string; p_reason: string; p_revision: number }
         Returns: Json
       }
+      legal_corpus_admin_act_delete: {
+        Args: {
+          p_acknowledge_usage?: boolean
+          p_act: string
+          p_revision: number
+        }
+        Returns: Json
+      }
       legal_corpus_admin_act_purge: {
         Args: {
           p_acknowledge_usage?: boolean
@@ -26631,6 +26648,14 @@ export type Database = {
         Returns: Json
       }
       legal_corpus_admin_act_restore: {
+        Args: { p_act: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_soft_delete: {
+        Args: { p_act: string; p_reason: string; p_revision: number }
+        Returns: Json
+      }
+      legal_corpus_admin_act_soft_delete_restore: {
         Args: { p_act: string; p_revision: number }
         Returns: Json
       }

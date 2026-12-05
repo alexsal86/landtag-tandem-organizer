@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ExternalLink,
+  EyeOff,
   FilePlus2,
   Pencil,
   RefreshCw,
@@ -23,17 +24,20 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import {
   useAdminAct,
   useAdminActUsage,
   useArchiveAdminAct,
   usePurgeAdminAct,
   useRestoreAdminAct,
+  useRestoreSoftDeletedAdminAct,
+  useSoftDeleteAdminAct,
 } from "../hooks";
+import { ActArchiveDialog } from "./ActArchiveDialog";
 import { ActEditDialog } from "./ActEditDialog";
+import { ActPurgeDialog } from "./ActPurgeDialog";
+import { ActSoftDeleteDialog } from "./ActSoftDeleteDialog";
 import {
   actTypeLabel,
   formatAdminDate,
@@ -64,14 +68,15 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
   const archiveAct = useArchiveAdminAct();
   const restoreAct = useRestoreAdminAct();
   const purgeAct = usePurgeAdminAct();
+  const softDeleteAct = useSoftDeleteAdminAct();
+  const restoreSoftDeleteAct = useRestoreSoftDeletedAdminAct();
   const [editOpen, setEditOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [purgeOpen, setPurgeOpen] = useState(false);
-  const [archiveReason, setArchiveReason] = useState("");
-  const [acknowledgeUsage, setAcknowledgeUsage] = useState(false);
+  const [softDeleteOpen, setSoftDeleteOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [purgeError, setPurgeError] = useState<string | null>(null);
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
 
   if (act.isLoading) {
     return (
@@ -114,44 +119,19 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
   const latestSourceKey = data.versions[0]?.source_key ?? null;
   const published = data.versions.some((version) => version.is_published);
   const archived = Boolean(data.archived_at);
-  const usageCounts = usage.data;
-  const deletedNoteCount = usageCounts
-    ? usageCounts.provision_notes + usageCounts.faction_notes
-    : 0;
-  const reasonValid = archiveReason.trim().length >= 3 && archiveReason.trim().length <= 500;
+  const softDeleted = Boolean(data.deleted_at);
   const canPurge = archived || (!published && !data.ever_published);
-  const requiresAcknowledgement = Boolean(
-    usageCounts &&
-      (usageCounts.links > 0 ||
-        usageCounts.proceedings > 0 ||
-        usageCounts.questions > 0 ||
-        usageCounts.comments > 0 ||
-        usageCounts.provision_notes > 0 ||
-        usageCounts.faction_notes > 0),
-  );
-  const purgeBlocked = usage.isLoading || usage.isError || (requiresAcknowledgement && !acknowledgeUsage);
+
+  const openSoftDelete = () => {
+    softDeleteAct.reset();
+    setSoftDeleteOpen(true);
+  };
 
   const openArchive = () => {
     archiveAct.reset();
     restoreAct.reset();
-    setArchiveReason("");
     setActionError(null);
     setArchiveOpen(true);
-  };
-
-  const runArchive = async () => {
-    setActionError(null);
-    try {
-      await archiveAct.mutateAsync({
-        actId: data.id,
-        revision: data.revision,
-        reason: archiveReason.trim(),
-      });
-      setArchiveOpen(false);
-      setArchiveReason("");
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Die Rechtsvorschrift konnte nicht archiviert werden.");
-    }
   };
 
   const openRestore = () => {
@@ -163,23 +143,49 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
 
   const openPurge = () => {
     purgeAct.reset();
-    setAcknowledgeUsage(false);
-    setPurgeError(null);
     setPurgeOpen(true);
   };
 
-  const runPurge = async () => {
-    setPurgeError(null);
+  // Begründung, Bestätigung und Fehler leben in den Dialogen; hier bleibt
+  // nur der Aufruf der jeweiligen Aktion.
+  const archive = async (reason: string) => {
+    await archiveAct.mutateAsync({
+      actId: data.id,
+      revision: data.revision,
+      reason,
+    });
+  };
+
+  const purge = async (acknowledgeUsage: boolean) => {
+    await purgeAct.mutateAsync({
+      actId: data.id,
+      revision: data.revision,
+      acknowledgeUsage,
+    });
+    onBack();
+  };
+
+  const softDelete = async (reason: string) => {
+    await softDeleteAct.mutateAsync({
+      actId: data.id,
+      revision: data.revision,
+      reason,
+    });
+  };
+
+  const runSoftDeleteRestore = async () => {
+    setVisibilityError(null);
     try {
-      await purgeAct.mutateAsync({
+      await restoreSoftDeleteAct.mutateAsync({
         actId: data.id,
         revision: data.revision,
-        acknowledgeUsage,
       });
-      setPurgeOpen(false);
-      onBack();
     } catch (error) {
-      setPurgeError(error instanceof Error ? error.message : "Die Rechtsvorschrift konnte nicht endgültig gelöscht werden.");
+      setVisibilityError(
+        error instanceof Error
+          ? error.message
+          : "Die Rechtsvorschrift konnte nicht wieder eingeblendet werden.",
+      );
     }
   };
 
@@ -201,7 +207,7 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
           Alle Rechtsvorschriften
         </Button>
         <div className="flex flex-wrap gap-2">
-          {archived ? (
+          {softDeleted ? null : archived ? (
             <Button variant="outline" onClick={openRestore}>
               <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
               Wiederherstellen
@@ -216,6 +222,10 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
                 <Archive className="mr-2 h-4 w-4" aria-hidden="true" />
                 Rechtsvorschrift archivieren
               </Button>
+              <Button variant="outline" onClick={openSoftDelete}>
+                <EyeOff className="mr-2 h-4 w-4" aria-hidden="true" />
+                Nur ausblenden
+              </Button>
               <Button onClick={onImport}>
                 <FilePlus2 className="mr-2 h-4 w-4" aria-hidden="true" />
                 Neue Fassung importieren
@@ -225,7 +235,7 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
         </div>
       </div>
 
-      {archived ? (
+      {archived && !softDeleted ? (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           <p className="flex flex-wrap items-center gap-2 font-medium">
             <Archive className="h-4 w-4" aria-hidden="true" />
@@ -238,6 +248,37 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
             Fragen, Anmerkungen und Protokolle
             bleiben unverändert erhalten; die Wiederherstellung stellt die Sichtbarkeit wieder her.
           </p>
+        </div>
+      ) : null}
+
+      {softDeleted ? (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            <EyeOff className="h-4 w-4" aria-hidden="true" />
+            Soft Delete am {formatAdminDateTime(data.deleted_at)}
+            <Badge variant="secondary">Ausgeblendet</Badge>
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            Grund: {data.delete_reason || "nicht hinterlegt"}. Die Akte ist ohne dauerhafte
+            Archivierung aus Katalog und Suche ausgeblendet; Fassungen, Normen, Textmarkierungen,
+            private Notizen, Aufgabenbezüge und Beobachtungen der Büros bleiben vollständig
+            erhalten. Erst der Purge entfernt die Akte endgültig.
+          </p>
+          {visibilityError ? (
+            <p className="mt-1 text-sm text-destructive" role="alert">
+              {visibilityError}
+            </p>
+          ) : null}
+          <Button
+            className="mt-2"
+            size="sm"
+            variant="outline"
+            onClick={() => void runSoftDeleteRestore()}
+            disabled={restoreSoftDeleteAct.isPending}
+          >
+            <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
+            {restoreSoftDeleteAct.isPending ? "Wird eingeblendet …" : "Wieder einblenden"}
+          </Button>
         </div>
       ) : null}
 
@@ -391,6 +432,16 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
         </CardContent>
       </Card>
 
+      {archived || softDeleted ? null : (
+        <ActSoftDeleteDialog
+          open={softDeleteOpen}
+          onOpenChange={setSoftDeleteOpen}
+          actTitle={data.title}
+          isPending={softDeleteAct.isPending}
+          onConfirm={softDelete}
+        />
+      )}
+
       {canPurge ? (
         <Card className="border-destructive/40">
           <CardHeader>
@@ -401,7 +452,10 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
             <CardDescription>
               Separater Purge für {archived ? "archivierte" : "nie veröffentlichte"} Akten. Er
               entfernt die Akte samt Fassungen und Normen unwiderruflich; die normale
-              Archivierung löst ihn nicht aus.
+              Archivierung löst ihn nicht aus. Textmarkierungen, private Notizen, Aufgabenbezüge
+              und Beobachtungen der Büros werden mitgezählt und nur nach Bestätigung gelöscht.
+              Alternativ blendet ein Soft Delete die Akte nur aus und lässt alle Büro-Daten
+              bestehen.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -415,84 +469,14 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
 
       <ActEditDialog act={data} open={editOpen} onOpenChange={setEditOpen} />
 
-      <AlertDialog
+      <ActArchiveDialog
         open={archiveOpen}
-        onOpenChange={(open) => {
-          setArchiveOpen(open);
-          if (!open) {
-            setArchiveReason("");
-            setActionError(null);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Rechtsvorschrift archivieren?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {data.title} wird aus dem öffentlichen Katalog und der Verknüpfungssuche ausgeblendet.
-              Die Akte bleibt mit allen
-              Fassungen, Normen, Verknüpfungen, Fragen, Anmerkungen und Protokollen vollständig
-              erhalten und kann jederzeit wiederhergestellt werden.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {usage.isLoading ? (
-            <p className="text-sm text-muted-foreground">Bestehende Verknüpfungen werden gezählt …</p>
-          ) : usage.isError ? (
-            <p className="text-sm text-muted-foreground">
-              Die Zahl der bestehenden Verknüpfungen konnte nicht geladen werden. Die Archivierung
-              ändert keine Verknüpfungen oder Inhalte.
-            </p>
-          ) : usageCounts ? (
-            <div className="space-y-1 rounded-md border p-3 text-sm">
-              <p className="font-medium">Bestehende Inhalte bleiben erhalten</p>
-              <p className="text-muted-foreground">
-                {usageCounts.links}{" "}
-                {usageCounts.links === 1 ? "Wissensbezug" : "Wissensbezüge"},{" "}
-                {usageCounts.proceedings}{" "}
-                {usageCounts.proceedings === 1 ? "Vorgangszuordnung" : "Vorgangszuordnungen"},{" "}
-                {usageCounts.questions} {usageCounts.questions === 1 ? "Frage" : "Fragen"} und{" "}
-                {usageCounts.comments} {usageCounts.comments === 1 ? "Anmerkung" : "Anmerkungen"}.
-              </p>
-            </div>
-          ) : null}
-
-          <div className="space-y-2">
-            <label htmlFor="archive-reason" className="text-sm font-medium">
-              Begründung
-            </label>
-            <Textarea
-              id="archive-reason"
-              value={archiveReason}
-              onChange={(event) => setArchiveReason(event.target.value)}
-              placeholder="z. B. Gesetz außer Kraft getreten"
-              maxLength={500}
-              rows={3}
-            />
-            <p className="text-xs text-muted-foreground">
-              3–500 Zeichen. Die Begründung wird nur in der Verwaltung angezeigt.
-            </p>
-          </div>
-
-          {actionError ? (
-            <p className="text-sm text-destructive" role="alert">
-              {actionError}
-            </p>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => {
-                event.preventDefault();
-                void runArchive();
-              }}
-              disabled={archiveAct.isPending || !reasonValid}
-            >
-              {archiveAct.isPending ? "Archivieren …" : "Archivieren"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={setArchiveOpen}
+        actTitle={data.title}
+        usage={usage}
+        isPending={archiveAct.isPending}
+        onConfirm={archive}
+      />
 
       <AlertDialog
         open={restoreOpen}
@@ -529,147 +513,15 @@ export function ActDetail({ actId, onBack, onPreview, onImport }: Props) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog
+      <ActPurgeDialog
         open={purgeOpen}
-        onOpenChange={(open) => {
-          setPurgeOpen(open);
-          if (!open) {
-            setAcknowledgeUsage(false);
-            setPurgeError(null);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Rechtsvorschrift endgültig löschen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {data.title} wird mit {data.versions.length}{" "}
-              {data.versions.length === 1 ? "Fassung" : "Fassungen"} und allen zugehörigen Normen
-              endgültig aus dem zentralen Rechtsbestand entfernt. Private Norm-Notizen und
-              Fraktionsvermerke zu diesen Normen werden dabei ebenfalls endgültig gelöscht.
-              Dieser Purge ist nur für archivierte oder nie veröffentlichte Akten zulässig und
-              kann nicht rückgängig gemacht werden.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {usage.isLoading ? (
-            <p className="text-sm text-muted-foreground">Bestehende Fragen und Anmerkungen werden geprüft …</p>
-          ) : usage.isError ? (
-            <div className="space-y-2" role="alert">
-              <p className="text-sm text-destructive">
-                Die bestehenden Fragen und Anmerkungen konnten nicht geprüft werden. Bitte prüfen
-                Sie die Verbindung und versuchen Sie es erneut.
-              </p>
-              <Button size="sm" variant="outline" onClick={() => void usage.refetch()}>
-                Erneut prüfen
-              </Button>
-            </div>
-          ) : usageCounts ? (
-            <div
-              className={`space-y-1 rounded-md border p-3 text-sm ${
-                requiresAcknowledgement
-                  ? "border-amber-500/40 bg-amber-500/10"
-                  : "text-muted-foreground"
-              }`}
-            >
-              <p className="font-medium">Bestehende Inhalte</p>
-              {usageCounts.questions > 0 || usageCounts.comments > 0 ? (
-                <p>
-                  Es gibt bereits {usageCounts.questions}{" "}
-                  {usageCounts.questions === 1 ? "Frage" : "Fragen"} und {usageCounts.comments}{" "}
-                  {usageCounts.comments === 1 ? "Anmerkung" : "Anmerkungen"} zu dieser
-                  Rechtsvorschrift.
-                </p>
-              ) : null}
-              {usageCounts.links > 0 || usageCounts.proceedings > 0 ? (
-                <p>
-                  {usageCounts.links}{" "}
-                  {usageCounts.links === 1 ? "Wissensbezug" : "Wissensbezüge"} und{" "}
-                  {usageCounts.proceedings}{" "}
-                  {usageCounts.proceedings === 1 ? "Vorgangszuordnung wird" : "Vorgangszuordnungen werden"}{" "}
-                  gelöst; die Wissensfragen, Antworten und Anmerkungen der Büros bleiben
-                  erhalten.
-                </p>
-              ) : null}
-              {usageCounts.provision_notes > 0 || usageCounts.faction_notes > 0 ? (
-                <p>
-                  {usageCounts.provision_notes > 0 ? (
-                    <>
-                      {usageCounts.provision_notes}{" "}
-                      {usageCounts.provision_notes === 1
-                        ? "private Norm-Notiz"
-                        : "private Norm-Notizen"}
-                    </>
-                  ) : null}
-                  {usageCounts.provision_notes > 0 && usageCounts.faction_notes > 0
-                    ? " und "
-                    : null}
-                  {usageCounts.faction_notes > 0 ? (
-                    <>
-                      {usageCounts.faction_notes}{" "}
-                      {usageCounts.faction_notes === 1
-                        ? "Fraktionsvermerk"
-                        : "Fraktionsvermerke"}
-                    </>
-                  ) : null}{" "}
-                  {deletedNoteCount === 1 ? "wird" : "werden"} mit der Akte
-                  endgültig gelöscht.
-                </p>
-              ) : null}
-              {!requiresAcknowledgement ? (
-                <p>
-                  Keine Fragen, Anmerkungen, Notizen, Fraktionsvermerke oder Verknüpfungen zu
-                  dieser Rechtsvorschrift gefunden.
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Fragen und Anmerkungen bleiben in ihren Büros erhalten. Strukturierte
-                  Normbezüge und Vorgangszuordnungen werden gelöst; private Norm-Notizen und
-                  Fraktionsvermerke werden mit der Akte endgültig gelöscht. Gesetzestexte gibt es
-                  ausschließlich im zentralen Rechtsbestand.
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          <p className="text-xs text-muted-foreground">
-            Die Audit-Historie der Verknüpfungen wird vor dem Entfernen vollständig archiviert
-            und bleibt für die Büromitgliedschaft lesbar.
-          </p>
-
-          {requiresAcknowledgement ? (
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="purge-acknowledge-usage"
-                checked={acknowledgeUsage}
-                onCheckedChange={(checked) => setAcknowledgeUsage(checked === true)}
-              />
-              <label htmlFor="purge-acknowledge-usage" className="text-sm leading-tight">
-                Ich habe die Warnung gelesen und will die Rechtsvorschrift trotz bestehender
-                Verknüpfungen, Fragen, Anmerkungen, Notizen oder Fraktionsvermerke endgültig
-                löschen.
-              </label>
-            </div>
-          ) : null}
-          {purgeError ? (
-            <p className="text-sm text-destructive" role="alert">
-              {purgeError}
-            </p>
-          ) : null}
-          <AlertDialogFooter>
-            <AlertDialogCancel>Abbrechen</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(event) => {
-                event.preventDefault();
-                void runPurge();
-              }}
-              disabled={purgeAct.isPending || purgeBlocked}
-            >
-              {purgeAct.isPending ? "Endgültig löschen …" : "Endgültig löschen"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={setPurgeOpen}
+        actTitle={data.title}
+        versionCount={data.versions.length}
+        usage={usage}
+        isPending={purgeAct.isPending}
+        onConfirm={purge}
+      />
     </div>
   );
 }

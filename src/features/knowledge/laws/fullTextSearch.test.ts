@@ -144,6 +144,28 @@ describe("law fulltext query and links", () => {
     expect(path).toContain("reiter=gesetzestext");
     expect(path).toContain("fassung=version-1");
     expect(path).toContain("norm=de-bw%2Fschg%2Fparagraph-1");
+
+    const withSearch = lawFullTextHitPath(
+      {
+        actId: "act-1",
+        versionId: "version-1",
+        canonicalKey: "de-bw/schg/paragraph-1",
+      },
+      "  Schulgesetz & Co ",
+    );
+    expect(
+      new URL(withSearch, "https://example.test").searchParams.get("suche"),
+    ).toBe("Schulgesetz & Co");
+    expect(
+      lawFullTextHitPath(
+        {
+          actId: "act-1",
+          versionId: "version-1",
+          canonicalKey: "de-bw/schg/paragraph-1",
+        },
+        "   ",
+      ),
+    ).not.toContain("suche=");
   });
 
   it("formatiert Titel und Gesetzesbezeichnung", () => {
