@@ -67,7 +67,7 @@ export function AppNavigation({
 
   const previewGroup: NavPreviewGroup | null = sections.flatMap(section => section.items).find(item => item.id === (context ?? hoveredPreview))?.preview ?? null;
   const data = useNavPanelData({ previewGroup, quickAccessPopoverOpen: pickerOpen, quickAccessAddCategory: category });
-  const { taskCount } = useFocusSummary(true, access.isAbgeordneter && isDeputyView, moduleEnabled("module.casefiles"));
+  const { approvalCount, taskCount } = useFocusSummary(true, access.isAbgeordneter && isDeputyView, moduleEnabled("module.casefiles"));
   const displayed = useSavedNavigation(pages, access, true);
   const recentlyVisited = useSavedNavigation(showRecent ? recentPages : [], access, !!showRecent);
   const pinnable = [...sections.flatMap(section => section.items), topicsDestination];
