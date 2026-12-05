@@ -110,7 +110,7 @@ await db.exec(`
     notifications_enabled boolean
   );
   create table public.user_roles (user_id uuid not null, role public.app_role not null);
-  create table public.users (id uuid primary key);
+  create table auth.users (id uuid primary key);
   create table public.superadmin_users (user_id uuid primary key);
   create table public.audit_log_entries (
     id bigserial primary key,
@@ -176,7 +176,7 @@ await db.exec(migration);
 // Fraktion, Büro und Plattformkonto.
 await q("insert into public.tenants (id,tenant_type,name) values ($1,'fraktion','Fraktion'),($2,'buero','Büro'),($3,'buero','Zweitbüro')", [faction, office, secondOffice]);
 await q('insert into public.superadmin_users (user_id) values ($1)', [platform]);
-await q('insert into public.users (id) values ($1),($2),($3),($4)', [platform, deputy, otherDeputy, manual]);
+await q('insert into auth.users (id) values ($1),($2),($3),($4)', [platform, deputy, otherDeputy, manual]);
 await q("insert into public.user_tenant_memberships (user_id,tenant_id,role) values ($1,$2,'abgeordneter')", [deputy, office]);
 await q("insert into public.user_tenant_memberships (user_id,tenant_id,role) values ($1,$2,'abgeordneter')", [otherDeputy, office]);
 
@@ -251,7 +251,7 @@ assert.deepEqual(await memberships(faction, deputy), [{ role: 'abgeordneter', is
 await q('update public.tenants set is_active=false where id=$1', [office]);
 assert.deepEqual(await memberships(faction, deputy), [{ role: 'abgeordneter', is_active: false }]);
 
-// Eine Büromitgliedschaft ohne Konto in public.users (verwaister Nutzer) darf
+// Eine Büromitgliedschaft ohne Konto in auth.users (verwaister Nutzer) darf
 // keine abgeleitete Mitgliedschaft und keinen Audit-Eintrag erzeugen; die
 // Audit-Tabelle verlangt einen vorhandenen Nutzer.
 const orphan = uuid(99);

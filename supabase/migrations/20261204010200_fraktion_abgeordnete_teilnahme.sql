@@ -263,7 +263,7 @@ begin
     update public.user_tenant_memberships m set is_active = false
       where m.tenant_id = mapping.tenant_id and m.user_id = mapping.user_id
         and m.role = 'abgeordneter' and m.is_active;
-    if found and exists (select 1 from public.users u where u.id = mapping.user_id) then
+    if found and exists (select 1 from auth.users u where u.id = mapping.user_id) then
       insert into public.audit_log_entries (tenant_id, user_id, action, payload)
       values (mapping.tenant_id, mapping.user_id, 'security.fraktion_abgeordneter_entzogen',
         jsonb_build_object('target_user_id', mapping.user_id,
@@ -288,10 +288,10 @@ begin
       where bm.tenant_id = link.buero_tenant_id
         and bm.is_active and bm.role = 'abgeordneter'
     loop
-      -- Ohne Konto in public.users entsteht keine abgeleitete Mitgliedschaft:
+      -- Ohne Konto in auth.users entsteht keine abgeleitete Mitgliedschaft:
       -- eine Büromitgliedschaft kann verwaist sein, ihre Audit-Schreibung
       -- scheitert dann an audit_log_entries.user_id.
-      continue when not exists (select 1 from public.users u where u.id = member.user_id);
+      continue when not exists (select 1 from auth.users u where u.id = member.user_id);
       insert into public.user_tenant_memberships (tenant_id, user_id, role, is_active)
       values (link.fraktion_tenant_id, member.user_id, 'abgeordneter', true)
       on conflict (user_id, tenant_id) do update set is_active = true
