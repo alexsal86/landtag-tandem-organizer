@@ -185,7 +185,7 @@ export function useMeetingCreate(deps: UseMeetingCreateDeps) {
             .from('meetings').select('*').eq('tenant_id', currentTenant.id).eq('user_id', user.id)
             .neq('status', 'archived').order('meeting_date', { ascending: false });
           if (reloadError) throw reloadError;
-          if (allMeetings) setMeetings(allMeetings.map((m: Record<string, any>) => ({ ...m, meeting_date: new Date(m.meeting_date) })));
+          if (allMeetings) setMeetings(allMeetings.map((m) => ({ ...m, meeting_date: new Date(m.meeting_date) })));
         } catch (e) {
           debugConsole.error('Error reloading meetings after create:', e);
           gaps.push("Meetingliste");

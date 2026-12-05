@@ -14,6 +14,7 @@ export interface AppointmentRequest {
   duration_minutes: number;
   location: string | null;
   response_deadline: string | null;
+  urgent_override: boolean;
   notes: string | null;
   recommendation: RequestRecommendation | null;
   recommendation_note: string | null;
@@ -74,22 +75,27 @@ function toDay(value: string): number {
   return new Date(y, m - 1, d).getTime();
 }
 
-/**
- * A request is urgent when it must be decided before the next Jour fixe:
- * its date or its response deadline is on/before the next Jour fixe day.
- * Without a scheduled Jour fixe, anything within the next 7 days is urgent.
- */
-export function isUrgent(
-  r: Pick<AppointmentRequest, "requested_date" | "response_deadline" | "status">,
-  nextJourFixeDate: string | null,
-  today: Date = new Date(),
-): boolean {
-  if (r.status !== "open") return false;
-  const limit = nextJourFixeDate
+type RequestDates = Pick<AppointmentRequest, "requested_date" | "response_deadline">;
+
+/** Inclusive Jour-fixe cutoff. Without a Jour fixe, use the next seven days. */
+export function automaticUrgency(dates: RequestDates, nextJourFixeDate: string | null, today = new Date()) {
+  const cutoff = nextJourFixeDate
     ? toDay(nextJourFixeDate)
     : new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7).getTime();
-  const earliest = Math.min(toDay(r.requested_date), r.response_deadline ? toDay(r.response_deadline) : Infinity);
-  return earliest <= limit;
+  return {
+    appointment: toDay(dates.requested_date) <= cutoff,
+    deadline: dates.response_deadline !== null && toDay(dates.response_deadline) <= cutoff,
+  };
+}
+
+export function isUrgent(
+  request: RequestDates & Pick<AppointmentRequest, "status"> & Partial<Pick<AppointmentRequest, "urgent_override">>,
+  nextJourFixeDate: string | null,
+  today = new Date(),
+): boolean {
+  if (request.status !== "open") return false;
+  const { appointment, deadline } = automaticUrgency(request, nextJourFixeDate, today);
+  return request.urgent_override === true || appointment || deadline;
 }
 
 export function sortByEarliest<T extends Pick<AppointmentRequest, "requested_date" | "response_deadline">>(list: T[]): T[] {

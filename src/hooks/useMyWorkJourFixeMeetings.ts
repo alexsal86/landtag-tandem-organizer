@@ -246,7 +246,7 @@ export function useMyWorkJourFixeMeetings(userId?: string) {
     };
 
     const handleMeetingChange = (payload: RealtimePostgresChangesPayload<Meeting>) => {
-      const touchedMeetingId = payload.new.id;
+      const touchedMeetingId = "id" in payload.new ? payload.new.id : undefined;
       scheduleInvalidation({
         meetings: true,
         participants: Boolean(touchedMeetingId && allMeetingIdSet.has(touchedMeetingId)),
@@ -257,7 +257,8 @@ export function useMyWorkJourFixeMeetings(userId?: string) {
       // Delete-Events liefern nur den Primärschlüssel und werden von Realtime
       // nicht gefiltert – hier ist die Prüfung Teil der Zustandspflege, nicht
       // eine doppelte Sichtbarkeitsfilterung.
-      if (!payload.old.id || !allMeetingIdSet.has(payload.old.id)) return;
+      const deletedMeetingId = "id" in payload.old ? payload.old.id : undefined;
+      if (!deletedMeetingId || !allMeetingIdSet.has(deletedMeetingId)) return;
       scheduleInvalidation({ meetings: true, participants: true });
     };
 

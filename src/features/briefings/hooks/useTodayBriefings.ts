@@ -47,8 +47,8 @@ function useDatedBriefings(upcoming: boolean) {
       const eligible = briefings.filter(b => canReadDailyBriefing(b.briefing_date, b.created_at, today));
       if (eligible.length === 0) return [];
 
-      const authorIds = Array.from(new Set(eligible.map((b: Record<string, any>) => b.author_id)));
-      const briefingIds = eligible.map((b: Record<string, any>) => b.id);
+      const authorIds = Array.from(new Set(eligible.map((b) => b.author_id)));
+      const briefingIds = eligible.map((b) => b.id);
 
       const [profilesRes, readsRes] = await Promise.all([
         supabase
@@ -67,11 +67,11 @@ function useDatedBriefings(upcoming: boolean) {
 
       type ProfileLite = { user_id: string; display_name: string | null; avatar_url: string | null };
       const profileMap = new Map<string, ProfileLite>(
-        ((profilesRes.data ?? []) as ProfileLite[]).map((p) => [p.user_id, p]),
+        (profilesRes.data ?? []).map((p) => [p.user_id, p]),
       );
       const reads = new Map((readsRes.data ?? []).map(row => [row.briefing_id, row.read_at]));
 
-      return eligible.map((b: Record<string, any>) => {
+      return eligible.map((b) => {
         const profile = profileMap.get(b.author_id);
         return {
           ...b,

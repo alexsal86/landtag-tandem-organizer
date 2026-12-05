@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { useQuickNoteEditor } from "./useQuickNoteEditor";
 import { useQuickNoteDialogs } from "./useQuickNoteDialogs";
+import { LocalWritesLockedError, lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 import type { useQuickNotesData } from "./useQuickNotesData";
 import type { QuickNote } from "./types";
 
@@ -14,11 +15,11 @@ let queue: ReturnType<typeof vi.fn>;
 let cached: QuickNote;
 function useEditor() {
   const dialogs = useQuickNoteDialogs();
-  const data = { repository: { scope: { userId: "user", tenantId: "tenant" }, queue, getNotes: () => [cached] } } as unknown as ReturnType<typeof useQuickNotesData>;
+  const data = { repository: { scope: { userId: "user", tenantId: "tenant" }, queue, getNotes: () => [cached] }, gateway: { saveText: queue } } as unknown as ReturnType<typeof useQuickNotesData>;
   return { ...dialogs, ...useQuickNoteEditor(data, dialogs) };
 }
-beforeEach(() => { vi.useFakeTimers(); localStorage.clear(); cached = { ...note }; queue = vi.fn().mockResolvedValue({ id: note.id }); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => { vi.useFakeTimers(); unlockLocalWrites(); localStorage.clear(); cached = { ...note }; queue = vi.fn().mockResolvedValue({ id: note.id }); });
+afterEach(() => { vi.useRealTimers(); unlockLocalWrites(); });
 
 describe("note autosave", () => {
   it("debounces, leaves the editor open and keeps the displayed text after local commit", async () => {
@@ -52,12 +53,59 @@ describe("note autosave", () => {
     expect(result.current.editSaveStatus).toContain("Speicher voll");
     expect(localStorage.getItem("quick-note-draft:user:tenant:edit:note")).toContain("Nicht verlieren");
   });
+  it("keeps the text and says it is unsaved while the sign-out lock refuses the commit", async () => {
+    lockLocalWrites("user", "Abmeldung läuft");
+    queue.mockRejectedValueOnce(new LocalWritesLockedError());
+    const { result } = renderHook(useEditor);
+    act(() => result.current.openEditDialog(note));
+    act(() => result.current.setEditContent("<p>Nicht gesichert</p>"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+
+    expect(result.current.editDialogOpen).toBe(true);
+    expect(result.current.editContent).toBe("<p>Nicht gesichert</p>");
+    expect(result.current.editSaveStatus).toContain("Abmeldung läuft");
+    // Die Sperre verhindert auch den localStorage-Entwurf: nichts darf als gesichert gelten.
+    expect(localStorage.getItem("quick-note-draft:user:tenant:edit:note")).toBeNull();
+  });
   it("persists the draft's original revision across an editor reload", async () => {
     localStorage.setItem("quick-note-draft:user:tenant:edit:note", JSON.stringify({ title: "Titel", content: "<p>Alter Entwurf</p>", baseRevision: 2 }));
     const { result } = renderHook(useEditor);
     act(() => result.current.openEditDialog(note));
     await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
     expect(queue.mock.calls[0][0].note.revision).toBe(2);
+  });
+  it("leert eine bestehende Notiz vollständig und sichert den leeren Stand automatisch", async () => {
+    const { result } = renderHook(useEditor);
+    act(() => result.current.openEditDialog(note));
+    act(() => result.current.setEditTitle(""));
+    act(() => result.current.setEditContent(""));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+    expect(queue).toHaveBeenCalledOnce();
+    expect(queue.mock.calls[0][0].note.id).toBe("note");
+    expect(queue.mock.calls[0][0].title).toBeNull();
+    expect(queue.mock.calls[0][0].content).toBe("");
+    expect(result.current.editDialogOpen).toBe(true);
+    expect(result.current.editContent).toBe("");
+  });
+  it("speichert den leeren Stand über den Speichern-Button und schließt den Dialog", async () => {
+    const { result } = renderHook(useEditor);
+    act(() => result.current.openEditDialog(note));
+    act(() => result.current.setEditTitle(""));
+    act(() => result.current.setEditContent(""));
+    await act(async () => { await result.current.handleSaveEdit(); });
+    expect(queue).toHaveBeenCalledOnce();
+    expect(queue.mock.calls[0][0].title).toBeNull();
+    expect(queue.mock.calls[0][0].content).toBe("");
+    expect(result.current.editDialogOpen).toBe(false);
+  });
+  it("legt aus einem vollständig leeren Text weiterhin keine neue Notiz an", async () => {
+    const { result } = renderHook(useEditor);
+    act(() => result.current.openEditDialog(note));
+    act(() => result.current.setEditTitle(""));
+    act(() => result.current.setEditContent(""));
+    await act(async () => { await result.current.saveDraftAsCopy(); });
+    expect(queue).not.toHaveBeenCalled();
+    expect(result.current.editDialogOpen).toBe(true);
   });
   it("does not blindly upload legacy drafts that have no base revision", async () => {
     localStorage.setItem("quick-note-draft:user:tenant:edit:note", JSON.stringify({ title: "Titel", content: "<p>Alt</p>" }));

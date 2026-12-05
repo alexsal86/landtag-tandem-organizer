@@ -86,6 +86,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `annual-task-stafette` | `duplicate` | Erneute Übergabe liefert dieselbe Aufgabe | workflow | — |
 | `annual-task-stafette` | `guard` | Jahresabschluss außerhalb der Büroaufgabe blockiert | db | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
+| `decision-lifecycle` | `dashboard-nudge-visibility` | Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
 | `decision-lifecycle` | `add-participant` | Teilnehmer (sich selbst) hinzufügen | db | — |
@@ -396,7 +397,7 @@ Setzt eine Aufgabe auf abgeschlossen, stempelt die Erledigung und stößt Folgep
 - Keine.
 
 ### `tasks.assign` — Aufgabe zuweisen
-Weist eine oder mehrere Personen zu, hält die Zuweisungsliste synchron und erlaubt die Übergabe an die Stellvertretung. Der Selbsttest prüft Mehrfachzuweisung über task_assignees samt Altfeld sowie die Vertretungsübergabe mit Selbstübergabe-Sperre.
+Weist eine oder mehrere Personen zu, hält die Zuweisungsliste synchron und erlaubt die Übergabe an die Stellvertretung. Der Selbsttest prüft Mehrfachzuweisung über task_assignees samt Altfeld sowie die Vertretungsübergabe mit Selbstübergabe-Sperre. Die Empfängerauswahl benennt über list_task_assignees die eigenen Mitglieder und die Ansprechpersonen der zugeordneten Seite; task_linked_access öffnet ausschließlich die ausdrücklich zugewiesene Aufgabe.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -409,7 +410,7 @@ Weist eine oder mehrere Personen zu, hält die Zuweisungsliste synchron und erla
 - **Services:** `src/lib/taskAssignees.ts`
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `parse_task_assignee_ids`, `sync_task_assignees_from_task`, `handover_tasks_to_deputy`, `list_task_deputy_ids`
+- **Datenbankfunktionen:** `parse_task_assignee_ids`, `sync_task_assignees_from_task`, `handover_tasks_to_deputy`, `list_task_deputy_ids`, `list_task_assignees`, `task_linked_access`
 - **Tabellen:** `tasks`, `task_assignees`, `profiles`
 - **Abhängigkeiten:** `tasks.create`, `tasks.ball-owner`
 - **Selbsttests:** `task-lifecycle`, `task-stafette-lifecycle`
@@ -423,6 +424,7 @@ Weist eine oder mehrere Personen zu, hält die Zuweisungsliste synchron und erla
 - src/lib/taskAssignees.ts
 - src/hooks/useAllPersonContacts.tsx
 - src/hooks/useTenantProfiles.ts
+- supabase/migrations/20261205090000_fraktion_shared_workflows.sql
 - src/features/selftest/scenarios/task-stafette-lifecycle.ts
 
 **Bekannte Einschränkungen**

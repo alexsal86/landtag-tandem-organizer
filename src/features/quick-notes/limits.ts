@@ -19,6 +19,23 @@ export const QUICK_NOTE_RETENTION = {
   batch: 5000,
 } as const;
 
+/**
+ * Serverseitige Quoten aus Stufe 1.6 (QN-16). Die Datenbank prüft dieselben
+ * Werte in `20261205144000_quick_note_write_quotas.sql`; abweichende Zahlen
+ * fallen in `limits.test.ts`, im Selbsttest und im Datenbank-Harness auf.
+ *
+ * Schreibvorgänge zählen je Konto und Arbeitsbereich in einem festen Fenster;
+ * Wiederholungen mit vorhandener Quittung und Konflikte verbrauchen nichts.
+ * Versionen und Quittungen bleiben je Notiz begrenzt, wobei nur bestätigte,
+ * ältere Quittungen weichen.
+ */
+export const QUICK_NOTE_QUOTAS = {
+  windowMinutes: 10,
+  writesPerWindow: 1800,
+  versionsPerNote: 300,
+  receiptsPerNote: 1000,
+} as const;
+
 /** Zeichen zählen wie PostgreSQL `char_length` (Code-Punkte, nicht UTF-16-Einheiten). */
 export const characterCount = (value: string) => [...value].length;
 

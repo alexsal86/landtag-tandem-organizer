@@ -4,6 +4,10 @@
     "noImplicitAny": true
   },
   "include": [
-    "src/hooks/useQuickNotes.ts"
+    "src/features/quick-notes/**/*.ts",
+    "src/features/quick-notes/**/*.tsx",
+    "src/hooks/quickNotes/**/*.ts",
+    "src/hooks/useQuickNotes.ts",
+    "src/hooks/useQuickNoteDraft.ts"
   ]
 }

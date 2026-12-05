@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/context-menu";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import { STALE_TIME } from "@/lib/query-cache";
 import {
   CHANGE_QUICK_MINUTES,
   addMinutesToStart,
@@ -71,7 +72,9 @@ export function useAlerts() {
   return useQuery<AppointmentChangeAlertLike[]>({
     queryKey: [KEY, tenantId],
     enabled: !!tenantId,
-    refetchInterval: 60_000,
+    // Kein Polling mehr: appointment_change_alerts ist in der Invalidation-Map
+    // von useDashboardRealtime und aktualisiert den Cache ereignisbasiert.
+    staleTime: STALE_TIME.LIST_WITH_REALTIME,
     queryFn: async () => {
       const since = new Date(Date.now() - 2 * 86400000).toISOString();
       const { data, error } = await supabase

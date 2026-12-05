@@ -61,7 +61,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | Szenario | Titel | deklarierte Tabellen | deklarierte Prüfungen | letzter Lauf |
 |---|---|---:|---:|---|
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | 3 | 23 | — |
-| `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | 3 | 0 | — |
+| `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | 4 | 0 | — |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | 2 | 4 | — |
 | `daily-briefing-lifecycle` | Tages-Briefings (Vortag-Regel) | 1 | 0 | — |
 | `day-slip-lifecycle` | Tageszettel-Lifecycle (Links → Neuladen → Übernahme auf Folgetag) | 3 | 27 | — |
@@ -88,6 +88,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-briefing-key-points` | Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-preview` | Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-timing` | Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-focus-window` | Große Terminkarte ab sechs Stunden und Anschlusstermin in Dein Tag | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-precedence-changes` | Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler | logic | — |
 | `appointment-briefing-lifecycle` | `briefing-role-approval` | Rollenrechte und Freigaben: Zuarbeit reicht nicht zum Entscheiden | logic | — |
 | `appointment-briefing-lifecycle` | `mobile-focus-layout` | Mobile Darstellung: kurze interne Termine als Hinweis, sonst kompakt | logic | — |
@@ -135,6 +136,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-lifecycle` | `create-preparation` | Briefing/Vorbereitung mit allen Strukturfeldern | db | — |
 | `appointment-lifecycle` | `create-feedback` | Feedback (abgeschlossen, mit Notizen) | db | — |
 | `appointment-lifecycle` | `feedback-unique` | Zweite Rückmeldung zum selben Termin wird abgewiesen | workflow | — |
+| `appointment-request-lifecycle` | `request-urgency` | Automatische und manuelle Dringlichkeit | logic | — |
 | `appointment-request-lifecycle` | `create` | Anfrage anlegen | db | — |
 | `appointment-request-lifecycle` | `guard` | Direkte Statusänderung wird blockiert | db | — |
 | `appointment-request-lifecycle` | `decide` | Über Freigabe-Funktion zusagen → Termin entsteht | workflow | — |
@@ -185,6 +187,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `cross-day-search` | Volltextsuche filtert Zeilen nach Text, Status, Entität und Zeitraum | logic | — |
 | `day-slip-lifecycle` | `close-overview` | Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes und Wiedervorlagen | logic | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
+| `decision-lifecycle` | `dashboard-nudge-visibility` | Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
 | `decision-lifecycle` | `add-participant` | Teilnehmer (sich selbst) hinzufügen | db | — |
@@ -640,7 +643,7 @@ Erzeugt ICS-Einladungen, versendet sie und stempelt den Versand am Termin.
 - Keine.
 
 ### `appointments.requests` — Terminanfrage stellen und entscheiden
-Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht.
+Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf über decide_appointment_request zusagen und damit atomar einen Termin erzeugen. Eilige offene Anfragen (vor dem nächsten Jour fixe, sonst innerhalb von sieben Tagen) erscheinen zusätzlich zwischen den Handlungsschritten von „Heute zuerst“ – für Entscheider, für die Person, die die Anfrage erfasst hat, und für die Person, die die Empfehlung vorbereitet hat und damit die Entscheidung nachhält; je Anfrage bleibt es bei einem Eintrag. Entscheidungsreife Anfragen mit vom Büro vorbereiteter Empfehlung (Zusage, Absage, Vertretung) erscheinen zusätzlich in „Beim Abgeordneten“; Anfragen ohne Empfehlung und solche mit „Rückfrage nötig“ warten noch auf das Büro und erscheinen dort nicht. Im Abgeordneten-Dashboard stehen eilige Anfragen mit dem Chip „Eilig“ unter „Braucht deine Entscheidung“. Die erste eilige Anfrage ist standardmäßig geöffnet. Zusage und Absage verwenden dieselbe Schaltflächenkomponente und dieselben Optionen wie Ja und Nein. Im Erfassungsdialog ist „Rückmeldung bis“ immer sichtbar. Die automatische Vorschau nennt Termindatum und Rückmeldefrist als Gründe, sobald sie bis zum Jour fixe (oder ohne Jour fixe innerhalb von sieben Tagen) liegen. „Eilige Entscheidung erforderlich“ wird als eigenes Datenbankfeld gespeichert und ergänzt die automatische Einstufung in den Übersichten. Die Entscheidungszeilen verwenden eine gemeinsame Auswahl, sodass immer nur eine Zeile geöffnet ist.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -649,7 +652,7 @@ Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf �
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/features/appointment-requests/AppointmentRequestHost.tsx`, `src/features/appointment-requests/AppointmentRequestCreateDialog.tsx`, `src/features/appointment-requests/AppointmentRequestDetailDialog.tsx`, `src/features/appointment-requests/AppointmentRequestList.tsx`
+- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardTab.tsx`, `src/features/appointment-requests/AppointmentRequestHost.tsx`, `src/features/appointment-requests/AppointmentRequestCreateDialog.tsx`, `src/features/appointment-requests/AppointmentRequestDetailDialog.tsx`, `src/features/appointment-requests/AppointmentRequestList.tsx`, `src/components/task-decisions/DecisionOptionButton.tsx`
 - **Services:** —
 - **Hooks:** `src/features/appointment-requests/useAppointmentRequests.ts`
 - **Edge Functions:** —
@@ -667,6 +670,7 @@ Erfasst Terminanfragen in einer eigenen Tabelle; nur die Entscheiderrolle darf �
 - src/features/appointment-requests/AppointmentRequestHost.tsx
 - src/features/appointment-requests/logic.ts
 - src/features/selftest/scenarios/appointment-request-lifecycle.ts
+- supabase/migrations/20261205131000_appointment_request_manual_urgency.sql
 
 **Bekannte Einschränkungen**
 
@@ -755,7 +759,7 @@ Mandantenbezogene Vorlagen für die Angaben „Für den Abgeordneten“: Beitrag
 - Keine.
 
 ### `appointments.feedback-drafts` — Private Rückmeldungsentwürfe und verzahnte Nachbereitung
-Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung wird über save_appointment_debrief_memory als Aufgabe und Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug in einer Transaktion gespeichert; schlägt der Eintrag fehl, entsteht auch keine Aufgabe, und ein erneuter Klick legt nichts doppelt an. Erkenntnisse aus demselben Dialog laufen über dieselbe Serverfunktion (ohne Aufgabe) und tragen ebenfalls den Terminbezug; ein direktes Schreiben in contact_briefing_memory gibt es dort nicht mehr. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen.
+Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro Person in appointment_feedback_drafts (RLS nur Eigentümer, kein Admin- oder Bürozugriff) und werden über alle Geräte synchronisiert; lokal bleibt ein Puffer, der beim ersten Laden einmalig in die Datenbank übernommen wird. Erst „Ans Büro senden“ übermittelt den Text als Rückmeldung. Eine Zusage aus der Nachbereitung wird über save_appointment_debrief_memory als Aufgabe und Kontaktgedächtnis-Eintrag (role_note) mit Terminbezug in einer Transaktion gespeichert; schlägt der Eintrag fehl, entsteht auch keine Aufgabe, und ein erneuter Klick legt nichts doppelt an. Erkenntnisse aus demselben Dialog laufen über dieselbe Serverfunktion (ohne Aufgabe) und tragen ebenfalls den Terminbezug; ein direktes Schreiben in contact_briefing_memory gibt es dort nicht mehr. Nachbereitung und Erinnerungen nennen die erwartete Person ausdrücklich („Rückmeldung von …“), statt nur den Termin zu zeigen. „Rückmeldung ans Büro“ zeigt im Kartenkopf keine Terminanzahl.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

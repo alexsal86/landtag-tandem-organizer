@@ -47,6 +47,7 @@ import { format } from "date-fns";
 import { de } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
+import { isRecord } from "@/components/administration/jsonValue";
 
 interface AnnualTask {
   id: string;
@@ -83,6 +84,17 @@ interface ExecutionResult {
   message?: string;
 }
 
+const parseExecutionResult = (value: unknown): ExecutionResult | null => {
+  if (!isRecord(value) || typeof value.success !== "boolean") return null;
+  return {
+    success: value.success,
+    affected_employees: typeof value.affected_employees === "number" ? value.affected_employees : undefined,
+    archived_year: typeof value.archived_year === "number" ? value.archived_year : undefined,
+    new_year: typeof value.new_year === "number" ? value.new_year : undefined,
+    message: typeof value.message === "string" ? value.message : undefined,
+  };
+};
+
 const MONTH_NAMES = [
   "Januar", "Februar", "März", "April", "Mai", "Juni",
   "Juli", "August", "September", "Oktober", "November", "Dezember"
@@ -102,7 +114,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   system: "bg-muted text-foreground",
 };
 
-const FUNCTION_DESCRIPTIONS: Record<string, { title: string; actions: string[] }> = {
+const FUNCTION_DESCRIPTIONS = {
   execute_reset_vacation_days: {
     title: "Urlaubstage zurücksetzen",
     actions: [
@@ -133,7 +145,12 @@ const FUNCTION_DESCRIPTIONS: Record<string, { title: string; actions: string[] }
       "Erfasst Krankentage",
     ],
   },
-};
+} satisfies Record<string, { title: string; actions: string[] }>;
+
+type AnnualTaskFunction = keyof typeof FUNCTION_DESCRIPTIONS;
+
+const isAnnualTaskFunction = (value: string | null): value is AnnualTaskFunction =>
+  value !== null && Object.prototype.hasOwnProperty.call(FUNCTION_DESCRIPTIONS, value);
 
 export function AnnualTasksView() {
   const { user } = useAuth();
@@ -293,6 +310,13 @@ export function AnnualTasksView() {
 
       // Execute the function if available
       if (selectedTask.execute_function) {
+        if (!isAnnualTaskFunction(selectedTask.execute_function)) {
+          notify.error("Unbekannte Jahresfunktion", {
+            description: "Die hinterlegte Funktion ist in dieser Ansicht nicht verfügbar.",
+          });
+          setCompleting(false);
+          return;
+        }
         const { data, error } = await supabase.rpc(
           selectedTask.execute_function,
           { p_tenant_id: currentTenant.id }
@@ -309,7 +333,14 @@ export function AnnualTasksView() {
           return;
         }
 
-        result = data as ExecutionResult;
+        result = parseExecutionResult(data);
+        if (!result) {
+          notify.error("Ungültiges Funktionsergebnis", {
+            description: "Die Jahresfunktion hat kein auswertbares Ergebnis geliefert.",
+          });
+          setCompleting(false);
+          return;
+        }
         setExecutionResult(result);
       }
 
@@ -407,7 +438,8 @@ export function AnnualTasksView() {
 
       if (error) throw error;
 
-      const result = data as ExecutionResult;
+      const result = parseExecutionResult(data);
+      if (!result) throw new Error("Ungültiges Ergebnis der Jahresstatistik.");
       notify.success("Jahresstatistik erstellt", { 
         description: `${result.affected_employees || 0} Mitarbeiter wurden aktualisiert.`
       

@@ -392,6 +392,10 @@
               "label": "Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte"
             },
             {
+              "id": "appointment-focus-window",
+              "label": "Große Terminkarte ab sechs Stunden und Anschlusstermin in Dein Tag"
+            },
+            {
               "id": "appointment-focus-precedence-changes",
               "label": "Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler"
             },
@@ -533,6 +537,7 @@
           "tables": [
             "appointments",
             "appointment_preparations",
+            "appointment_preparation_history",
             "appointment_feedback"
           ],
           "features": [
@@ -621,6 +626,10 @@
             "appointments.requests"
           ],
           "steps": [
+            {
+              "id": "request-urgency",
+              "label": "Automatische und manuelle Dringlichkeit"
+            },
             {
               "id": "create",
               "label": "Anfrage anlegen"
@@ -1181,7 +1190,9 @@
             "quicknotes.manage",
             "quicknotes.offline",
             "quicknotes.page",
-            "quicknotes.retention"
+            "quicknotes.quotas",
+            "quicknotes.retention",
+            "quicknotes.search"
           ],
           "steps": [
             {
@@ -1205,12 +1216,32 @@
               "label": "Notizen: Metadatenkonflikte bleiben wiederholbar, verwaiste Nachfolger werden frei"
             },
             {
+              "id": "offline-outbox-diagnostics",
+              "label": "Notizen: Outbox nennt Art, Alter, Fehlerklasse und blockierte Kette"
+            },
+            {
+              "id": "offline-sync-telemetry",
+              "label": "Notizen: Sync-Telemetrie bleibt ohne Inhalte und IDs"
+            },
+            {
               "id": "quick-note-retention",
               "label": "Notizen: Aufbewahrung und Längen sind begrenzt"
             },
             {
+              "id": "quick-note-quotas",
+              "label": "Notizen: Quoten begrenzen Schreibvorgänge, Versionen und Quittungen"
+            },
+            {
               "id": "quick-note-pagination",
               "label": "Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken"
+            },
+            {
+              "id": "quick-note-storage-pages",
+              "label": "Archiv/Papierkorb: Cursor bleibt an Sicht, Suche und Filter gebunden"
+            },
+            {
+              "id": "quick-note-search",
+              "label": "Notizen: Volltextsuche bleibt beim Cursor und beim Offline-Stand"
             },
             {
               "id": "local-data-cleanup",
@@ -1223,6 +1254,10 @@
             {
               "id": "local-retention",
               "label": "Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist"
+            },
+            {
+              "id": "orphan-draft-cleanup",
+              "label": "Notizen: verwaiste Entwürfe bleiben auf Notiz und Arbeitsbereich begrenzt"
             },
             {
               "id": "signout-warning",
@@ -1302,7 +1337,7 @@
             },
             {
               "id": "tenant-boundary",
-              "label": "Mandantengrenze: keine fremde Zeile, keine fremde Notiz"
+              "label": "Mandantengrenze und Schreibrechte: keine fremde Zeile, kein direktes INSERT"
             },
             {
               "id": "single-write-path",
@@ -1637,6 +1672,10 @@
             {
               "id": "workbench-boundaries",
               "label": "Werkbank- und Rundengrenzen"
+            },
+            {
+              "id": "deputy-participation",
+              "label": "Abgeordnete aus der Büro-Zuordnung"
             }
           ]
         },
@@ -1688,9 +1727,12 @@
           "tables": [
             "task_decisions",
             "fraktion_arbeitskreise",
-            "task_decision_participants"
+            "task_decision_participants",
+            "fraktion_decision_umsetzung",
+            "fraktion_decision_task_adoptions"
           ],
           "features": [
+            "decisions.register",
             "fraktion.startseite"
           ],
           "steps": [
@@ -1709,6 +1751,10 @@
             {
               "id": "kennzahlen",
               "label": "Kennzahlen ohne zweite Engine"
+            },
+            {
+              "id": "beschlussregister",
+              "label": "Vollständige Registerprojektion und Umsetzung"
             }
           ]
         }
@@ -2000,6 +2046,7 @@
             "decisions.outcome-rules",
             "decisions.participants",
             "decisions.phase-model",
+            "decisions.register",
             "decisions.remind",
             "decisions.result-summary",
             "decisions.search-pagination",
@@ -2017,6 +2064,10 @@
             {
               "id": "dashboard-nudges",
               "label": "Anstupsen: zehn Sekunden und 24-Stunden-Sperre"
+            },
+            {
+              "id": "dashboard-nudge-visibility",
+              "label": "Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf"
             },
             {
               "id": "dashboard-voting",
@@ -3378,7 +3429,11 @@
             },
             {
               "id": "admin-access",
-              "label": "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht"
+              "label": "Verwaltungszugriff: Dateiprüfung und Bestätigungspflicht"
+            },
+            {
+              "id": "admin-access-rpc",
+              "label": "Verwaltungs-RPC liefert Kennzahlen nur an Superadmins"
             },
             {
               "id": "import-preview-analysis",

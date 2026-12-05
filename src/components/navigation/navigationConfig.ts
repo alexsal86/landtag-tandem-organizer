@@ -1,10 +1,12 @@
+import { PencilSparkles } from "@/components/icons/PencilSparkles";
 import {
   NotebookTabs, Newspaper, MessageSquare, Calendar, CheckSquare, Briefcase,
-  Users, MapPin, Database, CalendarPlus, Vote, FileText, Calculator, StickyNote, Tags,
-  Shield, Settings, ArrowLeftRight, type LucideIcon,
+  Users, MapPin, Database, CalendarPlus, Vote, FileText, Calculator, Tags,
+  Shield, Settings, ArrowLeftRight, Clock, type LucideIcon,
 } from "lucide-react";
 import { MODULE_ROUTES } from "@/lib/tenant-modules";
 import type { ResolvedUserRole } from "@/hooks/useResolvedUserRole";
+import { officeRoleFlags } from "../../../supabase/functions/_shared/tenant-roles";
 
 export interface NavigationAccess {
   role: ResolvedUserRole;
@@ -18,7 +20,7 @@ export interface NavigationDestination {
   iconName: string;
   route: string;
   keywords?: string;
-  permission?: "team" | "admin";
+  permission?: "team" | "admin" | "employee";
   preview?: "calendar" | "tasks" | "files" | "communication" | "people";
   create?: { label: string; route: string; keywords?: string };
 }
@@ -34,7 +36,7 @@ export const navigationSections: {
     { id: "calendar", label: "Kalender", route: "/calendar", icon: Calendar, iconName: "Calendar", keywords: "Termin Terminkalender Sprechstunde", preview: "calendar",
       create: { label: "Neuer Termin", route: "/calendar?action=create-appointment" } },
     { id: "chat", label: "Chat", route: "/chat", icon: MessageSquare, iconName: "MessageSquare", keywords: "Matrix Nachrichten Kommunikation", preview: "communication" },
-    { id: "notes", label: "Notizen", route: "/notes", icon: StickyNote, iconName: "StickyNote", keywords: "Notiz Quick Note" },
+    { id: "notes", label: "Notizen", route: "/notes", icon: PencilSparkles, iconName: "PencilSparkles", keywords: "Notiz Quick Note" },
   ] },
   { id: "parliament", label: "Parlament & Vorgänge", items: [
     { id: "casefiles", label: "Fallakten", route: "/casefiles", icon: Briefcase, iconName: "Briefcase", keywords: "Akte Akten Vorgang Anliegen Fälle", preview: "files",
@@ -55,6 +57,7 @@ export const navigationSections: {
     { id: "eventplanning", label: "Planungen", route: "/eventplanning", icon: CalendarPlus, iconName: "CalendarPlus", keywords: "Veranstaltung Termin Event",
       create: { label: "Neue Planung", route: "/eventplanning?action=create-eventplanning", keywords: "Veranstaltung Termin" } },
     { id: "employee", label: "Team", route: "/employee", icon: Users, iconName: "Users", keywords: "Personal Mitarbeitende", permission: "team" },
+    { id: "time", label: "Zeiterfassung", route: "/time", icon: Clock, iconName: "Clock", keywords: "Arbeitszeit Stempeln Urlaub Überstunden Meine Zeit", permission: "employee" },
   ] },
   { id: "research", label: "Recherche", items: [
     { id: "news", label: "News", route: "/news", icon: Newspaper, iconName: "Newspaper", keywords: "Nachrichten Meldungen RSS" },
@@ -79,6 +82,7 @@ export const lettersDestination: NavigationDestination = {
 export function isDestinationAllowed(item: NavigationDestination, access: NavigationAccess) {
   if (item.permission === "team") return access.role === "abgeordneter" || access.role === "bueroleitung";
   if (item.permission === "admin") return access.hasAdminAccess;
+  if (item.permission === "employee") return officeRoleFlags(access.role).isEmployee;
   return true;
 }
 

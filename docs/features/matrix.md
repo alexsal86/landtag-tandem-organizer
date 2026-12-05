@@ -22,8 +22,10 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `quicknotes.checklists` | arbeitsbereich | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
 | `quicknotes.page` | arbeitsbereich | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `quicknotes.drag-sort` | arbeitsbereich | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
-| `quicknotes.offline` | arbeitsbereich | fachlich | implementiert | UI | Unit-Test | unbekannt | 1 | 3 | 0 | 0 | ja |
-| `quicknotes.manage` | arbeitsbereich | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | ja |
+| `quicknotes.offline` | arbeitsbereich | fachlich | implementiert | UI | Unit-Test | unbekannt | 1 | 7 | 0 | 0 | ja |
+| `quicknotes.manage` | arbeitsbereich | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 12 | 0 | 0 | ja |
+| `quicknotes.quotas` | arbeitsbereich | sicherheit | implementiert | systemseitig | Unit-Test | bestanden | 1 | 3 | 0 | 0 | ja |
+| `quicknotes.search` | arbeitsbereich | fachlich | implementiert | UI | Unit-Test | bestanden | 1 | 2 | 0 | 0 | ja |
 | `search.global` | arbeitsbereich | fachlich | implementiert | UI | Integrationstest | bestanden | 0 | 0 | 2 | 0 | nein |
 | `platform.auth` | arbeitsbereich | sicherheit | implementiert | UI | Selbsttest | bestanden | 1 | 5 | 0 | 0 | ja |
 | `platform.self-registration` | arbeitsbereich | sicherheit | entfernt | nicht anwendbar | Unit-Test | bestanden | 0 | 1 | 0 | 0 | nein |
@@ -48,7 +50,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `tasks.templates` | aufgaben | fachlich | implementiert | UI | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
 | `tasks.recurring` | aufgaben | automatisiert | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | ja |
 | `tasks.assign` | aufgaben | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 0 | 0 | 0 | nein |
-| `exchange.workspace` | austausch | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 2 | 0 | ja |
+| `exchange.workspace` | austausch | fachlich | veraltet | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 2 | 0 | ja |
 | `automation.runs` | automation | automatisiert | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `automation.office-packages` | automation | automatisiert | implementiert | rollenabhängig | Unit-Test | unbekannt | 0 | 1 | 0 | 0 | nein |
 | `automation.annual-routines` | automation | administrativ | implementiert | rollenabhängig | Unit-Test | unbekannt | 1 | 2 | 0 | 0 | nein |
@@ -94,6 +96,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `decisions.lifecycle-audit` | entscheidungen | automatisiert | implementiert | systemseitig | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.edit-transaction` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.email` | entscheidungen | integration | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
+| `decisions.register` | entscheidungen | fachlich | implementiert | rollenabhängig | Selbsttest | nicht-ausgefuehrt | 2 | 0 | 0 | 0 | ja |
 | `decisions.token-security` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.remind` | entscheidungen | fachlich | implementiert | UI | teilweise | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `decisions.follow-ups` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 2 | 0 | 1 | 0 | ja |
@@ -118,9 +121,9 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `decisions.search-pagination` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.typed-references` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
 | `decisions.outbox-hardening` | entscheidungen | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | ja |
-| `fraktion.arbeitskreise` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
-| `fraktion.berater-werkbank` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
-| `fraktion.fachvermerke` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
+| `fraktion.arbeitskreise` | fraktion | fachlich | veraltet | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
+| `fraktion.berater-werkbank` | fraktion | fachlich | veraltet | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
+| `fraktion.fachvermerke` | fraktion | fachlich | veraltet | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 1 | 0 | ja |
 | `fraktion.startseite` | fraktion | fachlich | implementiert | rollenabhängig | Selbsttest | bestanden | 1 | 0 | 0 | 0 | ja |
 | `chat.messages` | kommunikation | fachlich | implementiert | UI | Selbsttest | bestanden | 1 | 0 | 0 | 0 | ja |
 | `chat.matrix-bot` | kommunikation | integration | implementiert | systemseitig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |

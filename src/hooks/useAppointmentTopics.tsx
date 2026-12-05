@@ -3,6 +3,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { debugConsole } from '@/utils/debugConsole';
 import { notify } from "@/lib/notify";
 
+async function getAppointmentTenantId(appointmentId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('appointments')
+    .select('tenant_id')
+    .eq('id', appointmentId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.tenant_id ?? null;
+}
+
 export const useAppointmentTopics = (appointmentId: string | undefined) => {
   const [assignedTopics, setAssignedTopics] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -34,9 +44,11 @@ export const useAppointmentTopics = (appointmentId: string | undefined) => {
     if (!appointmentId) return false;
 
     try {
+      const tenantId = await getAppointmentTenantId(appointmentId);
+      if (!tenantId) return false;
       const { error } = await supabase
         .from('appointment_topics')
-        .insert([{ appointment_id: appointmentId, topic_id: topicId }]);
+        .insert([{ appointment_id: appointmentId, topic_id: topicId, tenant_id: tenantId }]);
 
       if (error) throw error;
       setAssignedTopics(prev => [...prev, topicId]);
@@ -88,9 +100,11 @@ export const useAppointmentTopics = (appointmentId: string | undefined) => {
 
       // Add new ones
       if (topicIds.length > 0) {
+        const tenantId = await getAppointmentTenantId(appointmentId);
+        if (!tenantId) return false;
         const { error } = await supabase
           .from('appointment_topics')
-          .insert(topicIds.map(topic_id => ({ appointment_id: appointmentId, topic_id })));
+          .insert(topicIds.map(topic_id => ({ appointment_id: appointmentId, topic_id, tenant_id: tenantId })));
 
         if (error) throw error;
       }
@@ -123,9 +137,11 @@ export const saveAppointmentTopics = async (appointmentId: string, topicIds: str
   if (!appointmentId || topicIds.length === 0) return true;
 
   try {
+    const tenantId = await getAppointmentTenantId(appointmentId);
+    if (!tenantId) return false;
     const { error } = await supabase
       .from('appointment_topics')
-      .insert(topicIds.map(topic_id => ({ appointment_id: appointmentId, topic_id })));
+      .insert(topicIds.map(topic_id => ({ appointment_id: appointmentId, topic_id, tenant_id: tenantId })));
 
     if (error) throw error;
     return true;

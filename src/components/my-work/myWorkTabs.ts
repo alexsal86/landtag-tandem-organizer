@@ -1,5 +1,5 @@
 import { PencilSparkles } from "@/components/icons/PencilSparkles";
-import { Briefcase, Calendar, CheckSquare, Clock, Home, Lightbulb, Users, Vote } from "lucide-react";
+import { Briefcase, Calendar, CheckSquare, Home, Lightbulb, Vote } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { UserRole } from "@/components/my-work/tabVisibility";
 import { canViewTab } from "@/components/my-work/tabVisibility";
@@ -54,16 +54,19 @@ export interface MyWorkTabConfig {
 
 export const MY_WORK_TABS: MyWorkTabConfig[] = [
   { value: "dashboard", label: "", icon: Home, isLogo: true },
-  { value: "capture", label: "Quick Notes", icon: PencilSparkles },
+  { value: "capture", label: "Notizen", icon: PencilSparkles },
   { value: "cases", label: "Vorgänge", icon: Briefcase, countKey: "cases" },
   { value: "tasks", label: "Aufgaben", icon: CheckSquare, countKey: "tasks" },
   { value: "decisions", label: "Entscheidungen", icon: Vote, countKey: "decisions" },
   { value: "jourFixe", label: "Jour fixe & Planungen", icon: Calendar, countKey: "jourFixe" },
   { value: "redaktion", label: "Redaktion", icon: Lightbulb, moduleKey: "module.editorial" },
-  { value: "time", label: "Meine Zeit", icon: Clock, employeeOnly: true },
-  // Team-Tab: nur Rollen mit Führungs-/Koordinationsverantwortung sehen aggregierte Mitarbeiterdaten.
-  { value: "team", label: "Team", icon: Users, countKey: "team", badgeVariant: "destructive", teamLeadsOnly: true },
 ];
+
+/** Former tabs that now live in their own areas; old links are forwarded there. */
+export const MY_WORK_RELOCATED_TABS: Partial<Record<string, string>> = {
+  team: "/employee",
+  time: "/time",
+};
 
 export const LEGACY_TAB_MAP: Record<string, TabValue> = {
   // Altlinks mit dem früheren Parameternamen landen wieder auf dem Notiz-Reiter.

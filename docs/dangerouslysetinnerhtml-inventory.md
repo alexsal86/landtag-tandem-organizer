@@ -11,14 +11,13 @@ Stand 3. Dezember 2026
 | `src/components/emails/EmailComposer.tsx` | 202 | `sanitizeRichHtml(...)` |
 | `src/components/emails/EmailHistory.tsx` | 576 | `sanitizeRichHtml(...)` |
 | `src/components/letter-templates/TemplateGrid.tsx` | 65 | `sanitizeRichHtml(...)` |
-| `src/components/letters/ArchivedLetterDetails.tsx` | 233 | `sanitizeRichHtml(...)` |
+| `src/components/letters/ArchivedLetterDetails.tsx` | 235 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 531 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 613 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 671 | `sanitizeRichHtml(...)` |
 | `src/components/letters/DIN5008LetterLayout.tsx` | 744 | `sanitizeCss(...)` |
 | `src/components/letters/LetterEditorCanvas.tsx` | 416 | `sanitizeRichHtml(...)` |
 | `src/components/my-work/CaseItemDetailPanel.tsx` | 457 | `entry.safeNoteHtml` aus der sanitisierten Anzeigeprojektion |
-| `src/components/my-work/MyWorkDashboardAppointments.tsx` | 604 | `sanitizeRichHtml(...)` |
 | `src/components/shared/NoteCard.tsx` | 361 | `sanitizeRichHtml(...)` vor dem Rendern der Checkliste |
 | `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 137 | `sanitizeRichHtml(...)` |
 | `src/components/task-decisions/DecisionAttachmentPreviewDialog.tsx` | 176 | `sanitizeRichHtml(...)` |

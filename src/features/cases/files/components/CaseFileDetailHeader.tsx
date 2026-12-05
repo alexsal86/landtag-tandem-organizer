@@ -55,13 +55,13 @@ export function CaseFileDetailHeader({
     }
     supabase
       .from("profiles")
-      .select("display_name, role")
+      .select("display_name")
       .eq("user_id", caseFile.assigned_to)
       .maybeSingle()
       .then(({ data }) => {
         if (cancelled) return;
         setAssigneeName(data?.display_name ?? null);
-        setAssigneeRole((data?.role as string | undefined) ?? null);
+        setAssigneeRole(null);
       });
     return () => {
       cancelled = true;

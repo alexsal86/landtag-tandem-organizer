@@ -159,6 +159,34 @@ const fake = vi.hoisted(() => {
           && referencesEntity(row, entityIds)).length;
         return { data: count, error: null };
       }
+      // Notizen laufen seit QN-14 über die Speicher-RPCs; der Doppelgänger legt
+      // die Zeile mit der vorgegebenen Demo-ID an und patcht Metadaten nach.
+      if (name === "save_quick_note") {
+        const existing = table("quick_notes").find((row) => row.id === args.p_note_id);
+        if (!args.p_create) {
+          if (!existing) return { data: null, error: { message: "Notiz nicht gefunden" } };
+          Object.assign(existing, {
+            title: args.p_title, content: args.p_content, color: args.p_color,
+            is_pinned: args.p_is_pinned, revision: (existing.revision ?? 1) + 1,
+          });
+          return { data: existing, error: null };
+        }
+        if (existing) return { data: null, error: { message: "duplicate key value violates unique constraint" } };
+        const row = {
+          id: args.p_note_id, user_id: authUserId, tenant_id: args.p_tenant_id,
+          title: args.p_title, content: args.p_content, color: args.p_color,
+          is_pinned: args.p_is_pinned, is_archived: false, priority_level: 0,
+          category: "general", tags: [], revision: 1,
+        };
+        table("quick_notes").push(row);
+        return { data: row, error: null };
+      }
+      if (name === "update_quick_note") {
+        const row = table("quick_notes").find((entry) => entry.id === args.p_note_id);
+        if (!row) return { data: null, error: { message: "Notiz nicht gefunden" } };
+        Object.assign(row, args.p_patch as Row, { revision: (row.revision ?? 1) + 1 });
+        return { data: row, error: null };
+      }
       if (name === "purge_demo_notifications_office" || name === "purge_demo_notifications") {
         const officeWide = name === "purge_demo_notifications_office";
         const entityIds = new Set((args.p_entity_ids as string[]) ?? []);

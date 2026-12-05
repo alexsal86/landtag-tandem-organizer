@@ -8,13 +8,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
-import type { RecurrenceData, NewMeetingParticipant, AgendaItem, Meeting, MeetingTemplate, Profile, LinkedTask, MeetingParticipant, AgendaDocument } from "@/components/meetings/types";
+import type { Json, TablesUpdate } from "@/integrations/supabase/types";
+import type { RecurrenceData, NewMeetingParticipant, AgendaItem, Meeting, MeetingTemplate, MeetingTemplateItem, Profile, LinkedTask, MeetingParticipant, AgendaDocument } from "@/components/meetings/types";
 import { useMeetingSidebarData } from "./useMeetingSidebarData";
 import { notify } from "@/lib/notify";
 
 interface MeetingTemplateRow extends Omit<MeetingTemplate, "template_items" | "default_recurrence"> {
-  template_items: MeetingTemplate["template_items"] | null;
-  default_recurrence?: MeetingTemplate["default_recurrence"] | null;
+  template_items: Json | null;
+  default_recurrence?: Json | null;
 }
 
 interface ParticipantMeetingRow {
@@ -27,11 +28,80 @@ const normalizeMeeting = (meeting: Meeting): Meeting => ({
   meeting_date: meeting.meeting_date instanceof Date ? meeting.meeting_date : new Date(meeting.meeting_date),
 });
 
+const isRecord = (value: Json | undefined): value is { [key: string]: Json | undefined } =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const toJsonValue = (value: unknown): Json => {
+  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(toJsonValue);
+  if (typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, toJsonValue(entry)]));
+  }
+  return null;
+};
+
+const toMeetingTemplateItem = (value: Json): MeetingTemplateItem | null => {
+  if (!isRecord(value) || typeof value.title !== 'string') return null;
+  const item: MeetingTemplateItem = { title: value.title };
+  if (typeof value.description === 'string') item.description = value.description;
+  if (typeof value.duration_minutes === 'number') item.duration_minutes = value.duration_minutes;
+  if (typeof value.is_recurring === 'boolean') item.is_recurring = value.is_recurring;
+  if (typeof value.is_optional === 'boolean') item.is_optional = value.is_optional;
+  if (typeof value.is_visible === 'boolean') item.is_visible = value.is_visible;
+  if (typeof value.system_type === 'string' || value.system_type === null) item.system_type = value.system_type;
+  if (Array.isArray(value.children)) {
+    item.children = value.children
+      .map(toMeetingTemplateItem)
+      .filter((child): child is MeetingTemplateItem => child !== null);
+  }
+  return item;
+};
+
+const toRecurrenceData = (value: Json | null): RecurrenceData | null => {
+  if (!isRecord(value)) return null;
+  if (typeof value.enabled !== 'boolean') return null;
+  if (value.frequency !== 'daily' && value.frequency !== 'weekly' && value.frequency !== 'monthly' && value.frequency !== 'yearly') return null;
+  if (typeof value.interval !== 'number') return null;
+  if (!Array.isArray(value.weekdays)) return null;
+  const weekdays = value.weekdays.filter((day): day is number => typeof day === 'number');
+  return {
+    enabled: value.enabled,
+    frequency: value.frequency,
+    interval: value.interval,
+    weekdays,
+    endDate: typeof value.endDate === 'string' ? value.endDate : undefined,
+  };
+};
+
 const normalizeMeetingTemplate = (template: MeetingTemplateRow): MeetingTemplate => ({
   ...template,
-  template_items: template.template_items ?? [],
-  default_recurrence: template.default_recurrence ?? null,
+  template_items: template.template_items
+    ? Array.isArray(template.template_items)
+      ? template.template_items.map(toMeetingTemplateItem).filter((item): item is MeetingTemplateItem => item !== null)
+      : []
+    : [],
+  default_recurrence: toRecurrenceData(template.default_recurrence ?? null),
 });
+
+const toMeetingUpdate = (updates: Partial<Meeting>, meetingTime: string): TablesUpdate<'meetings'> => {
+  const update: TablesUpdate<'meetings'> = { meeting_time: meetingTime };
+  if (updates.title !== undefined) update.title = updates.title;
+  if (updates.description !== undefined) update.description = updates.description;
+  if (updates.meeting_date !== undefined) {
+    update.meeting_date = updates.meeting_date instanceof Date
+      ? format(updates.meeting_date, 'yyyy-MM-dd')
+      : updates.meeting_date;
+  }
+  if (updates.location !== undefined) update.location = updates.location;
+  if (updates.status !== undefined) update.status = updates.status;
+  if (updates.template_id !== undefined) update.template_id = updates.template_id;
+  if (updates.parent_meeting_id !== undefined) update.parent_meeting_id = updates.parent_meeting_id;
+  if (updates.recurrence_rule !== undefined) update.recurrence_rule = toJsonValue(updates.recurrence_rule);
+  if (updates.is_public !== undefined) update.is_public = updates.is_public;
+  return update;
+};
 
 export function useMeetingsData() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -206,16 +276,16 @@ export function useMeetingsData() {
       try {
         const { data: agendaItemsWithTasks, error } = await supabase
           .from('meeting_agenda_items')
-          .select('id, meeting_id, task_id')
+          .select('id, meeting_id, task_id, title, description')
           .not('task_id', 'is', null);
         if (error) throw error;
         if (agendaItemsWithTasks && agendaItemsWithTasks.length > 0) {
           for (const agendaItem of agendaItemsWithTasks) {
             const correspondingTask = tasks.find(task => task.id === agendaItem.task_id);
             if (correspondingTask) {
-              const updates: Record<string, string | null | undefined> = {};
+              const updates: TablesUpdate<'meeting_agenda_items'> = {};
               if (agendaItem.title !== correspondingTask.title) updates.title = correspondingTask.title;
-              if (agendaItem.description !== correspondingTask.description) updates.description = correspondingTask.description;
+              if (agendaItem.description !== correspondingTask.description) updates.description = correspondingTask.description ?? null;
               if (Object.keys(updates).length > 0) {
                 await supabase.from('meeting_agenda_items').update(updates).eq('id', agendaItem.id);
               }
@@ -345,7 +415,7 @@ export function useMeetingsData() {
       const { data, error } = await supabase
         .from('meeting_templates').select('id, name, description, template_items, default_participants, is_default, default_recurrence, user_id, created_at').order('is_default', { ascending: false }).order('name');
       if (error) throw error;
-      const normalizedTemplates = ((data || []) as MeetingTemplateRow[]).map(normalizeMeetingTemplate);
+      const normalizedTemplates = (data || []).map(normalizeMeetingTemplate);
       setMeetingTemplates(normalizedTemplates);
 
       const defaultTemplate = normalizedTemplates.find((template) => template.is_default);
@@ -479,7 +549,17 @@ export function useMeetingsData() {
         .select('id, title, description, original_meeting_title, original_meeting_date, carryover_count')
         .eq('user_id', user.id).order('created_at', { ascending: false });
       if (error) throw error;
-      setCarryoverBufferItems((data || []).map((d: Record<string, any>) => ({ ...d, is_completed: false, is_recurring: false })));
+      setCarryoverBufferItems((data || []).map((d) => ({
+        id: d.id,
+        title: d.title,
+        description: d.description,
+        original_meeting_title: d.original_meeting_title,
+        original_meeting_date: d.original_meeting_date,
+        carryover_count: d.carryover_count,
+        is_completed: false,
+        is_recurring: false,
+        order_index: 0,
+      })));
     } catch (error) {
       debugConsole.error('Error loading carryover buffer:', error);
     }
@@ -509,16 +589,12 @@ export function useMeetingsData() {
       setSelectedMeeting(prev => prev ? { ...prev, ...optimisticUpdates } : prev);
     }
     try {
-      const formattedUpdates: Record<string, unknown> = {
-        ...updates,
-        meeting_date: updates.meeting_date instanceof Date ? format(updates.meeting_date, 'yyyy-MM-dd') : updates.meeting_date
-      };
       let timeToUse = meetingTimeOverride || updates.meeting_time?.substring(0, 5) || editingMeeting?.meeting_time?.substring(0, 5);
       if (!timeToUse) {
         const { data: currentMeeting } = await supabase.from('meetings').select('meeting_time').eq('id', meetingId).single();
         timeToUse = currentMeeting?.meeting_time?.substring(0, 5) || '10:00';
       }
-      formattedUpdates.meeting_time = timeToUse;
+      const formattedUpdates = toMeetingUpdate(updates, timeToUse ?? '10:00');
 
       const { error } = await supabase.from('meetings').update(formattedUpdates).eq('id', meetingId);
       if (error) {

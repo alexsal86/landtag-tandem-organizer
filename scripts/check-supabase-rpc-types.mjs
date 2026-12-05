@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Stellt sicher, dass jede im Client per supabase.rpc("...") aufgerufene Funktion
-// im Functions-Block von src/integrations/supabase/types.ts abgebildet ist.
-// Ohne diesen Check fallen fehlende RPC-Typen nur auf, wenn ein Programm ohne
-// den createClient-Any-Workaround (src/supabase-fix.d.ts) typgeprüft wird.
+// im Functions-Block von src/integrations/supabase/types.ts abgebildet ist und
+// dass statisch lesbare Argumentobjekte zu den dort hinterlegten Args passen.
+// Ohne diesen Check fallen fehlende RPC-Typen und falsch benannte Argumente nur
+// auf, wenn ein Programm ohne den createClient-Any-Workaround
+// (src/supabase-fix.d.ts) typgeprüft wird.
 import { readFileSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +15,8 @@ const SOURCE_ROOT = 'src';
 
 const STRING_KINDS = new Set([ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral]);
 
+const unquote = text => text.replace(/^["']|["']$/g, '');
+
 function unwrap(node) {
   let current = node;
   while (
@@ -20,17 +24,63 @@ function unwrap(node) {
     (ts.isParenthesizedExpression(current) ||
       ts.isAsExpression(current) ||
       ts.isNonNullExpression(current) ||
-      ts.isTypeAssertionExpression(current))
+      ts.isTypeAssertionExpression(current) ||
+      (ts.isSatisfiesExpression && ts.isSatisfiesExpression(current)))
   ) {
     current = current.expression;
   }
   return current;
 }
 
-/** Liest die Funktionsnamen aus dem Functions-Block der generierten Database-Typen. */
-export function parseFunctionNames(source, fileName = TYPES_FILE) {
+/** Args einer einzelnen Signatur (auch Objekt-Literal in Fixtures). */
+function signatureArgs(signature, sourceFile) {
+  if (!signature) return { required: [], optional: [] };
+  if (!ts.isTypeLiteralNode(signature) && !ts.isObjectLiteralExpression(signature)) {
+    // z. B. Record<string, never> oder ein Alias: keine Namen prüfbar.
+    return null;
+  }
+  const entries = ts.isTypeLiteralNode(signature) ? signature.members : signature.properties;
+  const args = entries
+    .map(entry => (entry.name && unquote(entry.name.getText(sourceFile)) === 'Args'
+      ? ts.isPropertySignature(entry) ? entry.type : entry.initializer
+      : undefined))
+    .find(Boolean);
+  if (!args) return { required: [], optional: [] };
+  if (!ts.isTypeLiteralNode(args) && !ts.isObjectLiteralExpression(args)) return null;
+  const required = [];
+  const optional = [];
+  const names = ts.isTypeLiteralNode(args) ? args.members : args.properties;
+  for (const entry of names) {
+    if (!entry.name) continue;
+    const name = unquote(entry.name.getText(sourceFile));
+    // Zuweisungen in Fixtures gelten als Pflichtargument.
+    if (ts.isPropertySignature(entry) && entry.questionToken) optional.push(name);
+    else required.push(name);
+  }
+  return { required, optional };
+}
+
+/**
+ * Args eines Functions-Eintrags als Pflicht- und optionale Namen. Überladungen
+ * (Union von Signaturen) werden konservativ zusammengeführt: Pflicht ist nur,
+ * was in jeder Signatur fehlt; erlaubt ist die Vereinigung aller Namen.
+ */
+function argsOf(member, sourceFile) {
+  const signature = ts.isPropertySignature(member) ? member.type : member.initializer;
+  const branches = signature && ts.isUnionTypeNode(signature) ? signature.types : [signature];
+  const parsed = branches.map(branch => signatureArgs(branch, sourceFile));
+  if (parsed.some(entry => entry === null)) return { required: [], optional: [], resolvable: false };
+  if (parsed.length === 1) return { ...parsed[0], resolvable: true };
+  const required = parsed[0].required.filter(name => parsed.every(entry => entry.required.includes(name)));
+  const optional = [...new Set(parsed.flatMap(entry => [...entry.required, ...entry.optional]))]
+    .filter(name => !required.includes(name));
+  return { required, optional, resolvable: true };
+}
+
+/** Liest Functions-Block samt Args-Namen der generierten Database-Typen. */
+export function parseFunctions(source, fileName = TYPES_FILE) {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
-  const names = new Set();
+  const functions = new Map();
   const visit = node => {
     const isFunctionsMember =
       (ts.isPropertySignature(node) || ts.isPropertyAssignment(node)) &&
@@ -43,7 +93,7 @@ export function parseFunctionNames(source, fileName = TYPES_FILE) {
         const members = ts.isTypeLiteralNode(body) ? body.members : body.properties;
         for (const member of members) {
           if (member.name && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name))) {
-            names.add(member.name.text);
+            functions.set(member.name.text, argsOf(member, sourceFile));
           }
         }
       }
@@ -51,7 +101,39 @@ export function parseFunctionNames(source, fileName = TYPES_FILE) {
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return names;
+  return functions;
+}
+
+/** Namen der Funktionen im Functions-Block (Kompatibilität für bestehende Aufrufer). */
+export function parseFunctionNames(source, fileName = TYPES_FILE) {
+  return new Set(parseFunctions(source, fileName).keys());
+}
+
+/** Kleine Editierdistanz, um „falsch benannt“ von „unbekannt“ zu trennen. */
+function distance(a, b) {
+  const rows = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let previous = rows[0];
+    rows[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const current = rows[j];
+      rows[j] = Math.min(rows[j] + 1, rows[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = current;
+    }
+  }
+  return rows[b.length];
+}
+
+const normalizeArgument = name => name.toLowerCase().replace(/^p_/, '').replaceAll('_', '');
+
+function suggestionFor(argument, valid) {
+  const normalized = normalizeArgument(argument);
+  return valid.find(candidate => {
+    const other = normalizeArgument(candidate);
+    if (normalized === other) return true;
+    if (normalized.length < 3 || other.length < 3) return false;
+    return distance(normalized, other) <= 2;
+  });
 }
 
 function stringConstants(sourceFile) {
@@ -80,12 +162,21 @@ function rpcNames(node, constants) {
   return [];
 }
 
-/** Sammelt supabase.rpc-Aufrufe mit auflösbarem Namen; dynamische Namen landen in `unresolved`. */
-export function parseClientCalls(source, fileName) {
+/**
+ * Sammelt supabase.rpc-Aufrufe mit auflösbarem Namen; dynamische Namen landen in
+ * `unresolved`. Argumentobjekte werden nur geprüft, wenn sie als Objekt-Literal
+ * mit festen Namen vorliegen; alles andere landet in `unresolvedArguments`.
+ */
+export function parseClientCalls(source, fileName, functions = new Map()) {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
   const constants = stringConstants(sourceFile);
   const calls = [];
   const unresolved = [];
+  const missingArguments = [];
+  const unknownArguments = [];
+  const misnamedArguments = [];
+  const unresolvedArguments = [];
+  let argumentChecks = 0;
   const visit = node => {
     if (
       ts.isCallExpression(node) &&
@@ -95,12 +186,63 @@ export function parseClientCalls(source, fileName) {
       const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
       const names = new Set(node.arguments.length ? rpcNames(node.arguments[0], constants) : []);
       if (names.size === 0) unresolved.push({ file: fileName, line });
-      for (const name of names) calls.push({ name, file: fileName, line });
+      for (const name of names) {
+        calls.push({ name, file: fileName, line });
+        const signature = functions.get(name);
+        if (!signature || node.arguments.length < 2) continue;
+        const args = unwrap(node.arguments[1]);
+        if (!args || !ts.isObjectLiteralExpression(args)) {
+          unresolvedArguments.push({ name, file: fileName, line, reason: 'Argumente sind kein Objekt-Literal' });
+          continue;
+        }
+        const provided = [];
+        let dynamic = false;
+        for (const property of args.properties) {
+          if (!property.name || ts.isComputedPropertyName(property.name) || ts.isSpreadAssignment(property)) {
+            dynamic = true;
+            continue;
+          }
+          provided.push(unquote(property.name.getText(sourceFile)));
+        }
+        if (!signature.resolvable) {
+          unresolvedArguments.push({ name, file: fileName, line, reason: 'Args im Typ nicht als Literal hinterlegt' });
+          continue;
+        }
+        argumentChecks += 1;
+        const valid = [...signature.required, ...signature.optional];
+        const renamed = new Map();
+        for (const argument of provided.filter(arg => !valid.includes(arg))) {
+          const suggestion = suggestionFor(argument, valid);
+          const issue = { name, file: fileName, line, argument };
+          if (suggestion) {
+            renamed.set(suggestion, argument);
+            misnamedArguments.push({ ...issue, suggestion });
+          } else {
+            unknownArguments.push(issue);
+          }
+        }
+        // Bei Spread oder berechnetem Namen ist die Liste unvollständig: fehlende
+        // Argumente lassen sich dann nicht belegen, unbekannte weiterhin. Ein
+        // falsch benanntes Argument wird nicht zusätzlich als fehlend gemeldet.
+        if (!dynamic) {
+          for (const argument of signature.required.filter(arg => !provided.includes(arg) && !renamed.has(arg))) {
+            missingArguments.push({ name, file: fileName, line, argument });
+          }
+        }
+        if (dynamic) {
+          unresolvedArguments.push({
+            name,
+            file: fileName,
+            line,
+            reason: 'Objekt-Literal mit Spread oder berechnetem Namen',
+          });
+        }
+      }
     }
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return { calls, unresolved };
+  return { calls, unresolved, missingArguments, unknownArguments, misnamedArguments, unresolvedArguments, argumentChecks };
 }
 
 function sourceFiles(root) {
@@ -116,27 +258,86 @@ function sourceFiles(root) {
   return files.sort();
 }
 
-export function collectRpcTypeReport(root) {
+export function collectRpcTypeReport(root, options = {}) {
   const absoluteRoot = resolve(root);
-  const functions = parseFunctionNames(readFileSync(resolve(absoluteRoot, TYPES_FILE), 'utf8'));
+  const baseline = options.baseline ?? readBaseline(absoluteRoot);
+  const functions = parseFunctions(readFileSync(resolve(absoluteRoot, TYPES_FILE), 'utf8'));
   const calls = [];
   const unresolved = [];
+  const missingArguments = [];
+  const unknownArguments = [];
+  const misnamedArguments = [];
+  const unresolvedArguments = [];
+  let argumentChecks = 0;
   for (const file of sourceFiles(absoluteRoot)) {
     const fileName = relative(absoluteRoot, file).replaceAll('\\', '/');
-    const parsed = parseClientCalls(readFileSync(file, 'utf8'), fileName);
+    const parsed = parseClientCalls(readFileSync(file, 'utf8'), fileName, functions);
     calls.push(...parsed.calls);
     unresolved.push(...parsed.unresolved);
+    missingArguments.push(...parsed.missingArguments);
+    unknownArguments.push(...parsed.unknownArguments);
+    misnamedArguments.push(...parsed.misnamedArguments);
+    unresolvedArguments.push(...parsed.unresolvedArguments);
+    argumentChecks += parsed.argumentChecks;
   }
   const referenced = [...new Set(calls.map(call => call.name))].sort();
   const missing = referenced.filter(name => !functions.has(name));
+  const unknown = splitKnown(unknownArguments, baseline, 'unknown');
+  const misnamed = splitKnown(misnamedArguments, baseline, 'misnamed');
+  const absent = splitKnown(missingArguments, baseline, 'missing');
+  const used = new Set([...unknown.known, ...misnamed.known, ...absent.known].map(issue => `${issue.name}|${issue.file}|${issue.argument}`));
+  const staleBaseline = baseline.filter(entry => !used.has(`${entry.rpc}|${entry.file}|${entry.argument}`));
   return {
-    functions: [...functions].sort(),
+    functions: [...functions.keys()].sort(),
     referenced,
     calls,
     unresolved,
     missing,
+    argumentChecks,
+    missingArguments: absent.open,
+    unknownArguments: unknown.open,
+    misnamedArguments: misnamed.open,
+    knownArguments: [...absent.known, ...misnamed.known, ...unknown.known],
+    staleBaseline,
+    unresolvedArguments,
   };
 }
+
+export const BASELINE_FILE = 'scripts/supabase-rpc-args-baseline.json';
+
+/** Vorbestehende, bewusst dokumentierte Abweichungen (nicht Teil dieses Audits). */
+export function readBaseline(root) {
+  try {
+    const parsed = JSON.parse(readFileSync(resolve(root, BASELINE_FILE), 'utf8'));
+    return Array.isArray(parsed?.known) ? parsed.known : [];
+  } catch (error) {
+    if (error?.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+const sameIssue = (issue, entry, kind) =>
+  entry.kind === kind && issue.name === entry.rpc && issue.file === entry.file && issue.argument === entry.argument;
+
+function splitKnown(issues, baseline, kind) {
+  const known = [];
+  const open = [];
+  for (const issue of issues) {
+    const match = baseline.find(entry => sameIssue(issue, entry, kind));
+    if (match) known.push({ ...issue, reason: match.reason });
+    else open.push(issue);
+  }
+  return { known, open };
+}
+
+const renderArgumentIssues = (title, issues, describe) => {
+  const lines = [title];
+  for (const issue of issues) {
+    lines.push(`  - ${issue.name} (${issue.file}:${issue.line}): ${describe(issue)}`);
+  }
+  lines.push('Passe die Argumentnamen an die SQL-Signatur an (p_<name>, siehe types.ts).');
+  return lines;
+};
 
 export function renderReport(report) {
   const lines = [];
@@ -154,9 +355,66 @@ export function renderReport(report) {
       `[supabase-rpc-types] ${report.referenced.length} RPC-Namen aus ${report.calls.length} Aufrufen sind in types.ts abgebildet.`,
     );
   }
-  if (report.unresolved.length > 0) {
+  if (report.missingArguments?.length > 0) {
+    lines.push(
+      ...renderArgumentIssues(
+        'Fehlende Pflichtargumente bei supabase.rpc:',
+        report.missingArguments,
+        issue => `„${issue.argument}“ fehlt`,
+      ),
+    );
+  }
+  if (report.misnamedArguments?.length > 0) {
+    lines.push(
+      ...renderArgumentIssues(
+        'Falsch benannte Argumente bei supabase.rpc:',
+        report.misnamedArguments,
+        issue => `„${issue.argument}“ statt „${issue.suggestion}“`,
+      ),
+    );
+  }
+  if (report.unknownArguments?.length > 0) {
+    lines.push(
+      ...renderArgumentIssues(
+        'Unbekannte Argumente bei supabase.rpc (nicht in den Args der Funktion):',
+        report.unknownArguments,
+        issue => `„${issue.argument}“`,
+      ),
+    );
+  }
+  if (report.unresolved?.length > 0) {
     const locations = report.unresolved.map(entry => `${entry.file}:${entry.line}`).join(', ');
     lines.push(`${report.unresolved.length} Aufruf(e) mit dynamischem Namen bleiben ungeprüft: ${locations}`);
+  }
+  if (report.knownArguments?.length > 0) {
+    lines.push('Bekannte Abweichungen (scripts/supabase-rpc-args-baseline.json, unverändert):');
+    for (const issue of report.knownArguments) {
+      const missingMark = issue.argument === undefined ? ' fehlt' : ` „${issue.argument}“`;
+      lines.push(`  - ${issue.name} (${issue.file}):${missingMark}${issue.reason ? ` – ${issue.reason}` : ''}`);
+    }
+  }
+  for (const entry of report.staleBaseline ?? []) {
+    lines.push(`Baseline-Eintrag ohne aktuellen Befund: ${entry.rpc} „${entry.argument}“ in ${entry.file} – entfernen.`);
+  }
+  if (report.unresolvedArguments?.length > 0) {
+    const byReason = new Map();
+    for (const entry of report.unresolvedArguments) {
+      const key = entry.reason;
+      if (!byReason.has(key)) byReason.set(key, []);
+      byReason.get(key).push(`${entry.name} (${entry.file}:${entry.line})`);
+    }
+    lines.push(`${report.unresolvedArguments.length} Aufruf(e) mit nicht statisch auflösbaren Argumenten bleiben ungeprüft:`);
+    for (const [reason, locations] of byReason) {
+      lines.push(`  - ${reason}: ${locations.join(', ')}`);
+    }
+  }
+  if (
+    report.missing.length === 0 &&
+    !report.missingArguments?.length &&
+    !report.unknownArguments?.length &&
+    !report.misnamedArguments?.length
+  ) {
+    lines.push(`[supabase-rpc-types] ${report.argumentChecks ?? 0} Argumentliste(n) stimmen mit den Database-Args überein.`);
   }
   return lines.join('\n');
 }
@@ -164,5 +422,13 @@ export function renderReport(report) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const report = collectRpcTypeReport(process.cwd());
   console.log(renderReport(report));
-  if (report.missing.length > 0) process.exitCode = 1;
+  if (
+    report.missing.length > 0 ||
+    report.missingArguments.length > 0 ||
+    report.unknownArguments.length > 0 ||
+    report.misnamedArguments.length > 0 ||
+    report.staleBaseline.length > 0
+  ) {
+    process.exitCode = 1;
+  }
 }

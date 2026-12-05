@@ -23,8 +23,10 @@ interface ArchivedLetterDetailsProps {
 type WorkflowEntry = Database['public']['Tables']['letter_workflow_history']['Row'] & {
   user_name?: string | null;
 };
-type LetterDetails = Database['public']['Tables']['letters']['Row'];
-type DocumentAttachment = Database['public']['Tables']['documents']['Row'];
+type LetterDetails = Pick<Database['public']['Tables']['letters']['Row'],
+  'id' | 'title' | 'content' | 'status' | 'recipient_name' | 'recipient_address' | 'sent_at' | 'sent_method' | 'created_at'>;
+type DocumentAttachment = Pick<Database['public']['Tables']['documents']['Row'],
+  'id' | 'title' | 'file_name' | 'file_path' | 'file_size'>;
 
 const getSentMethodFromAdditionalData = (value: Json | null): string | null => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -73,19 +75,19 @@ export const ArchivedLetterDetails: React.FC<ArchivedLetterDetailsProps> = ({
       if (workflowError) throw workflowError;
       
       // Fetch user names separately
-      const userIds = [...new Set(workflowData?.map((entry: Record<string, any>) => entry.changed_by) || [])];
+      const userIds = [...new Set((workflowData ?? []).map((entry) => entry.changed_by).filter((id): id is string => Boolean(id)))];
       const { data: profiles } = await supabase
         .from('profiles')
         .select('user_id, display_name')
         .in('user_id', userIds);
 
-      const profileMap = new Map(profiles?.map((p: Record<string, any>) => [p.user_id, p.display_name]) || []);
-      
-      const workflowWithNames = workflowData?.map((entry: Record<string, any>) => ({
+      const profileMap = new Map((profiles ?? []).map((p) => [p.user_id, p.display_name]));
+
+      const workflowWithNames: WorkflowEntry[] = (workflowData ?? []).map((entry) => ({
         ...entry,
-        user_name: profileMap.get(entry.changed_by) || 'Unbekannt'
-      })) || [];
-      
+        user_name: entry.changed_by ? profileMap.get(entry.changed_by) ?? 'Unbekannt' : 'Unbekannt',
+      }));
+
       setWorkflow(workflowWithNames);
 
       // Fetch archived attachments

@@ -95,7 +95,7 @@ async function fetchComments(letterId: string): Promise<LetterComment[]> {
 async function fetchCollaborators(letterId: string): Promise<LetterCollaborator[]> {
   const { data, error } = await supabase
     .from('letter_collaborators')
-    .select('id, user_id, created_at')
+    .select('id, user_id, role, created_at')
     .eq('letter_id', letterId);
   if (error) throw error;
 
@@ -106,10 +106,12 @@ async function fetchCollaborators(letterId: string): Promise<LetterCollaborator[
       .select('user_id, display_name')
       .in('user_id', userIds);
 
-    return data.map((item: Record<string, any>) => ({
-      ...item,
-      role: 'reviewer',
-      profiles: profiles?.find((p: Record<string, any>) => p.user_id === item.user_id) || { display_name: 'Unbekannt' },
+    return data.map((item) => ({
+      id: item.id,
+      user_id: item.user_id,
+      role: item.role ?? 'reviewer',
+      created_at: item.created_at,
+      profiles: profiles?.find((p) => p.user_id === item.user_id) ?? { display_name: 'Unbekannt' },
     }));
   }
   return [];

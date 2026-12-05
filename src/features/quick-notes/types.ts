@@ -27,6 +27,10 @@ export interface QuickNote {
   share_count?: number;
   pending_for_jour_fixe?: boolean;
   can_edit?: boolean;
+  /** Ausschnitt der serverseitigen Volltextsuche (Marker `[[[` … `]]]`). */
+  search_snippet?: string;
+  /** Relevanz der Volltextsuche; nur für Diagnose und stabile Sortierung. */
+  search_rank?: number;
   task_archived_info?: ArchivedInfo | unknown;
   decision_archived_info?: ArchivedInfo | unknown;
   meeting_archived_info?: ArchivedInfo | unknown;

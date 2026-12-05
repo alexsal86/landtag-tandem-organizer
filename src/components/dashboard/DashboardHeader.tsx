@@ -4,6 +4,7 @@ import { useState, useEffect, type ComponentType } from 'react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Sun, Moon, CloudSun, CloudMoon, Cloud, CloudFog, Wind, CloudRain, CloudSnow, CloudLightning } from 'lucide-react';
+import { useSharedNow } from '@/lib/clock';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/hooks/useTenant';
@@ -15,12 +16,8 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   const { data: greetings = [] } = useDashboardGreetings(currentTenant?.id);
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // Geteilter Ticker statt eigenem setInterval: Datum/Begrüßung brauchen keine eigene Uhr.
+  const now = useSharedNow();
   const [userName, setUserName] = useState('');
   const [weatherKarlsruhe, setWeatherKarlsruhe] = useState<{ temp: number; icon: string } | null>(null);
   const [weatherStuttgart, setWeatherStuttgart] = useState<{ temp: number; icon: string } | null>(null);
@@ -76,12 +73,12 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
   };
 
   return (
-    <div className="@container grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-      <div className="min-w-0 space-y-3">
+    <div className="@container grid grid-cols-1 gap-2 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)_minmax(0,20rem)]">
+      <div className="min-w-0 space-y-2">
         <div className="space-y-1">
           <p className="text-body-lg font-normal capitalize text-muted-foreground">{dayDate}</p>
           {greeting && (
-            <h1 className="text-5xl leading-display font-normal tracking-tight">
+            <h1 className="text-5xl leading-display font-medium tracking-tight">
               {formatDashboardGreeting(greeting, userName.trim().split(/\s+/)[0] || 'Nutzer')}
             </h1>
           )}
@@ -90,25 +87,25 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
           <DashboardDaySummary />
         </div>
       </div>
-      <div className="w-full min-w-0 max-w-xs space-y-4 lg:justify-self-end">
-      {weatherItems.length > 0 && (
-        <div className="flex items-center justify-start gap-3 overflow-x-auto whitespace-nowrap">
-        {weatherItems.map((item) => (
-          <div key={item.city} className="flex shrink-0 items-center gap-1.5 text-body">
-            {(() => {
-              const Icon = getWeatherLucideIcon(item.icon);
-              return <Icon className={`h-5 w-5 shrink-0 ${Icon === Sun ? "text-[rgb(188,152,84)]" : "text-muted-foreground"}`} />;
-            })()}
-            <div className="flex items-center gap-1.5">
-              <p className="text-body text-muted-foreground">{item.city}</p>
-              <p className="text-body font-medium">{Math.round(item.temp)}°C</p>
-            </div>
+      <div className="min-w-0 flex flex-col gap-2">
+        {weatherItems.length > 0 && (
+          <div className="flex flex-col gap-2">
+            {weatherItems.map((item, i) => (
+              <div key={item.city} className="flex items-center justify-start gap-1.5 text-body">
+                {(() => {
+                  const Icon = getWeatherLucideIcon(item.icon);
+                  return <Icon className={`h-4 w-4 shrink-0 ${Icon === Sun ? "text-[rgb(188,152,84)]" : "text-muted-foreground"}`} />;
+                })()}
+                <div className="flex items-center gap-1.5">
+                  <p className="text-body text-muted-foreground">{item.city}</p>
+                  <p className="text-body text-medium">{Math.round(item.temp)}°C</p>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-        </div>
-      )}
-        {showTeamRituals && <TeamRitualDashboardCard />}
+        )}
       </div>
+      {showTeamRituals && <TeamRitualDashboardCard />}
     </div>
   );
 };

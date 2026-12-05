@@ -1,5 +1,8 @@
+import { isWithinFocusWindow, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
 import { DeputyAppointmentFocus } from "./DeputyAppointmentFocus";
 import { TodayPrioritiesCard } from "./TodayPrioritiesCard";
+import { DashboardTimeQuickCard } from "./time/DashboardTimeQuickCard";
+import { DashboardSpecialDayHint } from "./DashboardSpecialDayHint";
 import { SignatureFolder } from "./SignatureFolder";
 import { AppointmentChangeBanner, AppointmentChangeSentList, useAlerts as useChangeAlerts } from "@/features/appointments/change-alerts/AppointmentChangeAlerts";
 import { applyReportedStart, summarizeReportedChanges } from "@/features/appointments/change-alerts/changeModel";
@@ -9,7 +12,6 @@ import { OfficeDebriefInboxCard } from "@/features/appointments/briefing/OfficeD
 import { OfficeFeedbackCard } from "@/features/appointments/briefing/OfficeFeedbackCard";
 import { PendingBriefingNotice } from "@/features/appointments/briefing/PendingBriefingNotice";
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { DashboardTasksSection } from '@/components/dashboard/DashboardTasksSection';
@@ -18,7 +20,7 @@ import { useDashboardAppointmentsData } from '@/hooks/useDashboardAppointmentsDa
 import { useDashboardDeadlines } from '@/hooks/useDashboardDeadlines';
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
 import type { LucideIcon } from 'lucide-react';
-import { ArrowRight, CalendarClock, CalendarDays, Check, ClipboardList, Vote, Users } from 'lucide-react';
+import { CalendarClock, CalendarDays, Check, ClipboardList, Vote, Users } from 'lucide-react';
 
 import { hasAppointmentEnded } from '@/utils/dashboard/daySummary';
 import { AppointmentRequestList } from '@/features/appointment-requests/AppointmentRequestList';
@@ -31,34 +33,8 @@ import { DashboardDecisionsWidget } from '@/components/dashboard/DashboardDecisi
 import { DashboardJourFixeWidget } from '@/components/dashboard/DashboardJourFixeWidget';
 import { ErrorState, LoadingState, WidgetLoadWarning } from '@/components/ui-patterns';
 import { cn } from '@/lib/utils';
+import { useSharedNow } from '@/lib/clock';
 import { useEffect, useState } from 'react';
-
-/** Shows "Kalender öffnen" briefly, then shrinks to icon + arrow; expands again on hover/focus. */
-function CollapsingCalendarLink() {
-  const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setCollapsed(true), 3000);
-    return () => window.clearTimeout(t);
-  }, []);
-  return (
-    <Link
-      to="/calendar"
-      aria-label="Kalender öffnen"
-      className="group/cal inline-flex h-7 items-center gap-1 rounded-md px-2 text-sm text-foreground transition-colors duration-base ease-standard hover:bg-muted focus-visible:outline-foreground"
-    >
-      <CalendarDays className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span
-        className={cn(
-          'dashboard-link-label overflow-hidden whitespace-nowrap',
-          collapsed ? 'max-w-0 opacity-0 group-hover/cal:max-w-32 group-hover/cal:opacity-100 group-focus-visible/cal:max-w-32 group-focus-visible/cal:opacity-100' : 'max-w-32 opacity-100',
-        )}
-      >
-        Kalender öffnen
-      </span>
-      <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-    </Link>
-  );
-}
 
 interface DashboardWidgetContainerProps {
   title: ReactNode;
@@ -140,14 +116,17 @@ function DeadlinesWidget({ items, grouped, isLoading, isError, failedSources, re
 }
 
 /** Zähler der offenen Freigaben: hält die Redaktion auf dem Dashboard sichtbar. */
-function AppointmentsWidget({ isDeputyView }: { isDeputyView: boolean }) {
-  const dashboardData = useDashboardAppointmentsData(true);
+function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
+  isDeputyView: boolean; dashboardData: ReturnType<typeof useDashboardAppointmentsData>; now: Date;
+}) {
   const { data: changeAlerts = [] } = useChangeAlerts();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const focusCandidate = isDeputyView ? pickFocusAppointment([
+    ...dashboardData.appointments,
+    ...dashboardData.tomorrowAppointments,
+    ...(dashboardData.nextTimedAppointments ?? []),
+  ].map(appointment => applyReportedStart(appointment, summarizeReportedChanges(changeAlerts, appointment.id).newStartTime)), now).appointment : undefined;
+  const focusAppointmentId = focusCandidate && isWithinFocusWindow(focusCandidate.start_time, now)
+    ? focusCandidate.id : undefined;
   const noAppointmentsToday = dashboardData.isShowingTomorrow || dashboardData.appointments.length === 0;
   const allDone = !noAppointmentsToday && !dashboardData.isLoading && !dashboardData.tenantLoading && !dashboardData.isError
     && dashboardData.hasTenant
@@ -170,7 +149,6 @@ function AppointmentsWidget({ isDeputyView }: { isDeputyView: boolean }) {
       )}
       <DashboardWidgetContainer
         icon={CalendarDays} title={title}
-        headerAction={<CollapsingCalendarLink />}
         isLoading={dashboardData.isLoading || dashboardData.tenantLoading}
         hasError={dashboardData.isError}
         onRetry={() => { void dashboardData.refetch(); }}
@@ -183,7 +161,7 @@ function AppointmentsWidget({ isDeputyView }: { isDeputyView: boolean }) {
             />
           : undefined}
       >
-        <DashboardAppointments data={dashboardData} />
+        <DashboardAppointments data={dashboardData} now={now} focusAppointmentId={focusAppointmentId} />
       </DashboardWidgetContainer>
     </>
   );
@@ -212,6 +190,8 @@ function UrgentRequestsWidget() {
 
 export function MyWorkDashboardTab() {
   const { isDeputyView, isEmployeeView, loading } = useWorkspaceView();
+  const dashboardData = useDashboardAppointmentsData(true);
+  const now = useSharedNow();
   const deadlines = useDashboardDeadlines(!loading && !isDeputyView);
   const [isLargeScreen, setIsLargeScreen] = useState(() =>
     typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches,
@@ -230,14 +210,16 @@ export function MyWorkDashboardTab() {
     <div key={isDeputyView ? "deputy" : "employee"} className="dashboard-motion mx-auto flex w-full max-w-6xl flex-col gap-4">
       <div className="mb-1 animate-rise"><DashboardHeader showTeamRituals={isLargeScreen} /></div>
       {isDeputyView && <AppointmentChangeBanner />}
+      {isDeputyView && <DashboardSpecialDayHint specialDays={dashboardData.specialDays} now={now} />}
       {isEmployeeView && <AppointmentChangeSentList />}
       {isEmployeeView && <PendingBriefingNotice />}
       {isDeputyView && <TodayBriefingPanel />}
       <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
+          {isEmployeeView && <DashboardTimeQuickCard />}
           {isEmployeeView && <TodayPrioritiesCard deadlines={deadlines} />}
-          <UrgentRequestsWidget />
-          <AppointmentsWidget isDeputyView={isDeputyView} />
+          {!isDeputyView && <UrgentRequestsWidget />}
+          <AppointmentsWidget isDeputyView={isDeputyView} dashboardData={dashboardData} now={now} />
           {!isLargeScreen && <div className="w-full max-w-xs"><TeamRitualDashboardCard /></div>}
           {isDeputyView && <OfficeFeedbackCard />}
           {isEmployeeView && <OfficeDebriefInboxCard />}

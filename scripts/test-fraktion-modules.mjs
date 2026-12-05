@@ -119,7 +119,7 @@ try {
   const view = await readFile(new URL('../src/features/fraktion/FraktionWorkspace.tsx', import.meta.url), 'utf8');
   const composition = {
     tasks: view.includes('MyWorkTasksTab') && view.includes('fraktion.tasks.read'),
-    dossiers: view.includes('DecisionOverview') && view.includes('fraktion.decisions.read'),
+    dossiers: view.includes('Beschlussregister') && view.includes('fraktion.decisions.read'),
     law: view.includes('LawCatalog') && view.includes('fraktion.law.read'),
     knowledge: view.includes('KnowledgeWorkspace') && view.includes('fraktion.knowledge.read'),
     fachvermerke: view.includes('FachvermerkWorkspace') && view.includes('fraktion.fachvermerke.read'),

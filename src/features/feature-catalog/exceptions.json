@@ -36,6 +36,31 @@
       "kind": "rpc",
       "key": "private.law_fraktion_note_context",
       "reason": "Interner Resolver für den Fraktions-Fachvermerk; löst Fraktion, verknüpftes Büro und Schreibrolle serverseitig auf. Kein öffentlicher Endpunkt, sondern ausschließlich von den drei Fach-RPCs aufgerufen."
+    },
+    {
+      "kind": "rpc",
+      "key": "private.beschlussregister_allowed",
+      "reason": "Interner Freigabehelfer des Beschlussregisters; prüft Freischaltung, Mitgliedschaft und Mandantenkontext serverseitig. Kein aufrufbarer Endpunkt, sondern von den Register-RPCs verwendet."
+    },
+    {
+      "kind": "rpc",
+      "key": "private.beschlussregister_filter",
+      "reason": "Interner Filtervalidator des Beschlussregisters; normalisiert und prüft die Filter-Whitelist. Wird ausschließlich von get_fraktion_decision_register aufgerufen."
+    },
+    {
+      "kind": "rpc",
+      "key": "private.beschlussregister_item",
+      "reason": "Interne Projektion eines Registereintrags; setzt Fassung, Runden, Zuständigkeiten, Veröffentlichungen, Folgeaufgaben und Umsetzung zusammen. Kein öffentlicher Endpunkt."
+    },
+    {
+      "kind": "rpc",
+      "key": "private.beschlussregister_rows",
+      "reason": "Interne Zeilenquelle für Zählungen und Keyset-Pagination des Registers; wendet Suche, Filter und Zugriffsprüfung an. Wird nur von get_fraktion_decision_register aufgerufen."
+    },
+    {
+      "kind": "rpc",
+      "key": "private.beschlussveroeffentlichungen",
+      "reason": "Interne Projektion der veröffentlichten Beschlusszusammenfassungen über Beratungsvorgang und Austauschpaket. Wird ausschließlich von den Registerfunktionen aufgerufen; das Paket besitzt keine decision_id."
     }
   ]
 }

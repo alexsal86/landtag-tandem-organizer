@@ -762,6 +762,22 @@ export const useCaseFileDetails = (caseFileId: string | null) => {
     }
   };
 
+  const toCaseItemSourceChannel = (
+    value: CaseItemInteraction["interaction_type"],
+  ): "phone" | "email" | "social" | "in_person" | "other" => {
+    switch (value) {
+      case "email":
+      case "social":
+        return value;
+      case "meeting":
+        return "in_person";
+      case "letter":
+        return "email";
+      default:
+        return "other";
+    }
+  };
+
   const addInteraction = async (interaction: {
     case_file_id: string;
     interaction_type: CaseItemInteraction["interaction_type"];
@@ -775,7 +791,17 @@ export const useCaseFileDetails = (caseFileId: string | null) => {
     if (!user) return false;
     const { error } = await supabase
       .from("case_item_interactions")
-      .insert(buildCaseItemInteractionInsertPayload(interaction as Record<string, unknown>, user.id));
+      .insert({
+        case_file_id: interaction.case_file_id,
+        interaction_type: toCaseItemSourceChannel(interaction.interaction_type),
+        direction: interaction.direction,
+        subject: interaction.subject,
+        details: interaction.details ?? null,
+        is_resolution: interaction.is_resolution,
+        source_type: interaction.source_type ?? null,
+        source_id: interaction.source_id ?? null,
+        created_by: user.id,
+      });
 
     if (error) {
       notify.error("Fehler beim Hinzufügen");
@@ -865,11 +891,19 @@ export const useCaseFileDetails = (caseFileId: string | null) => {
   };
 
   const assignFromMatrix = async (userId: string | null) => {
-    if (!caseFileId || !caseFile) return false;
+    const tenantId = caseFile?.tenant_id;
+    if (!caseFileId || !tenantId) return false;
 
     try {
+      if (!userId) {
+        const { error } = await supabase.from('case_files').update({ assigned_to: null }).eq('id', caseFileId);
+        if (error) throw error;
+        await fetchCaseFile();
+        notify.success("Zuständiger Bearbeiter aktualisiert");
+        return true;
+      }
       const { error } = await supabase.rpc('assign_from_responsibility_matrix', {
-        p_tenant: caseFile.tenant_id, p_kind: 'case_file', p_id: caseFileId, p_user: userId,
+        p_tenant: tenantId, p_kind: 'case_file', p_id: caseFileId, p_user: userId,
       });
 
       if (error) throw error;

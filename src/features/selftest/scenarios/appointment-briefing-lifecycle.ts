@@ -5,7 +5,7 @@ import {
 } from "@/features/appointments/briefing/officeFeedbackPromiseHintStats";
 import { appendDictatedText } from "@/lib/speechCommandUtils";
 import { buildTodayPriorities, selectTodayPriorities } from "@/components/my-work/todayPriorities";
-import { appointmentFocusMode, briefingDressCodeChoice, departureBufferMinutes, departureTime, deputyFocusPatch, dressCodeOptions, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, normalizeDepartureBuffer, normalizeDressCode, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
+import { appointmentFocusMode, briefingDressCodeChoice, departureBufferMinutes, departureTime, deputyFocusPatch, dressCodeOptions, focusCardState, focusContactAction, focusCountdown, formatDashboardContribution, isWithinFocusWindow, normalizeDepartureBuffer, normalizeDressCode, pickFocusAppointment, resolveDashboardKeyPoints, resolveFocusDressCode, resolveFocusTravel, visibleDashboardKeyPoints } from "@/features/appointments/dashboardFocus";
 import { departureBufferChoices, departureBufferOptions } from "@/features/appointments/departureBuffer";
 import { focusSuggestionHint, focusSuggestions } from "@/features/appointments/focusSuggestions";
 import { briefingStatements, orphanedBriefingKeyPointRefs, pruneBriefingKeyPoints, resolveBriefingKeyPoint, toggleBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
@@ -399,6 +399,21 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
         return { ok: checks.every(Boolean), message: checks.every(Boolean)
           ? "Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte folgen derselben Regel wie die Dashboard-Karte; der persönliche Standard ist in der Kalenderbearbeitung wählbar."
           : "Fokuszeit weicht ab: Puffer, Countdown, Überfälligkeit oder Konflikt stimmen nicht." };
+      },
+    },
+    {
+      id: "appointment-focus-window", label: "Große Terminkarte ab sechs Stunden und Anschlusstermin in Dein Tag", kind: "logic",
+      run: async () => {
+        const now = new Date("2026-12-05T09:00:00Z");
+        const first = { id: "a", start_time: "2026-12-05T15:00:00Z", end_time: "2026-12-05T16:30:00Z", is_all_day: false };
+        const second = { id: "b", start_time: "2026-12-05T16:00:00Z", end_time: "2026-12-05T17:00:00Z", is_all_day: false };
+        const next = pickFocusAppointment([second, first], now, { includeRunning: false });
+        const ok = isWithinFocusWindow(first.start_time, now)
+          && !isWithinFocusWindow("2026-12-05T15:00:00.001Z", now)
+          && !pickFocusAppointment([], now).appointment
+          && next.appointment?.id === first.id && next.after?.id === second.id
+          && buildFocusCardModel({ appointment: { ...first, title: "Termin" }, now, running: false, next: next.after }).conflict?.kind === "overlap";
+        return { ok, message: ok ? "Sechs-Stunden-Grenze und kollidierender Anschlusstermin stimmen." : "Die Fokusgrenze oder der Anschlusstermin weicht von der Regel ab." };
       },
     },
     {

@@ -16,6 +16,45 @@ export type ContactCategory =
 
 export type ContactPriority = "low" | "medium" | "high";
 
+export const CONTACT_CATEGORY_VALUES = [
+  "citizen",
+  "colleague",
+  "business",
+  "media",
+  "organization",
+  "government",
+  "ngo",
+  "academia",
+  "healthcare",
+  "legal",
+  "other",
+  "lobbyist",
+] as const satisfies readonly ContactCategory[];
+
+export const CONTACT_PRIORITY_VALUES = ["low", "medium", "high"] as const satisfies readonly ContactPriority[];
+
+export function isContactCategory(value: string | null | undefined): value is ContactCategory {
+  return CONTACT_CATEGORY_VALUES.some((category) => category === value);
+}
+
+export function isContactPriority(value: string | null | undefined): value is ContactPriority {
+  return CONTACT_PRIORITY_VALUES.some((priority) => priority === value);
+}
+
+export function toContactCategory(
+  value: string | null | undefined,
+  fallback: ContactCategory | null,
+): ContactCategory | null {
+  return isContactCategory(value) ? value : fallback;
+}
+
+export function toContactPriority(
+  value: string | null | undefined,
+  fallback: ContactPriority | null,
+): ContactPriority | null {
+  return isContactPriority(value) ? value : fallback;
+}
+
 export interface ContactCommunicationFields {
   email?: string | null;
   phone?: string | null;

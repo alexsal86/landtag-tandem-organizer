@@ -2,6 +2,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { STALE_TIME } from '@/lib/query-cache';
 
+async function getFlagTenantId(flagId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('map_flags')
+    .select('tenant_id')
+    .eq('id', flagId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.tenant_id ?? null;
+}
+
 export const useMapFlagTopics = (flagId?: string) => {
   const queryClient = useQueryClient();
 
@@ -33,9 +43,11 @@ export const useMapFlagTopics = (flagId?: string) => {
 
       // Insert new ones
       if (topicIds.length > 0) {
+        const tenantId = await getFlagTenantId(flagId);
+        if (!tenantId) throw new Error('Zugehöriger Mandant des Karteneintrags fehlt.');
         const { error } = await supabase
           .from('map_flag_topics')
-          .insert(topicIds.map(topic_id => ({ flag_id: flagId, topic_id })));
+          .insert(topicIds.map(topic_id => ({ flag_id: flagId, topic_id, tenant_id: tenantId })));
 
         if (error) throw error;
       }

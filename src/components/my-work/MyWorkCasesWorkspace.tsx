@@ -459,20 +459,20 @@ export function MyWorkCasesWorkspace() {
 
   // --- Quick action handlers ---
 
-  const handleQuickStatusChange = async (item: CaseItem, newStatus: string) => {
+  const handleQuickStatusChange = async (item: CaseItem, newStatus: CaseItem["status"]) => {
     const ok = await applyItemOptimisticUpdate(
       item.id,
-      (row) => ({ ...row, status: newStatus as CaseItem["status"] }),
+      (row) => ({ ...row, status: newStatus }),
       () => supabase.from("case_items").update({ status: newStatus }).eq("id", item.id),
       "Status konnte nicht geändert werden.",
     );
     if (ok) notify.success(`Status auf "${statusOptions.find((s) => s.value === newStatus)?.label || newStatus}" gesetzt.`);
   };
 
-  const handleQuickPriorityChange = async (item: CaseItem, newPriority: string) => {
+  const handleQuickPriorityChange = async (item: CaseItem, newPriority: CaseItem["priority"]) => {
     const ok = await applyItemOptimisticUpdate(
       item.id,
-      (row) => ({ ...row, priority: newPriority as CaseItem["priority"] }),
+      (row) => ({ ...row, priority: newPriority }),
       () => supabase.from("case_items").update({ priority: newPriority }).eq("id", item.id),
       "Priorität konnte nicht geändert werden.",
     );
@@ -634,9 +634,9 @@ export function MyWorkCasesWorkspace() {
       interactionDateTime: "",
       interactionNote: "",
       contactPerson: [getContactName(item.intake_payload), getContactDetail(item.intake_payload)].filter(Boolean).join(" · "),
-      contactEmail: (item.intake_payload as Record<string, unknown>)?.contact_email as string || "",
-      contactPhone: (item.intake_payload as Record<string, unknown>)?.contact_phone as string || "",
-      selectedContactId: ((item.intake_payload as Record<string, unknown>)?.matched_contact_id as string) || (item as Record<string, unknown>).contact_id as string || null,
+      contactEmail: item.intake_payload?.contact_email ?? "",
+      contactPhone: item.intake_payload?.contact_phone ?? "",
+      selectedContactId: item.intake_payload?.matched_contact_id ?? item.contact_id ?? null,
     });
   }, [getAssigneeIds, getCategory, setEditableCaseItem]);
 
@@ -1257,7 +1257,7 @@ export function MyWorkCasesWorkspace() {
                 runAsync={runAsync}
                 handleAssigneeToggle={handleAssigneeToggle}
                 statusOptions={[...statusOptions]}
-                priorityOptions={priorityOptions}
+                priorityOptions={[...priorityOptions]}
                 handleQuickStatusChange={handleQuickStatusChange}
                 handleQuickPriorityChange={handleQuickPriorityChange}
                 handleQuickVisibilityChange={handleQuickVisibilityChange}

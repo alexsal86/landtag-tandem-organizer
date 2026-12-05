@@ -23,8 +23,8 @@ export interface EventPlanningRelation {
   user_id?: string;
   id?: string;
   title?: string;
-  is_archived?: boolean;
-  is_completed?: boolean;
+  is_archived?: boolean | null;
+  is_completed?: boolean | null;
 }
 
 export interface ChecklistRelation {

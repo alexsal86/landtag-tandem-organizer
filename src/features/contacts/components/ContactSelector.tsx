@@ -49,10 +49,45 @@ const getCategoryColor = (category?: string) => {
   }
 };
 
+type ContactQueryRow = {
+  id: string;
+  name: string;
+  organization: string | null;
+  email: string | null;
+  phone: string | null;
+  contact_type: string | null;
+  category: string | null;
+  avatar_url: string | null;
+  is_favorite: boolean | null;
+  business_street: string | null;
+  business_house_number: string | null;
+  business_postal_code: string | null;
+  business_city: string | null;
+  business_country: string | null;
+  address: string | null;
+};
+
+const toContact = (row: ContactQueryRow): Contact => ({
+  id: row.id,
+  name: row.name,
+  organization: row.organization ?? undefined,
+  email: row.email ?? undefined,
+  phone: row.phone ?? undefined,
+  contact_type: row.contact_type === 'organization' ? 'organization' : 'person',
+  category: row.category ?? undefined,
+  avatar_url: row.avatar_url ?? undefined,
+  is_favorite: row.is_favorite ?? undefined,
+  business_street: row.business_street ?? undefined,
+  business_house_number: row.business_house_number ?? undefined,
+  business_postal_code: row.business_postal_code ?? undefined,
+  business_city: row.business_city ?? undefined,
+  business_country: row.business_country ?? undefined,
+  address: row.address ?? undefined,
+});
+
 const mergeWithUsageStats = (contacts: Contact[], usageData: ContactUsageStat[] | null): Contact[] => {
   return contacts.map(c => ({
     ...c,
-    contact_type: c.contact_type as 'person' | 'organization',
     usage_count: usageData?.find(u => u.contact_id === c.id)?.usage_count || 0,
     last_used_at: usageData?.find(u => u.contact_id === c.id)?.last_used_at ?? undefined,
   }));
@@ -124,7 +159,7 @@ export const ContactSelector: React.FC<ContactSelectorProps> = ({
       .eq('id', selectedContactId)
       .single()
       .then(({ data }) => {
-        if (data) setSelectedContact({ ...data, contact_type: data.contact_type as 'person' | 'organization' } as Contact);
+        if (data) setSelectedContact(toContact(data));
       });
   }, [selectedContactId, currentTenant]);
 
@@ -151,10 +186,10 @@ export const ContactSelector: React.FC<ContactSelectorProps> = ({
             .limit(20),
         ]);
 
-        const favContacts = favResult.data || [];
-        const topUsageIds = (topResult.data || []).map((u: Record<string, any>) => u.contact_id);
-        const favIds = new Set(favContacts.map((c: Record<string, any>) => c.id));
-        const missingIds = topUsageIds.filter((id: Record<string, any>) => !favIds.has(id));
+        const favContacts = (favResult.data ?? []).map(toContact);
+        const topUsageIds = (topResult.data ?? []).map((u) => u.contact_id);
+        const favIds = new Set(favContacts.map((c) => c.id));
+        const missingIds = topUsageIds.filter((id) => !favIds.has(id));
 
         let topContacts: Contact[] = [];
         if (missingIds.length > 0) {
@@ -163,11 +198,11 @@ export const ContactSelector: React.FC<ContactSelectorProps> = ({
             .select(CONTACT_COLUMNS)
             .in('id', missingIds)
             .is('archived_at', null);
-          topContacts = data || [];
+          topContacts = (data ?? []).map(toContact);
         }
 
         // Also load a few alphabetical contacts to fill
-        const loadedIds = [...favContacts.map((c: Record<string, any>) => c.id), ...topContacts.map((c) => c.id)];
+        const loadedIds = [...favContacts.map((c) => c.id), ...topContacts.map((c) => c.id)];
         let alphaContacts: Contact[] = [];
         if (loadedIds.length < 20) {
           const { data } = await supabase
@@ -177,7 +212,7 @@ export const ContactSelector: React.FC<ContactSelectorProps> = ({
             .is('archived_at', null)
             .order('name')
             .limit(20 - loadedIds.length);
-          alphaContacts = (data || []).filter((c: Record<string, any>) => !loadedIds.includes(c.id));
+          alphaContacts = (data ?? []).map(toContact).filter((c) => !loadedIds.includes(c.id));
         }
 
         const allContacts = [...favContacts, ...topContacts, ...alphaContacts];
@@ -216,7 +251,7 @@ export const ContactSelector: React.FC<ContactSelectorProps> = ({
           .limit(30);
 
         if (error) throw error;
-        const ids = (searchData || []).map((c: Record<string, any>) => c.id);
+        const ids = (searchData ?? []).map((c) => c.id);
         let usageData: ContactUsageStat[] | null = null;
         if (ids.length > 0) {
           const { data } = await supabase
@@ -226,7 +261,7 @@ export const ContactSelector: React.FC<ContactSelectorProps> = ({
             .in('contact_id', ids);
           usageData = data;
         }
-        setContacts(mergeWithUsageStats(searchData || [], usageData));
+        setContacts(mergeWithUsageStats((searchData ?? []).map(toContact), usageData));
       }
     } catch (error) {
       debugConsole.error('Error fetching contacts:', error);

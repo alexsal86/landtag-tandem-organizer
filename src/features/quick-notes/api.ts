@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import type { Json } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import type { QuickNote } from "./types";
 import type { NoteScope, NoteWrite } from "./storage";
 import { NOTE_PAGE_SIZE, parseNoteCursor, type NoteCursor } from "./pagination";
+import { NOTE_SEARCH_PAGE_SIZE, parseNoteSearchCursor, type NoteSearchCursor } from "./search";
 
 const optionalId = z.string().nullable().optional().transform(value => value ?? undefined);
 const schema = z.object({
@@ -24,9 +25,33 @@ const schema = z.object({
 export const parseNote = (value: unknown): QuickNote => schema.parse(value);
 const cursorSchema = z.object({ is_pinned: z.boolean(), created_at: z.string(), id: z.string() });
 const pageSchema = z.object({ notes: schema.array(), next_cursor: cursorSchema.nullable().optional() });
+// Die Suchtreffer tragen zusätzlich Rang und Ausschnitt; beide Felder sind für
+// die Anzeige optional, damit ein älterer Serverstand die Liste nicht bricht.
+const searchRowSchema = schema.extend({ search_snippet: z.string().optional(), search_rank: z.number().optional() });
+const searchPageSchema = z.object({ items: searchRowSchema.array(), total_count: z.number(), next_cursor: z.unknown().nullable().optional() });
 const countsSchema = z.object({ total: z.number(), by_filter: z.record(z.string(), z.number()).optional() });
 export type NotePage = { notes: QuickNote[]; nextCursor: NoteCursor | null };
 export type NoteCounts = { total: number; byFilter: Partial<Record<string, number>> };
+export type NoteSearchPage = { notes: QuickNote[]; nextCursor: NoteSearchCursor | null; total: number };
+/** Eine Seite der serverseitigen Volltextsuche (Auftrag 23 / FG-1). */
+export async function searchNotes(
+  tenantId: string,
+  query: string,
+  options: { limit?: number; cursor?: NoteSearchCursor | null } = {},
+  signal?: AbortSignal,
+): Promise<NoteSearchPage> {
+  let request = supabase.rpc("search_quick_notes", {
+    p_tenant_id: tenantId,
+    p_query: query,
+    p_limit: options.limit ?? NOTE_SEARCH_PAGE_SIZE,
+    ...(options.cursor ? { p_cursor: options.cursor } : {}),
+  });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  const parsed = searchPageSchema.parse(data);
+  return { notes: parsed.items, nextCursor: parseNoteSearchCursor(parsed.next_cursor, query), total: parsed.total_count };
+}
 /** Eine Seite der aktiven Liste über den Keyset-Cursor (Stufe 2). */
 export async function fetchNotesPage(
   tenantId: string,
@@ -60,30 +85,43 @@ export async function fetchNotes(tenantId: string, noteId?: string, signal?: Abo
   if (error) throw error;
   return schema.array().parse(data);
 }
+/** Vollständige Argumente laut generierten Datenbanktypen; `satisfies` lässt
+ *  fehlende, zusätzliche oder falsch benannte Parameter schon bei der Übersetzung
+ *  auffallen, statt sie erst von PostgREST ablehnen zu lassen. */
+type UpdateQuickNoteArgs = Database["public"]["Functions"]["update_quick_note"]["Args"];
+type SaveQuickNoteArgs = Database["public"]["Functions"]["save_quick_note"]["Args"];
+
 export async function sendWrite(scope: NoteScope, write: NoteWrite, signal?: AbortSignal): Promise<QuickNote> {
   if (write.kind === "patch") {
     if (write.baseRevision === undefined) throw new Error("Notizstand nicht geladen");
     // Metadaten tragen dieselbe Vorgangskennung wie Textänderungen, damit eine
     // verlorene Antwort beim Wiederholen keine zweite Revision erzeugt.
-    let request = supabase.rpc("update_quick_note", {
+    const args = {
       p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
       p_actor_id: scope.userId, p_base_revision: write.baseRevision,
       p_patch: (write.patch ?? {}) as Json,
-    });
+    } satisfies UpdateQuickNoteArgs;
+    let request = supabase.rpc("update_quick_note", args);
     // Das Abmelde-Zeitlimit bricht damit die Anfrage selbst ab, nicht nur das Warten.
     if (signal) request = request.abortSignal(signal);
     const { data, error } = await request;
     if (error) throw error;
     return parseNote(data);
   }
-  let request = supabase.rpc("save_quick_note", {
+  const args = {
     p_actor_id: scope.userId, p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
-    p_title: write.title, p_content: write.content, p_create: write.kind === "create",
+    // @ts-expect-error Generated RPC types omit SQL nullability; NULL titles are supported.
+    p_title: write.title,
+    p_content: write.content, p_create: write.kind === "create",
     // PostgREST verlangt jeden Parameter ohne SQL-Standardwert. Beim Anlegen gibt es
     // keinen Basisstand (die Datenbank ignoriert ihn im Create-Zweig), beim Bearbeiten ist er gesetzt.
+    // @ts-expect-error Generated RPC types omit SQL nullability; creates have no base revision.
     p_base_revision: write.baseRevision ?? null,
-    p_color: write.color ?? null, p_is_pinned: write.isPinned ?? false,
-  });
+    // @ts-expect-error Generated RPC types omit SQL nullability; NULL means default color.
+    p_color: write.color ?? null,
+    p_is_pinned: write.isPinned ?? false,
+  } satisfies SaveQuickNoteArgs;
+  let request = supabase.rpc("save_quick_note", args);
   if (signal) request = request.abortSignal(signal);
   const { data, error } = await request;
   if (error) throw error;

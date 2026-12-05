@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **21** in **9** Unterbereichen
-- implementiert: **19**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **23** in **9** Unterbereichen
+- implementiert: **21**, teilweise: **1**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **4**
 - ohne Dokumentationsverweis: **11**
 
@@ -33,6 +33,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `quicknotes.drag-sort` Notizen per Drag-and-drop sortieren | Schnellnotizen | fachlich | implementiert | UI | Unit-Test |
 | `quicknotes.offline` Offline-Synchronisation für Schnellnotizen | Schnellnotizen | fachlich | implementiert | UI | Unit-Test |
 | `quicknotes.manage` Schnellnotizen anlegen, bearbeiten und verlinken | Schnellnotizen | fachlich | implementiert | UI | Selbsttest |
+| `quicknotes.quotas` Serverseitige Quoten für Notizen | Schnellnotizen | sicherheit | implementiert | systemseitig | Unit-Test |
+| `quicknotes.search` Volltextsuche über alle Notizen | Schnellnotizen | fachlich | implementiert | UI | Unit-Test |
 | `search.global` Globale Suche und Befehlspalette | Suche | fachlich | implementiert | UI | Integrationstest |
 | `platform.auth` Anmeldung und Sitzung | Zugang | sicherheit | implementiert | UI | Selbsttest |
 | `platform.self-registration` Öffentliche Selbstregistrierung | Zugang | sicherheit | entfernt | nicht anwendbar | Unit-Test |
@@ -115,6 +117,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `appointment-briefing-lifecycle` | `appointment-briefing-key-points` | Das Wichtigste: Markierungen als Referenz, Freigabe entscheidet | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-preview` | Vorschau: dieselbe Karte und Ableitung wie „Als Nächstes“, ohne Speichern | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-timing` | Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte | logic | — |
+| `appointment-briefing-lifecycle` | `appointment-focus-window` | Große Terminkarte ab sechs Stunden und Anschlusstermin in Dein Tag | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-focus-precedence-changes` | Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler | logic | — |
 | `appointment-briefing-lifecycle` | `briefing-role-approval` | Rollenrechte und Freigaben: Zuarbeit reicht nicht zum Entscheiden | logic | — |
 | `appointment-briefing-lifecycle` | `mobile-focus-layout` | Mobile Darstellung: kurze interne Termine als Hinweis, sonst kompakt | logic | — |
@@ -239,6 +242,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `day-slip-lifecycle` | `cross-day-search` | Volltextsuche filtert Zeilen nach Text, Status, Entität und Zeitraum | logic | — |
 | `day-slip-lifecycle` | `close-overview` | Tagesabschluss bündelt Fristen, Zusagen, Aufgaben, Unzugeordnetes und Wiedervorlagen | logic | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
+| `decision-lifecycle` | `dashboard-nudge-visibility` | Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
 | `decision-lifecycle` | `add-participant` | Teilnehmer (sich selbst) hinzufügen | db | — |
@@ -369,11 +373,17 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
 | `quick-note-lifecycle` | `offline-conflict-repair` | Notizen: Metadatenkonflikte bleiben wiederholbar, verwaiste Nachfolger werden frei | logic | — |
+| `quick-note-lifecycle` | `offline-outbox-diagnostics` | Notizen: Outbox nennt Art, Alter, Fehlerklasse und blockierte Kette | logic | — |
+| `quick-note-lifecycle` | `offline-sync-telemetry` | Notizen: Sync-Telemetrie bleibt ohne Inhalte und IDs | logic | — |
 | `quick-note-lifecycle` | `quick-note-retention` | Notizen: Aufbewahrung und Längen sind begrenzt | logic | — |
+| `quick-note-lifecycle` | `quick-note-quotas` | Notizen: Quoten begrenzen Schreibvorgänge, Versionen und Quittungen | logic | — |
 | `quick-note-lifecycle` | `quick-note-pagination` | Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken | logic | — |
+| `quick-note-lifecycle` | `quick-note-storage-pages` | Archiv/Papierkorb: Cursor bleibt an Sicht, Suche und Filter gebunden | logic | — |
+| `quick-note-lifecycle` | `quick-note-search` | Notizen: Volltextsuche bleibt beim Cursor und beim Offline-Stand | logic | — |
 | `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
 | `quick-note-lifecycle` | `local-data-registry` | Lokale Daten: ein Register für alle Bestände, Wächter gegen Lücken | logic | — |
 | `quick-note-lifecycle` | `local-retention` | Notizen: lokale Kopien und Entwürfe verfallen nach fester Frist | logic | — |
+| `quick-note-lifecycle` | `orphan-draft-cleanup` | Notizen: verwaiste Entwürfe bleiben auf Notiz und Arbeitsbereich begrenzt | logic | — |
 | `quick-note-lifecycle` | `signout-warning` | Abmelden: Warnung vor Matrix-Schlüssel, Notizen und Tageszetteln | logic | — |
 | `quick-note-lifecycle` | `signout-recheck` | Abmelden: nach der Bestätigung erneut prüfen und erneut warnen | logic | — |
 | `quick-note-lifecycle` | `multi-tab-signout` | Mehr-Tab-Abmeldung: Handshake, Sperrflag und Nachbereitung | logic | — |
@@ -393,7 +403,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
 | `quick-note-lifecycle` | `share-notification-tenant` | Notiz-Freigabe meldet im Mandanten der Notiz | db | — |
 | `quick-note-lifecycle` | `create` | Notiz mit Priorität, Farbe und Schlagworten anlegen | db | — |
-| `quick-note-lifecycle` | `tenant-boundary` | Mandantengrenze: keine fremde Zeile, keine fremde Notiz | workflow | — |
+| `quick-note-lifecycle` | `tenant-boundary` | Mandantengrenze und Schreibrechte: keine fremde Zeile, kein direktes INSERT | workflow | — |
 | `quick-note-lifecycle` | `single-write-path` | Notizen: Inhalt nur über die Speicher-RPC, Historie und Quittungen gesperrt | workflow | — |
 | `quick-note-lifecycle` | `pin` | Anheften + Priorität erhöhen | db | — |
 | `quick-note-lifecycle` | `to-task` | Aus Notiz eine Aufgabe machen (verknüpft) | db | — |
@@ -648,7 +658,7 @@ Keine Prüfungen deklariert.
 ## Funktionsdetails
 
 ### `mywork.dashboard` — Meine Arbeit – Dashboard
-Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Ein Klick auf eine Terminzeile öffnet die Termindetails direkt im Kalender. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und einer Wetterprognose für den Terminbeginn am auflösbaren Terminort sowie die Ansprechperson. Liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint stattdessen die aktuelle Messung. Die Prognose erscheint nur innerhalb von sieben Tagen und höchstens 90 Minuten um den Terminbeginn; sonst bleibt das Wetter leer, statt die nächstgelegene Stunde eines anderen Tages zu zeigen. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts. Die Karte zeigt zuerst Status, Beginn und Countdown, dann Termin und Abfahrt; genau eine Hauptaktion richtet sich nach der Zeit (Route beim Losfahren, sonst Briefing). Ein Ladefehler der Zusatzdaten (Einstellungen, Briefing, Kontakt) blendet den bekannten Termin nicht aus: Die Karte erscheint reduziert mit Titel, Zeit und Ort und weist den fehlenden Zusatzstand aus; nur fehlender Termin oder Mandant bzw. der laufende Ladevorgang halten sie zurück. Fahrtzeit und Beitrag erscheinen je nach Ansicht nur einmal, fehlende Angaben erzeugen keine leeren Platzhalter. Erinnerungen zur Terminrückmeldung nennen die erwartete Person ausdrücklich („Rückmeldung von …“). Der Abfahrtspuffer ist eine persönliche Einstellung (Standard 5, 0–60 Min.), die außer in den Einstellungen auch direkt in der Kalenderbearbeitung gezeigt und geändert wird; die Angabe am Termin hat Vorrang, und ein dort gesetzter Wert bleibt in der Kalenderansicht sichtbar; eine überschrittene Abfahrt wird als überfällig ausgewiesen und Konflikte mit dem Anschlusstermin (Überschneidung oder zu späte Abfahrt) werden benannt. Fahrtzeitvorschläge für bekannte Orte schätzt der Editor aus Ausgangsort (Wahlkreis-, sonst Landtagsadresse des Büros) und Zieladresse nach Luftlinie, Straßenfaktor und Durchschnittsgeschwindigkeit; die Schätzung ist im Vorschlag gekennzeichnet und vor dem Speichern korrigierbar.
+Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf einer Arbeitsfläche; die Zeile unter der Begrüßung nennt höchstens eine auffällige Änderung, eine heute fällige Entscheidung oder eilige Entscheidung einschließlich Terminanfrage oder den Charakter des Tages und entfällt bei vorhandenem Tagesbriefing; Kennzahlen kommen aus get_dashboard_data und get_my_work_counts. Ein Klick auf eine Terminzeile öffnet die Termindetails direkt im Kalender. Die ausführliche Terminansicht für Abgeordnete zeigt Beitrag, Fahrtzeit mit Route und einer Wetterprognose für den Terminbeginn am auflösbaren Terminort sowie die Ansprechperson. Liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint stattdessen die aktuelle Messung. Die Prognose erscheint nur innerhalb von sieben Tagen und höchstens 90 Minuten um den Terminbeginn; sonst bleibt das Wetter leer, statt die nächstgelegene Stunde eines anderen Tages zu zeigen. Ohne ausgewählten Kontakt verwendet sie die Absenderdaten des eigenen Büros. Die Telefonnummer hat Vorrang vor der E-Mail-Adresse. Die ausführliche Karte zeigt die Ansprechperson mit Position und Kontakt-Icon links, Beitrag und Dresscode mittig und Fahrt mit Wetter rechts. Der Beitrag mit Dauer erscheint auch hinter dem Ort. Markierte Stichpunkte stehen unter „Das Wichtigste“; bei älteren Terminen ohne eigene Liste können freigegebene Briefing-Stichpunkte erscheinen. Im Briefing markierte Aussagen werden als Referenz aufgelöst und erscheinen erst mit der Freigabe; der Text wird nicht in die Dashboard-Spalte kopiert. Fahrtzeit und Dresscode löst der Fokus an einer Stelle auf: Eine Angabe am Termin im Kalender hat Vorrang, ohne sie gilt der Wert aus dem freigegebenen Briefing; die Briefing-Auswahl wird dabei auf den Wortschatz des Kalenders abgebildet und gespeicherte Werte bleiben unverändert. Bewusst ausgeblendete Stichpunkte bleiben ausgeblendet und werden nie durch Briefing-Inhalte ersetzt, eine gesetzte leere Liste blendet die Ableitung ebenfalls aus. Die Karte „Als Nächstes“ wird aus einer gemeinsamen Komponente und Ableitung gerendert, die auch die Live-Vorschau im Editor „Für den Abgeordneten“ nutzt; die Vorschau zeigt die aktuellen Eingaben und speichert nichts. Die Karte zeigt zuerst Status, Beginn und Countdown, dann Termin und Abfahrt; genau eine Hauptaktion richtet sich nach der Zeit (Route beim Losfahren, sonst Briefing). Ein Ladefehler der Zusatzdaten (Einstellungen, Briefing, Kontakt) blendet den bekannten Termin nicht aus: Die Karte erscheint reduziert mit Titel, Zeit und Ort und weist den fehlenden Zusatzstand aus; bei einem fehlenden Termin oder Mandanten und während des Ladens bleibt sie ausgeblendet. Im Dashboard erscheint die große Karte frühestens sechs Stunden vor Terminbeginn. Fahrtzeit und Beitrag erscheinen je nach Ansicht nur einmal, fehlende Angaben erzeugen keine leeren Platzhalter. Erinnerungen zur Terminrückmeldung nennen die erwartete Person ausdrücklich („Rückmeldung von …“). Der Abfahrtspuffer ist eine persönliche Einstellung (Standard 5, 0–60 Min.), die außer in den Einstellungen auch direkt in der Kalenderbearbeitung gezeigt und geändert wird; die Angabe am Termin hat Vorrang, und ein dort gesetzter Wert bleibt in der Kalenderansicht sichtbar; eine überschrittene Abfahrt wird als überfällig ausgewiesen und Konflikte mit dem Anschlusstermin (Überschneidung oder zu späte Abfahrt) werden benannt. Fahrtzeitvorschläge für bekannte Orte schätzt der Editor aus Ausgangsort (Wahlkreis-, sonst Landtagsadresse des Büros) und Zieladresse nach Luftlinie, Straßenfaktor und Durchschnittsgeschwindigkeit; die Schätzung ist im Vorschlag gekennzeichnet und vor dem Speichern korrigierbar. „Dein Tag“ führt auch weiter entfernte nächste Termine und verlinkt bei Überschneidungen oder zu später Abfahrt den Anschlusstermin über den Chip „Konflikt“. Besondere Tage erscheinen als Hinweis unter der Begrüßung. Die Unterschriftenmappe zeigt nur belegte Filter und keine Gesamtzahl im Kartenkopf.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -657,9 +667,9 @@ Aggregiert Fristen, Termine, Aufgaben, Entscheidungen und Jour-fixe-Hinweise auf
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** `/mywork`, `/mywork?tab=dashboard`, `/dashboard/*`
-- **Frontend-Komponenten:** `src/components/my-work/MyWorkDashboardAppointments.tsx`, `src/features/calendar/components/CalendarView.tsx`, `src/components/my-work/DeputyAppointmentFocus.tsx`, `src/components/my-work/DeputyFocusCardView.tsx`, `src/components/my-work/DeputyAppointmentDetails.tsx`, `src/features/dashboard/components/MyWorkView.tsx`, `src/components/dashboard/DashboardTasksSection.tsx`, `src/components/dashboard/DashboardDecisionsWidget.tsx`, `src/components/dashboard/DashboardJourFixeWidget.tsx`
+- **Frontend-Komponenten:** `src/components/my-work/DashboardSpecialDayHint.tsx`, `src/components/my-work/SignatureFolder.tsx`, `src/components/my-work/MyWorkDashboardAppointments.tsx`, `src/features/calendar/components/CalendarView.tsx`, `src/components/my-work/DeputyAppointmentFocus.tsx`, `src/components/my-work/DeputyFocusCardView.tsx`, `src/components/my-work/DeputyAppointmentDetails.tsx`, `src/features/dashboard/components/MyWorkView.tsx`, `src/components/dashboard/DashboardTasksSection.tsx`, `src/components/dashboard/DashboardDecisionsWidget.tsx`, `src/components/dashboard/DashboardJourFixeWidget.tsx`
 - **Services:** —
-- **Hooks:** `src/hooks/useDashboardData.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useDashboardRealtime.ts`, `src/hooks/useCounts.tsx`
+- **Hooks:** `src/hooks/useDashboardAppointmentsData.ts`, `src/hooks/useDashboardData.ts`, `src/hooks/useDashboardDeadlines.ts`, `src/hooks/useDashboardRealtime.ts`, `src/hooks/useCounts.tsx`
 - **Edge Functions:** —
 - **Datenbankfunktionen:** `get_dashboard_data`, `get_my_work_counts`, `get_my_work_new_counts`
 - **Tabellen:** `appointments`, `sender_information`, `dashboard_layouts`, `user_mywork_settings`, `widget_configurations`
@@ -847,7 +857,7 @@ Zeigt persönliche Favoriten und optional zuletzt besuchte Ziele vor der Workspa
 - Keine.
 
 ### `mywork.personal-sidebar` — Persönliche Sidebar und Focus Mode
-Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe und den nächsten Termin unter Mein Tag. Die Freigabeanzeige öffnet einen Dialog, in dem offene Einträge der Unterschriftenmappe direkt angesehen und freigegeben werden können. Unterstützt die normale, kompakte und überlagernde Sidebar mit gespeicherter Breite und Moduswahl.
+Bündelt persönliche Aufgaben und fällige Vorgänge, die Unterschriftenmappe und den nächsten Termin unter Mein Tag. Die Freigabeanzeige öffnet einen Dialog, in dem offene Einträge der Unterschriftenmappe direkt angesehen und freigegeben werden können. Unterstützt die normale, kompakte und überlagernde Sidebar mit gespeicherter Breite und Moduswahl. Die Mappe blendet Filter ohne offene Vorgänge aus. Der Navigationseintrag „Zeiterfassung“ erscheint nur für Mitarbeiterrollen und bleibt in der Abgeordnetenansicht ausgeblendet.
 
 - **Kategorie:** technisch
 - **Implementierung:** implementiert
@@ -1102,7 +1112,7 @@ Findet erlaubte Navigationsziele und vorhandene Erstellungsaktionen über deutsc
 - Kategorie- und Statusfilter gelten nur im gewählten Bereich, weil die Wertelisten je Bereich unterschiedlich sind.
 
 ### `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
-Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und Aufgaben sowie Teilen mit anderen Nutzern. Mikroaktionen wie Priorität, Farbe, Anheften, Kopieren und Verschieben in den Themenspeicher bestätigt die Oberfläche inline an der Notiz bzw. an der Notizliste statt mit einem globalen Erfolgs-Toast. Der Papierkorb ist ein Zustand aus deleted_at und permanent_delete_at, kein Löschen; endgültig entfernt nur purge_quick_note_with_links eine eigene Notiz aus dem Papierkorb.
+Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und Aufgaben sowie Teilen mit anderen Nutzern. Mikroaktionen wie Priorität, Farbe, Anheften, Kopieren und Verschieben in den Themenspeicher bestätigt die Oberfläche inline an der Notiz bzw. an der Notizliste statt mit einem globalen Erfolgs-Toast. Der Papierkorb ist ein Zustand aus deleted_at und permanent_delete_at, kein Löschen; endgültig entfernt nur purge_quick_note_with_links eine eigene Notiz aus dem Papierkorb. Archiv und Papierkorb laden je 50 Einträge über einen serverseitigen Keyset-Cursor, durchsuchen Titel und Inhalt in der Datenbank und filtern nach Angeheftet/Verknüpft bzw. bald ablaufender Löschfrist (QN-19). Das Aufteilen einer Notiz in Aufzählungspunkte legt jeden Punkt über den lokalen Ausgangskorb (save_quick_note) an, funktioniert damit auch ohne Verbindung, wiederholt keinen Punkt bei erneutem Senden und kürzt den abgeleiteten Titel Unicode-sicher (QN-07). Verknüpfungen zu Aufgabe, Beschluss, Vorgang und Sitzung sowie die Jour-fixe-Vormerkung pflegt derselbe lokale Schreibpfad; Erfolgsmeldungen erscheinen erst nach dem lokalen Commit (QN-08). Sämtliche Schreibvorgänge laufen durch ein zentrales Gateway, dessen Grenzen ein Architekturtest gegen direkte Tabellen-Schreibzugriffe absichert (QN-11). Die clientseitigen Caches sind begrenzt (200 zuletzt bekannte Notizen, 200 Revisionsketten mit je 20 Sprüngen), und die Repository-Registry gibt Instanzen bei Abmeldung und Mandantenwechsel frei, ohne ausstehende Offline-Vorgänge zu verlieren (QN-13/QN-27).
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1111,15 +1121,15 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
 - **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
 - **Routen:** —
-- **Frontend-Komponenten:** `src/components/shared/QuickNotesList.tsx`, `src/components/shared/NoteCard.tsx`, `src/components/shared/NoteShareDialog.tsx`, `src/components/shared/NoteDecisionCreator.tsx`
+- **Frontend-Komponenten:** `src/components/shared/QuickNotesList.tsx`, `src/components/shared/NoteCard.tsx`, `src/components/shared/NoteShareDialog.tsx`, `src/components/shared/NoteDecisionCreator.tsx`, `src/components/shared/NotesArchive.tsx`
 - **Services:** —
-- **Hooks:** `src/features/quick-notes/useQuickNoteActions.ts`, `src/features/quick-notes/useQuickNoteEditor.ts`, `src/features/quick-notes/useQuickNoteLinks.ts`, `src/features/quick-notes/useQuickNoteFollowUps.ts`, `src/features/quick-notes/useQuickNotesData.ts`, `supabase/legacy/migrations/20261125140000_topic_mention_selftest.sql`
+- **Hooks:** `src/features/quick-notes/useQuickNoteActions.ts`, `src/features/quick-notes/useQuickNoteEditor.ts`, `src/features/quick-notes/useQuickNoteLinks.ts`, `src/features/quick-notes/gateway.ts`, `src/features/quick-notes/useQuickNoteFollowUps.ts`, `src/features/quick-notes/useQuickNotesData.ts`, `src/features/quick-notes/useNoteArchive.ts`, `supabase/legacy/migrations/20261125140000_topic_mention_selftest.sql`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `save_quick_note`, `update_quick_note`, `delete_quick_note_with_links`, `purge_quick_note_with_links`, `list_quick_notes`, `list_quick_notes_page`, `count_quick_notes`, `quick_note_list_row`, `quick_note_access`, `create_note_work`, `quick_note_member`, `quick_note_owned`, `topic_mention_selftest`, `quick_note_share_notification_selftest`
+- **Datenbankfunktionen:** `save_quick_note`, `update_quick_note`, `delete_quick_note_with_links`, `purge_quick_note_with_links`, `list_quick_notes`, `list_quick_notes_page`, `list_quick_notes_archive`, `list_quick_notes_trash`, `quick_note_storage_page`, `count_quick_notes`, `quick_note_list_row`, `quick_note_list_row_with_access`, `quick_note_access`, `create_note_work`, `quick_note_member`, `quick_note_owned`, `topic_mention_selftest`, `quick_note_share_notification_selftest`
 - **Tabellen:** `quick_notes`, `quick_note_shares`, `quick_note_global_shares`, `quick_note_versions`, `quick_note_write_receipts`, `notification_types`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `quick-note-lifecycle`
-- **Unit-Tests:** `src/features/quick-notes/repository.test.ts`
+- **Unit-Tests:** `src/features/quick-notes/repository.test.ts`, `src/features/quick-notes/api.test.ts`, `src/features/quick-notes/splitBullets.test.ts`, `src/features/quick-notes/splitNoteIntoBullets.test.tsx`, `src/features/quick-notes/useQuickNoteLinks.test.tsx`, `src/features/quick-notes/gateway.test.ts`, `src/features/quick-notes/gateway.architecture.test.ts`, `src/features/quick-notes/useQuickNoteDeepLink.test.tsx`, `src/features/quick-notes/filterCounts.test.ts`, `src/features/quick-notes/boundedCache.test.ts`, `src/features/quick-notes/search.test.ts`, `src/features/quick-notes/archive.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/quick-notes`
@@ -1128,6 +1138,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 
 - src/features/quick-notes/useQuickNoteActions.ts
 - src/features/quick-notes/useQuickNoteEditor.ts
+- src/features/quick-notes/api.ts
 - src/components/shared/QuickNotesList.tsx
 - supabase/functions/_shared/tenant-seed.ts
 - supabase/legacy/migrations/20261128160000_quick_note_notification_types.sql
@@ -1139,23 +1150,78 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - src/features/quick-notes/pagination.ts
 - scripts/verify-quick-notes-db.mjs
 - supabase/migrations/20261204009400_quick_note_tenant_boundary.sql
+- supabase/migrations/20261205174219_cb7a9d2b-f1d2-463f-9789-54e782bfaf1a.sql
+- supabase/migrations/20261205174240_1b0e900a-65fc-456d-959e-8879951fd333.sql
+- supabase/migrations/20261205142000_quick_note_query_performance.sql
+- supabase/migrations/20261205143000_quick_note_archive_pagination.sql
+- src/components/shared/NotesArchive.tsx
+- src/features/quick-notes/archive.ts
+- src/features/quick-notes/useNoteArchive.ts
 - scripts/test-quick-note-tenant-boundary.mjs
+- scripts/benchmark-quick-notes-db.mjs
 
 **Bekannte Einschränkungen**
 
+- Die Eigentümerprüfung quick_note_owned ist für authenticated ausführbar und nutzt SECURITY INVOKER: Eigentümer und aktive Mitgliedschaft bleiben erforderlich, anon bleibt gesperrt. 27 isolierte Datenbankprüfungen einschließlich reproduziertem Rechtefehler bestanden am 05.12.2026; die angemeldete Live-Oberfläche wurde mangels Testsitzung nicht geprüft.
 - Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.
-- Verknüpfungs-, Jour-fixe- und Besprechungspfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
-- Der Papierkorb setzt deleted_at und permanent_delete_at als schmales Spaltenupdate; update_quick_note nimmt nur aktive Notizen an. Wiederherstellen und Friständern im Archiv nutzen deshalb die Spaltenrechte, endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
+- authenticated und anon haben kein direktes INSERT-Recht auf quick_notes; Neuanlagen laufen ausschließlich über save_quick_note (Mandant, Mitgliedschaft, Quittung). Ein direkter INSERT scheitert mit 42501 und wird im Selbsttest sowie in beiden Datenbank-Harnesses geprüft (QN-14).
+- Verknüpfungen zu Aufgabe, Beschluss, Vorgang und Sitzung sowie die Jour-fixe-Vormerkung laufen als Metadaten über update_quick_note (Ausgangskorb, Revisionsvergleich, Quittung) und können Inhalt, Eigentümer, Mandant und Revision nicht ändern. Das Erzeugen von Aufgabe oder Vorgang bleibt der atomare RPC create_note_work, der Notizen mit ungesendeten Änderungen ablehnt (QN-08).
+- Wiederherstellen aus dem Archiv läuft über den zentralen Schreibpfad (update_quick_note, Ausgangskorb). Wiederherstellen aus dem Papierkorb und das Ändern der Löschfrist bleiben schmale Spaltenupdates, weil update_quick_note nur Notizen außerhalb des Papierkorbs annimmt; beide filtern auf Eigentümer und Mandant und melden nur Erfolg, wenn eine Zeile geändert wurde. Endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
 - Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.
-- Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter und Suche gelten nur für die geladenen Seiten; die Zähler aus count_quick_notes zählen dagegen alle aktiven Notizen.
+- Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter der aktiven Liste gelten nur für die geladenen Seiten; die Volltextsuche läuft seit Auftrag 23 serverseitig über alle berechtigt sichtbaren Notizen (quicknotes.search), die Zähler aus count_quick_notes zählen alle aktiven Notizen. Archiv und Papierkorb durchsuchen und filtern serverseitig, zeigen aber nur eigene Notizen und keine Gesamtzahl; die Teilstringsuche nutzt keinen Trigramm-Index (QN-19).
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
-- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
+- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Seit Migration 20261205090000 haben authenticated und anon auch kein INSERT-Recht mehr auf quick_notes: Neuanlagen laufen ausschließlich über save_quick_note, ein direkter INSERT scheitert mit 42501 (Audit QN-14). Deep-Links „?highlight=<id>“ lösen die Zielnotiz über list_quick_notes(p_note_id) gezielt auf, auch wenn sie auf keiner geladenen Seite liegt; der Highlight-Timeout beginnt erst mit dem gerenderten Ziel, und ein fehlendes oder im Filter unsichtbares Ziel entfernt den Parameter sofort (Audit QN-10). Filterzähler aus count_quick_notes werden nach bestätigter Übertragung, Metadatenänderungen und Realtime-Ereignissen gezielt neu geholt; offline angelegte Notizen ergänzt der Client einmalig je Vorgangskette, Änderungen an bereits übertragenen Notizen wirken im Zähler erst nach dem nächsten Abgleich (Audit QN-18).
+- Der lokale Ausgangskorb nimmt während der Abmelde-Sperre keine Einträge an: noteStorage.putWrite wirft LocalWritesLockedError, statt still zu verwerfen (Audit QN-24). Ein Speicherversuch in dieser Zeit erscheint deshalb als Fehler, und der Editor-Entwurf bleibt nur im offenen Dialog bzw. im localStorage-Entwurf erhalten, nicht im Ausgangskorb.
+- Abmeldung und Mandantenwechsel geben die Repository-Instanzen frei: Kanal, Zeitgeber und die beiden begrenzten Caches enden, eine freigegebene Instanz liefert keinen Cache mehr und schreibt keine Offline-Kopie. Ausstehende Offline-Vorgänge bleiben im lokalen Ausgangskorb und werden von der nächsten Instanz überlagert, bis die Abmeldebereinigung sie entfernt. Grenzen: 200 bekannte Notizen, 200 Revisionsketten à 20 Sprünge, 8 Arbeitsbereiche je Query-Client; der Speicherverbrauch im Browser über lange Sitzungen ist nicht gemessen (QN-13/QN-27).
 
 **Offene Prüfpunkte**
 
-- Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus.
+- Wachstum: Die aktive Liste lädt 50er-Seiten über list_quick_notes_page, Archiv und Papierkorb je 50er-Seiten über list_quick_notes_archive/list_quick_notes_trash; alle drei nutzen einen Keyset-Cursor. list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes; die Filter der aktiven Liste wirken weiterhin nur auf die geladenen Seiten, Archiv- und Papierkorb-Suche/-Filter dagegen serverseitig. Die Volltextsuche (Stufe 3) ist umgesetzt, die leichte Liste sowie Stufen 0 und 1.5 stehen in docs/quick-notes/scaling.md noch aus.
+
+### `quicknotes.search` — Volltextsuche über alle Notizen
+Durchsucht alle aktiven, berechtigt sichtbaren Notizen eines Mandanten serverseitig über einen deutschen Suchvektor (Titel vor Inhalt) mit GIN-Index. Treffer kommen seitenweise über einen an den Suchbegriff gebundenen Keyset-Cursor und tragen einen markierten Ausschnitt. Wartende Offline-Änderungen legt der Client über die Treffer und ergänzt lokal angelegte Notizen auf der ersten Seite; ohne Verbindung durchsucht er den lokalen Bestand samt Ausgangskorb. Papierkorb, Archiv und fremde Mandanten sind ausgeschlossen.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/components/shared/QuickNotesList.tsx`, `src/components/my-work/MyWorkNotesList.tsx`
+- **Services:** `src/features/quick-notes/search.ts`, `src/features/quick-notes/api.ts`, `src/features/quick-notes/repository.ts`
+- **Hooks:** `src/features/quick-notes/useQuickNoteSearch.ts`, `src/hooks/useQuickNotes.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `search_quick_notes`, `quick_note_plain_text`
+- **Tabellen:** `quick_notes`
+- **Abhängigkeiten:** `quicknotes.manage`, `quicknotes.offline`
+- **Selbsttests:** `quick-note-lifecycle`
+- **Unit-Tests:** `src/features/quick-notes/search.test.ts`, `src/features/quick-notes/repository.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/quick-notes/scaling.md`, `docs/quick-notes/offline-and-security.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261205141000_quick_note_fulltext_search.sql
+- src/features/quick-notes/search.ts
+- src/features/quick-notes/useQuickNoteSearch.ts
+- src/features/quick-notes/api.ts
+- src/features/quick-notes/repository.ts
+- scripts/verify-quick-notes-db.mjs
+
+**Bekannte Einschränkungen**
+
+- Die Suche nutzt die deutsche Textsuche von PostgreSQL; Komposita und Tippfehler treffen nur über ihre Wortstämme. Eine Ähnlichkeitssuche über pg_trgm ist bewusst nicht eingebaut.
+- Offline durchsucht der Client nur den lokal gespeicherten Bestand (geladene Seiten und Ausgangskorb), nicht alle Server-Notizen; die vollständige Suche braucht eine Verbindung.
+- Die Trefferzahl der ersten Seite zählt lokale Ergänzungen mit; weitere Seiten liefern die reine Servertrefferzahl.
+- Der Ausführungsplan des GIN-Index ist nicht auf Produktionsgröße gemessen; der Harness prüft Existenz und Korrektheit, nicht die Laufzeit.
+
+**Offene Prüfpunkte**
+
+- Keine.
 
 ### `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
 Begrenzt den Serverbestand ohne sichtbare Verhaltensänderung: Schreibquittungen verschwinden nach 30 Tagen, fällige Papierkorb-Notizen werden endgültig gelöscht (Versionen und Quittungen per Cascade), Versionen bleiben auf die letzten 20 je Notiz und 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Längengrenzen. Die Läufe sind auf 5.000 Zeilen begrenzt und laufen täglich über pg_cron; die Oberfläche prüft dieselben Längen vor dem lokalen Speichern.
@@ -1198,8 +1264,49 @@ Begrenzt den Serverbestand ohne sichtbare Verhaltensänderung: Schreibquittungen
 
 - Stufe 1.5 (kleinere Quittungsnutzlast) ist bewusst offen und braucht zuerst eine Client-Änderung.
 
+### `quicknotes.quotas` — Serverseitige Quoten für Notizen
+Begrenzt Schreibvorgänge auf 1.800 je 10 Minuten und Konto/Arbeitsbereich, Versionen auf 300 und Schreibquittungen auf 1.000 je Notiz. Eine Wiederholung mit vorhandener Quittung verbraucht kein Kontingent; Konflikte werden vor der Quote geprüft. Eine erschöpfte Quote antwortet mit PT429 samt Wartezeit, der Client lässt den Vorgang wartend und überträgt ihn beim nächsten Abgleich erneut. Ältere Versionen und bestätigte Quittungen weichen innerhalb derselben Transaktion; die Aufbewahrung aus Stufe 1 bleibt unverändert.
+
+- **Kategorie:** sicherheit
+- **Implementierung:** implementiert
+- **Einbindung:** systemseitig
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant`
+- **Routen:** —
+- **Frontend-Komponenten:** —
+- **Services:** `src/features/quick-notes/limits.ts`, `src/features/quick-notes/syncStatus.ts`
+- **Hooks:** —
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `private.quick_note_consume_write_quota`, `private.quick_note_receipt_guard`, `private.quick_note_trim_receipts`, `private.quick_note_trim_versions`, `private.quick_note_version_trim`
+- **Tabellen:** `quick_notes`, `quick_note_versions`, `quick_note_write_receipts`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `quick-note-lifecycle`
+- **Unit-Tests:** `src/features/quick-notes/limits.test.ts`, `src/features/quick-notes/syncStatus.test.ts`, `src/features/quick-notes/repository.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/quick-notes/scaling.md`, `docs/quick-notes/offline-and-security.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261205144000_quick_note_write_quotas.sql
+- src/features/quick-notes/limits.ts
+- src/features/quick-notes/syncStatus.ts
+- scripts/verify-quick-notes-db.mjs
+
+**Bekannte Einschränkungen**
+
+- Eine verdrängte alte Quittung macht eine sehr späte Wiederholung nicht still doppelt: Ein Textvergleich scheitert am fortgeschrittenen Stand, ein Create am eindeutigen Schlüssel. Die Idempotenz gilt praktisch für die neuesten 1.000 Vorgänge je Notiz.
+- Die Quoten sind feste Fenster, keine gleitenden Raten; an der Grenze zwischen zwei Fenstern sind kurzzeitig bis zu zwei volle Kontingente möglich.
+- Die Laufzeit der Zähl- und Löschabfragen auf Produktionsgröße ist nicht gemessen; der PGlite-Harness prüft Verhalten und Grenzen, nicht die Laufzeit.
+- Wartezeit und Wiederholung sind über Unit-Tests belegt, nicht in einem echten Browser mit erschöpfter Quote.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
 ### `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
-Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Belegquittungen und zeigt den Sync-Status getrennt nach wartend, fehlgeschlagen und Konflikt an. Textkonflikte werden inline aufgelöst: Serverstand laden, lokale Fassung als neue Notiz kopieren und – bei bestehender Servernotiz – ein Textvergleich ohne automatische Übernahme.
+Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Belegquittungen und zeigt den Sync-Status getrennt nach wartend, fehlgeschlagen und Konflikt an. Jeder fehlgeschlagene Vorgang nennt Vorgangsart, Alter und Fehlerklasse; eine blockierte Kette erscheint als eine Karte an ihrer Wurzel mit Vorgänger und blockierten Nachfolgern. Reparaturen wirken nur auf den gewählten Vorgang bzw. seine Kette, nie als globaler Outbox-Reset. Die Sync-Telemetrie schreibt über den bestehenden Debug-Logging-Kanal nur Vorgangsart, Fehlerklasse, Altersstufe und Zähler für Fehler, Konflikte und seit 15 Minuten wartende Vorgänge; Inhalte, Titel, IDs, Mandanten, Konten, Zeitstempel und rohe Fehlermeldungen bleiben ausgeschlossen. Textkonflikte werden inline aufgelöst: Serverstand laden, lokale Fassung als neue Notiz kopieren und – bei bestehender Servernotiz – ein Textvergleich ohne automatische Übernahme. Ein bestätigter Papierkorb- oder endgültiger Löschvorgang sowie ein vom Server ausdrücklich gemeldeter Berechtigungsentzug (42501) entwerten den Editor-Entwurf der betroffenen Notiz; fehlt eine Notiz nur auf der geladenen Seite oder ist das Gerät offline, bleibt der Entwurf unangetastet.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1216,7 +1323,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - **Tabellen:** `quick_notes`, `quick_note_write_receipts`, `quick_note_versions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `quick-note-lifecycle`
-- **Unit-Tests:** `src/features/quick-notes/repository.test.ts`, `src/features/quick-notes/tenant-offline.test.tsx`, `src/components/ui/conflict-resolution-banner.test.tsx`
+- **Unit-Tests:** `src/features/quick-notes/repository.test.ts`, `src/features/quick-notes/localRetention.test.ts`, `src/features/quick-notes/syncStatus.test.ts`, `src/features/quick-notes/syncTelemetry.test.ts`, `src/features/quick-notes/QuickNotesSyncStatus.test.tsx`, `src/features/quick-notes/tenant-offline.test.tsx`, `src/components/ui/conflict-resolution-banner.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/quick-notes`
@@ -1227,6 +1334,7 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - src/features/quick-notes/repository.ts
 - src/features/quick-notes/overlay.ts
 - src/features/quick-notes/syncStatus.ts
+- src/features/quick-notes/syncTelemetry.ts
 - src/features/quick-notes/QuickNotesSyncStatus.tsx
 - src/components/ui/conflict-resolution-banner.tsx
 - src/components/ui/conflict-resolution-banner.test.tsx
@@ -1244,13 +1352,17 @@ Hält Notizen lokal vor, synchronisiert Text- und Metadatenänderungen mit Beleg
 - Metadaten (Priorität, Farbe, Wiedervorlage, Anheften, Archiv, Papierkorb) werden lokal vorgemerkt und mit Vorgangskennung übertragen; Verknüpfungs-, Jour-fixe- und Besprechungspfade brauchen weiterhin eine Verbindung.
 - Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers. „Meine Fassung als Kopie sichern“ legt sie als neue Notiz an, „Serverstand laden“ verwirft die lokale Konfliktfassung erst nach ausdrücklicher Aktion. Der Vergleich zeigt nur die Texte und übernimmt nichts automatisch.
 - Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“ (siehe privacy.local-data); ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
-- Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
+- Ein Berechtigungsentzug erreicht die Offline-Kopie eines bereits gespeicherten Geräts nicht; sie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf. Einen Editor-Entwurf entfernt nur eine bestätigte Löschung oder eine ausdrückliche Serverablehnung (42501), nie eine unvollständige Seite oder ein Offline-Stand.
+- Ein Entzug, der nur über eine geänderte Freigabeliste eintrifft und keinen Schreib- oder Leseversuch auslöst, bleibt bis zur nächsten Serverablehnung oder zum 30-Tage-Ablauf unbemerkt.
 - Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
+- Die Fehlerklasse der Outbox-Diagnose ist eine heuristische Einordnung des gespeicherten Fehlertexts, keine erneute Serverdiagnose; ein unbekannter Fehler bleibt als „Unbekannt“ sichtbar.
+- Die Sync-Telemetrie nutzt den lokalen, opt-in geschalteten Debug-Kanal und überträgt nichts an einen zentralen Dienst. Sie enthält keine Inhalte, Titel, IDs, Mandanten, Konten, Zeitstempel oder rohen Fehlertexte; Netzwerkfehler ohne gespeicherten Vorgang erzeugt erst der 15-Minuten-Stauhinweis.
+- Eine erschöpfte Serverquote (PT429) wird nicht als Fehler gespeichert: Der Vorgang bleibt wartend und wird beim nächsten Abgleich erneut übertragen; die Wiederholung mit vorhandener Quittung verbraucht kein Kontingent.
 
 **Offene Prüfpunkte**
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
-- Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
+- Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) und die gezielte Entwurfsentwertung sind als Logikschritte im Szenario quick-note-lifecycle sowie in localRetention.test.ts und repository.test.ts geprüft; das vollständige Löschen in IndexedDB prüft kein automatisierter Test.
 
 ### `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 Entfernt beim Abmelden und über „Lokale Kopie löschen“ neben der Notiz-Kopie auch Matrix-Wiederherstellungsschlüssel und -Gerätekennung, Tageszettel-Kopien samt kontolosen Altbeständen, letzte Suchbegriffe, zuletzt besuchte Seiten, den eigenen Benachrichtigungston, Arbeitsbereichs-Zwischenspeicher und Selbsttest-Berichte. Die Zuordnung liegt in einer Regeldatei, die fremde Benutzer und reine Einstellungen unangetastet lässt. Die Matrix-Geheimnisse tragen die Matrix-ID; die beim Laden und Speichern der Zugangsdaten geschriebene Zuordnung `matrix_owner:<matrixId>:<userId>` bindet sie an das Supabase-Konto, sodass Warnung und Löschung den Schlüssel tatsächlich finden. Gelöscht wird der echte geräteweite Rust-Crypto-Speicher (`matrix-js-sdk::matrix-sdk-crypto` samt `-meta`), sofern das Konto Matrix nutzt. Die Abmeldung läuft über alle Tabs: Ein eigener BroadcastChannel meldet die Abmeldung; jeder andere Tab prüft zuerst die Kontozuordnung (`foreignSignOutDecision`) und lässt ein fremdes Konto oder einen Tab ohne Anmeldung unangetastet (`skipped`). Nur beim eigenen Konto sperrt er mit `prepareForeignSignOut` synchron seine Schreiber und bestätigt `locked`; Matrix trennen, Bestände räumen und die gemeinsame Sitzung beenden bleiben allein beim verantwortlichen Tab. Dieser sendet danach `signout-result` mit `ok` (Sitzung beendet) oder `failed`; `ok` beendet in den gesperrten Tabs nur die lokale Sitzung/den Arbeitsspeicher ohne zweiten Aufräumlauf (`adoptCoordinatedSignOut`), `failed` gibt ihre Sperre wieder frei. Der Leiter wartet höchstens 700 ms auf Sperrbestätigungen, die anderen höchstens 30 s auf das Ergebnis; stumme Tabs halten nicht auf, fehlgeschlagene werden getrennt gemeldet; ein Sperrflag in `sessionStorage` prüfen alle zentralen Schreibpfade, und ein bleibender Merker lässt Tabs, die das Ereignis verpasst haben, beim nächsten Sichtbarwerden nur sperren und das Ergebnis übernehmen; die Bereinigung bleibt beim verantwortlichen Tab. Scheitert die Abmeldung nach der Bestätigung, lebt die Sitzung weiter: Dann gibt der Tab Sperre und Merker wieder frei, damit Entwürfe und Tageszettel nicht still verloren gehen. Bleiben nach der Abmeldung lokale Bestände liegen oder scheitert ein Teilschritt, meldet die Oberfläche das dem Nutzer mit den betroffenen Schlüsseln und bietet „Erneut bereinigen“ an (`signOutCleanupReport`, `SignOutCleanupNotice`); der Bericht speichert Fehler getrennt je Schritt (lokale Daten, Matrix, Push-Zustellung, Arbeitsspeicher, Sitzungszeile), die Wiederholung führt genau die offenen Schritte erneut aus und ersetzt nur deren Ergebnis, und der Bericht gilt erst ohne Reste und ohne offene Schritte als erledigt. Endet die Sitzung ohne reguläre Abmeldung – abgelaufenes Token, widerrufene oder anderswo beendete Sitzung –, löst `planSessionEndCleanup` denselben Ablauf aus (`runSessionEndCleanup`): Merker und Schreibsperre vor jedem `await`, Matrix trennen, Bestände löschen, prüfen und Reste über dieselbe Meldung anzeigen; die reguläre Abmeldung und ein bereits aufgeräumtes Ende starten keinen zweiten Lauf. Ungesendete Änderungen behandelt ein erzwungenes Sitzungsende nach einer ausdrücklichen Richtlinie (`forcedSignOutPolicy`): kein Übertragungsversuch, weil die Sitzung, die ihn autorisieren würde, bereits beendet ist (`uploadAttempts: 0`); sofortiges Löschen statt Warten auf die Fristen (Offline-Kopie 14 Tage, Entwurf 30 Tage gelten nur für angemeldete Sitzungen); Zählung nach der Schreibsperre und vor dem Löschen (wartende Notiz-Schreibvorgänge, Tageszettel-Tage und -Einstellungen, Entwürfe, Matrix-Schlüssel ohne bestätigte Kopie); und eine Meldung, die Grund und Verlust benennt (`cleanupNoticeKind` `session-ended`, ohne Wiederholungsknopf). Der Lauf ist idempotent: Löschplan aus den vorhandenen Schlüsseln, jeder Schritt wiederholbar, ein zweiter Lauf findet nichts mehr und verwirft nichts erneut. Die Abmeldung folgt einer festen Reihenfolge: erst begrenzt synchronisieren (Notizen und Tageszettel, mit Zeitbudget; ein hängender Flush bricht nicht ab), dann den verbleibenden Verlust zählen und warnen, dann Matrix ausdrücklich und awaited trennen, löschen, das Ergebnis prüfen und die Sitzung in jedem Fall beenden. Ein Flush, der `false` zurückgibt – nicht bestätigt, gesperrt, abgebrochen oder falsches Konto bzw. falscher Mandant –, gilt als nicht übertragen: Er steht als Fehlschlag im Abmeldehinweis, sein Tag bleibt als offen im lokalen Cache und löst die Verlustwarnung aus; Erfolg meldet nur ein tatsächlich bestätigter Lauf, und ein unterbrochener Tageszettel-Lauf behält seine wartenden Tage, statt sie als gespeichert zu markieren. Ein unbestätigter Sync (`false`, Fehler, Zeitlimit oder Abbruch) ist selbst ein Warnfall: Auch wenn der lokale Zähler nichts Offenes mehr findet, nennt der Abmeldehinweis die betroffenen Bereiche, den drohenden Verlust und bleibt bei der erneuten Prüfung bestehen – eine Abmeldung ohne Meldung gibt es für einen unbestätigten Flush nicht. Gewarnt wird, solange der Matrix-Wiederherstellungsschlüssel auf dem Gerät liegt und keine zweite Kopie bestätigt ist: ohne zweite Kopie ist der Zugang zu verschlüsselten Nachrichten danach unwiederbringlich verloren. Der Schlüssel entsteht nicht mehr still: Der Dialog lässt ihn zufällig oder aus einer Passphrase erzeugen, zeigt ihn genau einmal mit Kopierfunktion und verlangt die Bestätigung „Ich habe eine Kopie“; erst diese Bestätigung beendet die Warnung, „Später“ lässt sie bestehen. In denselben Hinweis fließen ungesendete Notizänderungen und ungesendete Tageszettel (betroffene Tage und Einstellungen). Desktop- und Mobilnavigation teilen dieselbe Warnregel. Alle lokalen Bestände stehen in einem Register (`LOCAL_DATA_RULES`): jede Regel deklariert Schlüsselformen, Zuordnung und Behandlung (`purge`, `keep` für reine Einstellungen, `other-cleanup` für die Notiz-Kopie), dazu kommen die IndexedDB-Datenbanken (`LOCAL_DATA_STORES`) und die Stellen mit erst zur Laufzeit entstehenden Schlüsseln. Damit sind auch die vorher fehlenden Entwürfe `office-feedback-draft:` und `election-editor-drafts:` erfasst; sie verschwinden beim Abmelden mit. Ein Abdeckungswächter liest den Quelltext und schlägt fehl, sobald ein localStorage-Schlüssel oder eine IndexedDB-Datenbank benutzt wird, die im Register fehlt. Beim Abmelden wird außerdem der Arbeitsspeicher zurückgesetzt (`sessionMemoryReset`, `sessionMemory`): laufende Abfragen werden abgebrochen, alle Realtime-Kanäle beendet, der gesamte Query-Cache des globalen Clients geleert (nicht nur Schlüssel mit erkennbarer Konto- oder Mandantenkennung) und registrierte globale Zustände zurückgesetzt – die Meldungsliste des Benachrichtigungs-Providers samt Zählern, Seite und Filtern. Realtime endet vor dem Leeren, damit kein spätes Ereignis den Cache mit den noch gültigen Anmeldedaten neu füllt. Beide Abmeldewege (bestätigt und erzwungen) nutzen denselben Reset; Fehler werden gesammelt und im Abmeldebericht geführt. Das Synchronisationsbudget vor der Abmeldung beendet nicht nur das Warten: Jeder Flush erhält ein eigenes AbortSignal, das beim Budgetablauf und beim Sitzungsende ausgelöst und bis in die Supabase-Anfrage weitergereicht wird. Vor jedem weiteren Schreibvorgang prüft `syncWriteAllowed` Abbruch, Schreibsperre und die beobachtete Sitzung; ein abgebrochener Lauf leert keinen Ausgangskorb, aktualisiert keinen Cache und schreibt keine lokale Kopie mehr. Abbrüche werden als `timeout` und `aborted` getrennt gemeldet. Zwischen Warnung und Löschung wird nach der Bestätigung zuerst gesperrt und der Bestand erneut gezählt (`assessSignOutRisk`): Sind weitere Notizänderungen, Tageszettel, Einstellungen oder Entwürfe hinzugekommen oder ist der Matrix-Schlüssel neu unbestätigt, erscheint ein aktualisierter Hinweis (`signOutRiskIncreased`, `SIGN_OUT_RECHECK_NOTE`); Gleichstand oder Rückgang melden ohne zweite Rückfrage ab, und ein Abbruch der zweiten Warnung hebt die Sperre wieder auf.Wurde vorher keine Warnung gezeigt, erscheint sie jetzt, falls inzwischen ein Risiko entstanden ist. Scheitert die Zählung der ungesendeten Notizen, gilt der Stand ausdrücklich als unbekannt (`pendingWrites: null`, `pendingWritesUnknown`) und erzeugt einen eigenen Warnhinweis samt Folge für die lokale Notizkopie, statt „null offen“ vorzutäuschen; wird ein zuvor bekannter Stand später unbekannt, zählt das als Zunahme und warnt erneut. Dieser Warnfall ist im Logikschritt `signout-recheck` und in `signOutSequence.test.ts` geprüft. Jede Abmeldemeldung trägt Konto, Sitzungskennung und eine eindeutige Vorgangskennung; der empfangende Kanal prüft die Kontozugehörigkeit ausdrücklich vor jedem Ablauf, verwirft Meldungen ohne diese Bindung, zählt Bestätigungen nur für genau diesen Vorgang und führt jede Vorgangskennung höchstens einmal aus. Eine Abmeldung aus einer anderen bekannten Sitzung desselben Kontos wird nicht übernommen. Bleibt eine Bereinigung aus – etwa weil ein Tab tagelang schläft oder der Browser erst nach der Abmeldung wieder startet –, steht sie als auftragsbezogene Warteschlange (`local_data_cleanup_pending`) unabhängig von jeder Anmeldung im Browserprofil: Konto, Zeitpunkt, Grund, Versuche, keine Inhalte, höchstens zehn Einträge. Der Läufer (`PendingCleanupRunner`) arbeitet sie nach dem Start einmal ab, überspringt das gerade angemeldete Konto, löscht und prüft, entfernt einen Auftrag erst bei sauberem Ergebnis und hält Fehlversuche samt Problemen für den nächsten Start fest; der geräteweite Matrix-Schlüsselspeicher wird nur angetastet, wenn niemand angemeldet ist. Der Merker hat keine 24-Stunden-Grenze mehr; ein späterer Sitzungsstart macht ihn von selbst unwirksam. Jede asynchrone Bereinigung trägt zusätzlich eine Lease auf Konto und Sitzungskennung (`cleanupSessionBinding`): Nach dem Sitzungsende darf sie ohne Anmeldung weiterlaufen; sobald eine andere Sitzung – auch dieselbe Person in einer neuen Sitzung – aktiv wird, brechen lokale Löschung, Matrix-Speicher, Push-Freigabe, Arbeitsspeicher-Reset und Sitzungszeilen-Löschung vor dem nächsten Schritt ab. Die dauerhafte Tageszettel-Ablage (IndexedDB bzw. der Rückfallschlüssel `day-slip-offline-v1:…`) zählt als Tageszettel-Kopie: Sie wird dem Konto zugeordnet und in demselben Bereinigungslauf wie Notiz-Kopie und Matrix-Schlüssel entfernt – auch aus IndexedDB, nicht nur über die localStorage-Schlüssel; Abmeldung, Sitzungsende und „Lokale Kopie löschen“ nutzen ihn gemeinsam. Der alte Auftrag bleibt in der Warteschlange, und eine neue Sitzung wird weder abgemeldet noch ihres Caches beraubt.

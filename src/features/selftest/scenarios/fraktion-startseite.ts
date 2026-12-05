@@ -12,6 +12,14 @@ import {
   startseitenRolle,
   type RegisterEintrag,
 } from "@/features/fraktion/startseite/startseiteModel";
+import {
+  registerBereichOf,
+  registerErgebnisLabel,
+  registerFilterAnzahl,
+  registerSeiteAnhaengen,
+  umsetzungsFortschritt,
+  type RegisterEintrag as RegisterEintragProjektion,
+} from "@/features/fraktion/registerModel";
 import type { Arbeitskreis, ArbeitskreisUebersicht } from "@/features/fraktion/api";
 
 const HEUTE = "2026-12-04";
@@ -83,7 +91,13 @@ export const fraktionStartseiteScenario: TestScenario = {
   title: "Rollenabhängige operative Fraktionsstartseite",
   description:
     "Prüft die Rollenlayouts, die Auswahl offener Mitzeichnungen und Beschlüsse aus dem Beschlussregister, die Fristen- und Zuständigkeitsgrenzen der Arbeitskreise, die persönlichen Wiedervorlagen und die Folgeaufgaben. Die Startseite liest ausschließlich vorhandene Quellen und wertet keine internen Büroaktivitäten aus.",
-  touches: ["task_decisions", "fraktion_arbeitskreise", "task_decision_participants"],
+  touches: [
+    "task_decisions",
+    "fraktion_arbeitskreise",
+    "task_decision_participants",
+    "fraktion_decision_umsetzung",
+    "fraktion_decision_task_adoptions",
+  ],
   features: ["fraktion"],
   checks: [
     "Geschäftsführung, Beratung, Verwaltung und Mitglied erhalten unterschiedliche, stabile Reihenfolgen.",
@@ -203,6 +217,65 @@ export const fraktionStartseiteScenario: TestScenario = {
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok ? "Kennzahlen stammen aus den vorhandenen Quellen." : "Die Kennzahlen weichen ab.", details: checks };
+      },
+    },
+    {
+      id: "beschlussregister",
+      label: "Vollständige Registerprojektion und Umsetzung",
+      kind: "logic",
+      run: async () => {
+        const eintrag: RegisterEintragProjektion = {
+          id: "reg-1", title: "Beschluss", beschreibung: "", status: "decided",
+          phase: "decided", priority: 0, response_deadline: null,
+          created_at: "2026-12-01T10:00:00Z", decided_at: "2026-12-02T10:00:00Z",
+          implementation_started_at: null, archived_at: null, visible_to_all: true,
+          decision_result: { outcome: "accepted" }, ergebnis: "accepted",
+          created_by: "user-1", created_by_name: null, verfahrensart: "beschluss",
+          fassung: null, is_participant: true, has_responded: true,
+          task: null, follow_up_pending: 0, follow_up_failed: 0, runden: [],
+          zustaendigkeiten: [], arbeitskreise: [], veroeffentlichungen: [],
+          veroeffentlicht: false,
+          folgeaufgaben: { offen: 0, fehlgeschlagen: 0, erledigt: 0, arten: [] },
+          umsetzung: {
+            begonnen: false, abgeschlossen_am: null,
+            schritte: [
+              { id: "s-1", bezeichnung: "Start", status: "erledigt", faellig_am: null,
+                verantwortlich_user_id: null, verantwortlich_name: null, notiz: null,
+                erledigt_am: "2026-12-03T10:00:00Z" },
+              { id: "s-2", bezeichnung: "Bericht", status: "offen", faellig_am: null,
+                verantwortlich_user_id: null, verantwortlich_name: null, notiz: null,
+                erledigt_am: null },
+            ],
+            offen: 1, erledigt: 1,
+          },
+        };
+        const fortschritt = umsetzungsFortschritt(eintrag.umsetzung.schritte);
+        const seite = registerSeiteAnhaengen([], [eintrag, { ...eintrag, id: "reg-2" }]);
+        const doppelt = registerSeiteAnhaengen([eintrag], [eintrag, { ...eintrag, id: "reg-2" }]);
+        const kennzahlen = startseitenKennzahlen({
+          role: "mitglied",
+          userId: "user-1",
+          heute: HEUTE,
+          decisions: [],
+          vorgaenge: [] as never,
+          uebersicht,
+          entscheidungen: { mitzeichnungen: 3, beschluesse: 2, folgeaufgaben: 1 },
+        });
+        const checks = {
+          aktiveFilter: registerFilterAnzahl({ phase: "decided", umsetzung: "offen" }) === 2,
+          bereich: registerBereichOf(eintrag) === "laufend"
+            && registerBereichOf({ ...eintrag, phase: "archived" }) === "abgeschlossen",
+          ergebnis: registerErgebnisLabel(eintrag) === "Angenommen",
+          fortschritt: fortschritt.gesamt === 2 && fortschritt.erledigt === 1
+            && fortschritt.offen === 1 && fortschritt.prozent === 50,
+          ohneDoppelte: seite.length === 2 && doppelt.length === 2,
+          vollstaendigeKennzahlen: kennzahlen.mitzeichnungen === 3
+            && kennzahlen.beschluesse === 2 && kennzahlen.folgeaufgaben === 1,
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return { ok, message: ok
+          ? "Registerprojektion, Filter und Umsetzungsfortschritt greifen."
+          : "Registerprojektion oder Umsetzungsfortschritt weicht ab.", details: checks };
       },
     },
   ],

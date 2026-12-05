@@ -1301,6 +1301,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.withdraw-vote",
       "name": "Votum zurücknehmen",
       "area": "entscheidungen"
@@ -1315,6 +1320,11 @@
     {
       "id": "decisions.follow-ups",
       "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
       "area": "entscheidungen"
     },
     {
@@ -2539,6 +2549,11 @@
   ],
   "fraktion_arbeitskreis_verknuepfungen": [
     {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
+    {
       "id": "fraktion.arbeitskreise",
       "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
       "area": "fraktion"
@@ -2552,6 +2567,11 @@
     }
   ],
   "fraktion_arbeitskreis_zustaendigkeiten": [
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
     {
       "id": "fraktion.arbeitskreise",
       "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
@@ -2586,6 +2606,11 @@
   ],
   "fraktion_berater_runden": [
     {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
+    {
       "id": "fraktion.berater-werkbank",
       "name": "Parlamentarische Berater-Werkbank",
       "area": "fraktion"
@@ -2599,6 +2624,11 @@
     }
   ],
   "fraktion_berater_vorgaenge": [
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
     {
       "id": "fraktion.berater-werkbank",
       "name": "Parlamentarische Berater-Werkbank",
@@ -2622,6 +2652,20 @@
       "area": "austausch"
     }
   ],
+  "fraktion_decision_task_adoptions": [
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    }
+  ],
+  "fraktion_decision_umsetzung": [
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    }
+  ],
   "fraktion_exchange_audit": [
     {
       "id": "exchange.workspace",
@@ -2637,6 +2681,11 @@
     }
   ],
   "fraktion_exchange_packages": [
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
     {
       "id": "exchange.workspace",
       "name": "Kontrollierter Austauschdienst",
@@ -4591,6 +4640,11 @@
       "area": "arbeitsbereich"
     },
     {
+      "id": "quicknotes.quotas",
+      "name": "Serverseitige Quoten für Notizen",
+      "area": "arbeitsbereich"
+    },
+    {
       "id": "quicknotes.retention",
       "name": "Aufbewahrung und Grenzen für Notizen",
       "area": "arbeitsbereich"
@@ -4605,6 +4659,11 @@
     {
       "id": "quicknotes.offline",
       "name": "Offline-Synchronisation für Schnellnotizen",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.quotas",
+      "name": "Serverseitige Quoten für Notizen",
       "area": "arbeitsbereich"
     },
     {
@@ -4650,8 +4709,18 @@
       "area": "arbeitsbereich"
     },
     {
+      "id": "quicknotes.quotas",
+      "name": "Serverseitige Quoten für Notizen",
+      "area": "arbeitsbereich"
+    },
+    {
       "id": "quicknotes.retention",
       "name": "Aufbewahrung und Grenzen für Notizen",
+      "area": "arbeitsbereich"
+    },
+    {
+      "id": "quicknotes.search",
+      "name": "Volltextsuche über alle Notizen",
       "area": "arbeitsbereich"
     }
   ],
@@ -5403,6 +5472,11 @@
       "area": "entscheidungen"
     },
     {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
+      "area": "entscheidungen"
+    },
+    {
       "id": "decisions.remind",
       "name": "Offene Entscheidungen anmahnen",
       "area": "entscheidungen"
@@ -5580,6 +5654,11 @@
     {
       "id": "decisions.follow-ups",
       "name": "Folgeaktionen für Aufgaben, Briefe und Termine",
+      "area": "entscheidungen"
+    },
+    {
+      "id": "decisions.register",
+      "name": "Parlamentarisches Beschlussregister",
       "area": "entscheidungen"
     },
     {

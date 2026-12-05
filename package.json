@@ -87,6 +87,7 @@
     "typecheck:app-selftest": "npm run typecheck:baseline-global && npm run typecheck:selftest",
     "typecheck:supabase-real-types": "tsc -p tsconfig.supabase-real-types.json --noEmit",
     "test:selftest:coverage-check": "node --test scripts/__tests__/selftest-coverage.test.mjs",
+    "test:quicknotes-typecheck-gate": "node --test scripts/__tests__/quicknotes-typecheck-gate.test.mjs",
     "test:supabase-rpc-types": "node --test scripts/__tests__/supabase-rpc-types.test.mjs",
     "test:supabase-type-drift": "node --test scripts/__tests__/supabase-legal-type-drift.test.mjs",
     "test:edge-function-columns": "node --test scripts/__tests__/edge-function-columns.test.mjs",
@@ -144,7 +145,9 @@
     "test:legal-quality:db": "node scripts/test-legal-quality.mjs",
     "test:legal-watchlist:db": "node scripts/test-legal-watchlist.mjs",
     "test:law-change-impacts:db": "node scripts/test-law-change-impacts.mjs",
-    "test:fraktion-user-provisioning:db": "node scripts/test-fraktion-user-provisioning.mjs"
+    "test:fraktion-user-provisioning:db": "node scripts/test-fraktion-user-provisioning.mjs",
+    "test:fraktion-abgeordnete-teilnahme:db": "node scripts/test-fraktion-abgeordnete-teilnahme.mjs",
+    "test:fraktion-shared-workflows:db": "node scripts/test-fraktion-shared-workflows.mjs"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

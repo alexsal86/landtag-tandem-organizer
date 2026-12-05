@@ -13,6 +13,7 @@ import {
   publishExchangePackage, revokeExchangePackage,
   type ExchangePackage, type ExchangePackageType,
 } from "./api";
+import { adoptDecisionAsOfficeTask } from "@/features/decisions/api";
 
 export function ExchangeWorkspace() {
   const { currentTenant } = useTenant();
@@ -26,6 +27,7 @@ export function ExchangeWorkspace() {
   const [revokeReason, setRevokeReason] = useState("");
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
+  const [adoptMessage, setAdoptMessage] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: "", body: "", recipientTenantId: "", packageType: "mitteilung" as ExchangePackageType,
     decisionOutcome: "", decisionDate: "", responseDeadline: "", supersedesId: "",
@@ -74,6 +76,29 @@ export function ExchangeWorkspace() {
       queryClient.invalidateQueries({ queryKey: ["exchange-audit", tenantId, selectedId] }),
     ]);
   };
+
+  const adoptKey = useMemo(() => crypto.randomUUID(), [selectedId]);
+  const adoptMutation = useMutation({
+    mutationFn: async () => {
+      if (!tenantId || !selectedPackage) throw new Error("Kein Paket ausgewählt.");
+      return adoptDecisionAsOfficeTask({
+        tenantId,
+        packageId: selectedPackage.id,
+        idempotencyKey: adoptKey,
+      });
+    },
+    onSuccess: async (result) => {
+      setAdoptMessage(result.created
+        ? "Beschluss wurde als lokale Büroaufgabe übernommen."
+        : "Der Beschluss war bereits als Büroaufgabe übernommen.");
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["my-work-tasks"] });
+    },
+    onError: (mutationError) => setAdoptMessage(
+      mutationError instanceof Error ? mutationError.message
+        : "Die Übernahme als Büroaufgabe ist fehlgeschlagen.",
+    ),
+  });
 
   const publishMutation = useMutation({
     mutationFn: async () => {
@@ -286,6 +311,23 @@ export function ExchangeWorkspace() {
                       {selectedPackage.decision_date && <div><dt className="font-medium">Datum</dt><dd>{selectedPackage.decision_date}</dd></div>}
                       {selectedPackage.response_deadline && <div><dt className="font-medium">Frist</dt><dd>{new Date(selectedPackage.response_deadline).toLocaleString("de-DE")}</dd></div>}
                     </dl>
+                  )}
+                  {!isFaction
+                    && selectedPackage.package_type === "beschlusszusammenfassung"
+                    && selectedPackage.status === "published"
+                    && selectedPackage.recipient_tenant_id === tenantId && (
+                    <div className="space-y-2 rounded border border-dashed p-3">
+                      <p className="text-sm">
+                        Dieser festgestellte Beschluss kann ausdrücklich als lokale Büroaufgabe
+                        übernommen werden. Der Bearbeitungsstand bleibt im Büro; die Fraktion
+                        erhält keine automatische Rückmeldung.
+                      </p>
+                      <Button variant="outline" disabled={adoptMutation.isPending}
+                        onClick={() => { setAdoptMessage(null); adoptMutation.mutate(); }}>
+                        {adoptMutation.isPending ? "Wird übernommen …" : "Als Büroaufgabe übernehmen"}
+                      </Button>
+                      {adoptMessage && <p className="text-sm text-muted-foreground">{adoptMessage}</p>}
+                    </div>
                   )}
                   {selectedPackage.status === "revoked" && (
                     <p className="text-sm text-muted-foreground">Widerrufen: {selectedPackage.revocation_reason}</p>

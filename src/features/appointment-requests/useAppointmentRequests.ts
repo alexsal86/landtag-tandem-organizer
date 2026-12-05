@@ -7,7 +7,7 @@ import type { AppointmentRequest, RequestChannel, RequestRecommendation } from "
 
 const KEY = "appointment-requests";
 const SELECT =
-  "id, tenant_id, created_by, title, requester, channel, requested_date, requested_time, duration_minutes, location, response_deadline, notes, recommendation, recommendation_note, recommended_by, status, appointment_id, created_at";
+  "id, tenant_id, created_by, title, requester, channel, requested_date, requested_time, duration_minutes, location, response_deadline, urgent_override, notes, recommendation, recommendation_note, recommended_by, status, appointment_id, created_at";
 
 export function useOpenAppointmentRequests() {
   const { currentTenant } = useTenant();
@@ -61,6 +61,7 @@ export interface NewRequestInput {
   duration_minutes: number;
   location: string;
   response_deadline: string;
+  urgent_override: boolean;
   notes: string;
 }
 
@@ -90,6 +91,7 @@ export function useAppointmentRequestMutations() {
         duration_minutes: input.duration_minutes,
         location: input.location.trim() || null,
         response_deadline: input.response_deadline || null,
+        urgent_override: input.urgent_override,
         notes: appendCaseSource(input.notes, input.caseItemId, window.location.origin) || null,
       });
       if (error) throw error;

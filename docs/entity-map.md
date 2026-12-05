@@ -2,13 +2,13 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus den Fremdschlüsseln in `src/integrations/supabase/types.ts`. Nicht von Hand bearbeiten._
 
-432 Tabellen, 668 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
+435 Tabellen, 676 Fremdschlüsselverweise. Die Karte zeigt, welche Tabelle auf welche zeigt; fachliche Bedeutung steht im [Funktionskatalog](./features/README.md).
 
 ## Zentrale Tabellen
 
 Tabellen mit mindestens drei eingehenden Verweisen.
 
-### `tenants` — 200 eingehende Verweise
+### `tenants` — 203 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -100,6 +100,9 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_berater_vorgaenge` | `tenant_id` |
 | `fraktion_buero_links` | `buero_tenant_id` |
 | `fraktion_buero_links` | `fraktion_tenant_id` |
+| `fraktion_decision_task_adoptions` | `decision_tenant_id` |
+| `fraktion_decision_task_adoptions` | `tenant_id` |
+| `fraktion_decision_umsetzung` | `tenant_id` |
 | `fraktion_exchange_packages` | `recipient_tenant_id` |
 | `fraktion_exchange_packages` | `source_tenant_id` |
 | `fraktion_fachvermerk_freigaben` | `empfaenger_tenant_id` |
@@ -244,7 +247,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `topic_catalog_links` | `tenant_id`, `topic_id` |
 | `topics` | `merged_into` |
 
-### `task_decisions` — 20 eingehende Verweise
+### `task_decisions` — 22 eingehende Verweise
 
 | Von | Spalte |
 |---|---|
@@ -259,6 +262,8 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `decision_notification_trigger_errors` | `decision_id` |
 | `fraktion_berater_runden` | `decision_id` |
 | `fraktion_berater_veroeffentlichungen` | `decision_id` |
+| `fraktion_decision_task_adoptions` | `decision_id` |
+| `fraktion_decision_umsetzung` | `decision_id` |
 | `quick_notes` | `decision_id` |
 | `routine_package_steps` | `approval_id` |
 | `task_decision_attachments` | `decision_id` |
@@ -268,6 +273,29 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_decision_responses` | `decision_id` |
 | `task_decision_topics` | `decision_id` |
 | `task_decision_vote_effects` | `decision_id` |
+
+### `tasks` — 18 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `annual_task_completions` | `linked_task_id` |
+| `case_file_tasks` | `task_id` |
+| `document_annotation_tasks` | `task_id` |
+| `employee_meeting_action_items` | `task_id` |
+| `fraktion_decision_task_adoptions` | `task_id` |
+| `law_task_links` | `task_id` |
+| `leave_return_tasks` | `task_id` |
+| `matrix_widget_callback_requests` | `task_id` |
+| `quick_notes` | `task_id` |
+| `routine_package_runs` | `task_id` |
+| `subtasks` | `task_id` |
+| `task_assignees` | `task_id` |
+| `task_comments` | `task_id` |
+| `task_decision_vote_effects` | `task_id` |
+| `task_decisions` | `task_id` |
+| `task_documents` | `task_id` |
+| `task_topics` | `task_id` |
+| `tasks` | `parent_task_id` |
 
 ### `legal_acts` — 17 eingehende Verweise
 
@@ -312,28 +340,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `task_assignees` | `user_id` |
 | `topic_backlog` | `created_by` |
 | `topic_backlog` | `owner_id` |
-
-### `tasks` — 17 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `annual_task_completions` | `linked_task_id` |
-| `case_file_tasks` | `task_id` |
-| `document_annotation_tasks` | `task_id` |
-| `employee_meeting_action_items` | `task_id` |
-| `law_task_links` | `task_id` |
-| `leave_return_tasks` | `task_id` |
-| `matrix_widget_callback_requests` | `task_id` |
-| `quick_notes` | `task_id` |
-| `routine_package_runs` | `task_id` |
-| `subtasks` | `task_id` |
-| `task_assignees` | `task_id` |
-| `task_comments` | `task_id` |
-| `task_decision_vote_effects` | `task_id` |
-| `task_decisions` | `task_id` |
-| `task_documents` | `task_id` |
-| `task_topics` | `task_id` |
-| `tasks` | `parent_task_id` |
 
 ### `case_files` — 16 eingehende Verweise
 
@@ -574,6 +580,18 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `election_history_mandates` | `period_id` |
 | `election_history_state_lists` | `period_id` |
 
+### `fraktion_exchange_packages` — 7 eingehende Verweise
+
+| Von | Spalte |
+|---|---|
+| `fraktion_berater_veroeffentlichungen` | `package_id` |
+| `fraktion_berater_vorgaenge` | `package_id` |
+| `fraktion_decision_task_adoptions` | `package_id` |
+| `fraktion_exchange_deliveries` | `package_id` |
+| `fraktion_exchange_packages` | `reply_to_package_id` |
+| `fraktion_exchange_packages` | `root_package_id` |
+| `fraktion_exchange_packages` | `supersedes_id` |
+
 ### `appointment_polls` — 6 eingehende Verweise
 
 | Von | Spalte |
@@ -606,17 +624,6 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_arbeitskreis_verknuepfungen` | `tenant_id`, `arbeitskreis_id` |
 | `fraktion_arbeitskreis_wiedervorlagen` | `tenant_id`, `arbeitskreis_id` |
 | `fraktion_arbeitskreis_zustaendigkeiten` | `tenant_id`, `arbeitskreis_id` |
-
-### `fraktion_exchange_packages` — 6 eingehende Verweise
-
-| Von | Spalte |
-|---|---|
-| `fraktion_berater_veroeffentlichungen` | `package_id` |
-| `fraktion_berater_vorgaenge` | `package_id` |
-| `fraktion_exchange_deliveries` | `package_id` |
-| `fraktion_exchange_packages` | `reply_to_package_id` |
-| `fraktion_exchange_packages` | `root_package_id` |
-| `fraktion_exchange_packages` | `supersedes_id` |
 
 ### `election_history_factions` — 5 eingehende Verweise
 
@@ -870,6 +877,7 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `appointment_polls` | `confirmed_slot_id` | `poll_time_slots` |
 | `appointment_polls` | `tenant_id` | `tenants` |
 | `appointment_preparation_documents` | `preparation_id` | `appointment_preparations` |
+| `appointment_preparation_history` | `preparation_id` | `appointment_preparations` |
 | `appointment_preparation_templates` | `tenant_id` | `tenants` |
 | `appointment_preparations` | `template_id` | `appointment_preparation_templates` |
 | `appointment_preparations` | `appointment_id` | `appointments` |
@@ -1148,6 +1156,13 @@ Tabellen mit mindestens drei eingehenden Verweisen.
 | `fraktion_berater_vorgaenge` | `tenant_id` | `tenants` |
 | `fraktion_buero_links` | `buero_tenant_id` | `tenants` |
 | `fraktion_buero_links` | `fraktion_tenant_id` | `tenants` |
+| `fraktion_decision_task_adoptions` | `package_id` | `fraktion_exchange_packages` |
+| `fraktion_decision_task_adoptions` | `decision_id` | `task_decisions` |
+| `fraktion_decision_task_adoptions` | `task_id` | `tasks` |
+| `fraktion_decision_task_adoptions` | `decision_tenant_id` | `tenants` |
+| `fraktion_decision_task_adoptions` | `tenant_id` | `tenants` |
+| `fraktion_decision_umsetzung` | `decision_id` | `task_decisions` |
+| `fraktion_decision_umsetzung` | `tenant_id` | `tenants` |
 | `fraktion_exchange_deliveries` | `package_id` | `fraktion_exchange_packages` |
 | `fraktion_exchange_deliveries` | `notification_id` | `notifications` |
 | `fraktion_exchange_packages` | `reply_to_package_id` | `fraktion_exchange_packages` |

@@ -6,6 +6,25 @@ import { useTenant } from "@/hooks/useTenant";
 import { caseSourceHref } from "@/features/cases/items/appointmentLink";
 import { workflowEvents } from "@/features/cases/items/workflow";
 
+type MeetingRow = {
+  id: string;
+  title: string;
+  meeting_date: string;
+  status: string;
+  updated_at: string;
+};
+
+async function fetchMeetings(tenantId: string, ids: string[]): Promise<MeetingRow[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase
+    .from("meetings")
+    .select("id, title, meeting_date, status, updated_at")
+    .eq("tenant_id", tenantId)
+    .in("id", ids);
+  if (error) throw error;
+  return data ?? [];
+}
+
 export function useCaseWorkflow(itemId: string | null) {
   const { currentTenant } = useTenant();
   const tenantId = currentTenant?.id;
@@ -24,15 +43,18 @@ export function useCaseWorkflow(itemId: string | null) {
         supabase.from("case_item_interactions").select("id, subject, details, interaction_at, source_id, payload").eq("tenant_id", tenantId!).eq("case_item_id", itemId!).eq("source_type", "tasks").contains("payload", { origin: "case_step_task" }).order("interaction_at"),
         supabase.from("tasks").select("id, title, status").eq("tenant_id", tenantId!).eq("source_type", "case_step").eq("source_id", itemId!),
       ]);
-      for (const result of [caseResult, requestResult, decisionResult, historyResult, taskJournalResult, taskResult]) if (result.error) throw result.error;
-      const linked = caseResult.data!;
+      if (caseResult.error) throw caseResult.error;
+      if (requestResult.error) throw requestResult.error;
+      if (decisionResult.error) throw decisionResult.error;
+      if (historyResult.error) throw historyResult.error;
+      if (taskJournalResult.error) throw taskJournalResult.error;
+      if (taskResult.error) throw taskResult.error;
+      const linked = caseResult.data;
       const requests = (requestResult.data ?? []).filter((request) => caseSourceHref(request.notes) === `/mywork?tab=cases&caseItemId=${itemId}`);
       const decisions = decisionResult.data ?? [];
       const agenda = historyResult.data ?? [];
       const meetingIds = [...new Set([linked.meeting_id, ...agenda.map((row) => row.meeting_id)].filter((id): id is string => !!id))];
-      const meetings = meetingIds.length ? await supabase.from("meetings").select("id, title, meeting_date, status, updated_at").eq("tenant_id", tenantId!).in("id", meetingIds) : { data: [], error: null };
-      if (meetings.error) throw meetings.error;
-      const rows = meetings.data ?? [];
+      const rows = await fetchMeetings(tenantId!, meetingIds);
       // Ignore agenda rows whose parent meeting is not visible in this tenant.
       const visibleAgenda = agenda.filter((row) => rows.some((meeting) => meeting.id === row.meeting_id));
       const tasks = taskResult.data ?? [];

@@ -20,11 +20,9 @@ import { notify } from "@/lib/notify";
 
 interface MatrixSubscription {
   id: string;
-  user_id: string;
   room_id: string;
   matrix_username: string;
   is_active: boolean;
-  created_at: string;
 }
 
 interface MatrixSettings {

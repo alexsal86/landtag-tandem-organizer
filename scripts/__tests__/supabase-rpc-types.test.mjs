@@ -12,7 +12,9 @@ function fixture(t, { functions = [], sources = {} }) {
     mkdirSync(join(root, path, '..'), { recursive: true });
     writeFileSync(join(root, path), source);
   };
-  const entries = functions.map(name => `${name}: { Args: {}; Returns: string }`).join('; ');
+  const entries = functions
+    .map(entry => (Array.isArray(entry) ? `${entry[0]}: { Args: { ${entry[1]} }; Returns: string }` : `${entry}: { Args: {}; Returns: string }`))
+    .join('; ');
   write(
     'src/integrations/supabase/types.ts',
     `export type Database = { public: { Tables: {}; Functions: { ${entries} }; Enums: {} } }`,
@@ -78,6 +80,96 @@ test('dynamische Namen gelten als ungeprueft statt als fehlend', t => {
   assert.deepEqual(report.missing, []);
   assert.equal(report.unresolved.length, 3);
   assert.match(renderReport(report), /3 Aufruf\(e\) mit dynamischem Namen bleiben ungeprüft/);
+});
+
+test('meldet fehlende Pflichtargumente und akzeptiert optionale Args', t => {
+  const report = collectRpcTypeReport(
+    fixture(t, {
+      functions: [['save_note', 'p_tenant_id: string; p_content: string; p_pinned?: boolean']],
+      sources: {
+        'src/features/e.ts': `
+          supabase.rpc("save_note", { p_tenant_id: "t", p_content: "c" });
+          supabase.rpc("save_note", { p_tenant_id: "t" });
+        `,
+      },
+    }),
+  );
+  assert.deepEqual(report.missingArguments, [
+    { name: 'save_note', file: 'src/features/e.ts', line: 3, argument: 'p_content' },
+  ]);
+  assert.deepEqual(report.unknownArguments, []);
+  assert.equal(report.argumentChecks, 2);
+  assert.match(renderReport(report), /Fehlende Pflichtargumente bei supabase\.rpc/);
+  assert.match(renderReport(report), /„p_content“ fehlt/);
+});
+
+test('unterscheidet unbekannte und falsch benannte Argumente', t => {
+  const report = collectRpcTypeReport(
+    fixture(t, {
+      functions: [['update_note', 'p_note_id: string; p_title: string']],
+      sources: {
+        'src/features/f.ts': `
+          supabase.rpc("update_note", { p_note_id: "n", p_titel: "x" });
+          supabase.rpc("update_note", { p_note_id: "n", p_title: "x", p_tenant: "t" });
+        `,
+      },
+    }),
+  );
+  assert.deepEqual(report.misnamedArguments, [
+    { name: 'update_note', file: 'src/features/f.ts', line: 2, argument: 'p_titel', suggestion: 'p_title' },
+  ]);
+  assert.deepEqual(report.unknownArguments, [
+    { name: 'update_note', file: 'src/features/f.ts', line: 3, argument: 'p_tenant' },
+  ]);
+  // Der Tippfehler wird als falsch benannt gemeldet, nicht zusätzlich als fehlend.
+  assert.deepEqual(report.missingArguments, []);
+  assert.match(renderReport(report), /Falsch benannte Argumente bei supabase\.rpc/);
+  assert.match(renderReport(report), /„p_titel“ statt „p_title“/);
+  assert.match(renderReport(report), /Unbekannte Argumente bei supabase\.rpc/);
+});
+
+test('Spread-Objekte erzeugen keine falschen fehlenden Argumente', t => {
+  const report = collectRpcTypeReport(
+    fixture(t, {
+      functions: [['list_notes', 'p_tenant_id: string; p_limit: number']],
+      sources: {
+        'src/features/g.ts': `
+          const filters = { p_tenant_id: "t" };
+          supabase.rpc("list_notes", { ...filters, p_limit: 10 });
+          supabase.rpc("list_notes", build());
+        `,
+      },
+    }),
+  );
+  assert.deepEqual(report.missingArguments, []);
+  assert.deepEqual(report.unknownArguments, []);
+  assert.equal(report.unresolvedArguments.length, 2);
+  assert.match(renderReport(report), /2 Aufruf\(e\) mit nicht statisch auflösbaren Argumenten/);
+  assert.match(renderReport(report), /Argumente sind kein Objekt-Literal/);
+  assert.match(renderReport(report), /Spread oder berechnetem Namen/);
+});
+
+test('Baseline dokumentiert vorbestehende Abweichungen ohne neuen Befund', t => {
+  const sources = {
+    'src/features/h.ts': `supabase.rpc("birthday_rpc", { _contact_id: "c", _action: "x" });`,
+  };
+  const functions = [['birthday_rpc', '_contact_id: string']];
+  const baseline = [
+    { kind: 'unknown', rpc: 'birthday_rpc', file: 'src/features/h.ts', argument: '_action', reason: 'Produktentscheidung offen' },
+  ];
+  const known = collectRpcTypeReport(fixture(t, { functions, sources }), { baseline });
+  assert.deepEqual(known.unknownArguments, []);
+  assert.equal(known.knownArguments.length, 1);
+  assert.deepEqual(known.staleBaseline, []);
+  assert.match(renderReport(known), /Bekannte Abweichungen \(scripts\/supabase-rpc-args-baseline\.json, unverändert\)/);
+  assert.match(renderReport(known), /Produktentscheidung offen/);
+
+  const stale = collectRpcTypeReport(
+    fixture(t, { functions, sources: { 'src/features/h.ts': `supabase.rpc("birthday_rpc", { _contact_id: "c" });` } }),
+    { baseline },
+  );
+  assert.equal(stale.staleBaseline.length, 1);
+  assert.match(renderReport(stale), /Baseline-Eintrag ohne aktuellen Befund/);
 });
 
 test('respektiert verschachtelte und mehrzeilige Aufrufe', t => {

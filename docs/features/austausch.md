@@ -7,7 +7,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 ## Kennzahlen
 
 - Funktionen: **1** in **1** Unterbereichen
-- implementiert: **1**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- implementiert: **0**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **0**
 - ohne Dokumentationsverweis: **0**
 
@@ -15,7 +15,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
-| `exchange.workspace` Kontrollierter Austauschdienst | Fraktion & Büro | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `exchange.workspace` Kontrollierter Austauschdienst | Fraktion & Büro | fachlich | veraltet | rollenabhängig | Selbsttest |
 
 ## Unterbereiche
 
@@ -62,7 +62,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 Veröffentlicht unveränderliche Pakete nur zwischen einer Fraktion und einem Büro, solange die organisatorische Zuordnung fraktion_buero_links im aktuellen Zeitfenster wirksam ist. Eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich. Die Zuordnung erzeugt weder Mitgliedschaft noch Stimmrecht oder Zugriff auf interne Mandantendaten. Liefert eine Outbox-Zustellung, ermöglicht Korrekturfassungen und sperrt nach Zuordnungsende oder Widerruf Lesen, Suche und ausstehende Zustellung. Aufgaben-, Dossier-, Gesetzgebungs- und Wissensmodule des Fraktionsmandanten bleiben über ihre lokalen Aktionen nutzbar.
 
 - **Kategorie:** fachlich
-- **Implementierung:** implementiert
+- **Implementierung:** veraltet
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)

@@ -120,6 +120,34 @@ export function createBackend() {
             error: null,
           };
         }
+        // Spiegelt public.save_quick_note: Neuanlage mit vorgegebener ID, Bearbeitung mit Revision.
+        if (name === "save_quick_note") {
+          const create = params.p_create === true;
+          const fail = failures.get(create ? "quick_notes:insert" : "quick_notes:update");
+          if (fail) return { data: null, error: fail };
+          const noteId = String(params.p_note_id ?? "");
+          const rows = tables.get("quick_notes") ?? [];
+          const existing = rows.find(row => row.id === noteId);
+          if (create && existing) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
+          if (!create && !existing) return { data: null, error: { code: "PT409", message: "note missing" } };
+          const row = {
+            ...(existing ?? {}),
+            id: noteId,
+            user_id: signedInAs,
+            tenant_id: params.p_tenant_id ?? null,
+            title: params.p_title ?? null,
+            content: String(params.p_content ?? ""),
+            color: params.p_color ?? null,
+            is_pinned: params.p_is_pinned === true,
+            revision: Number(existing?.revision ?? 0) + (create ? 0 : 1),
+            created_at: existing?.created_at ?? new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          tables.set("quick_notes", existing
+            ? rows.map(item => (item.id === noteId ? row : item))
+            : [...rows, row]);
+          return { data: row, error: null };
+        }
         if (name !== "save_day_slip") return { data: null, error: { message: `unbekannte RPC ${name}` } };
         const rows = tables.get("day_slips") ?? [];
         const dayKey = String(params.p_day_key ?? "");

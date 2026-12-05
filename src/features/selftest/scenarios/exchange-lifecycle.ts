@@ -52,7 +52,11 @@ export const exchangeLifecycleScenario: TestScenario = {
           valid_from: "2026-12-01T00:00:00Z",
           valid_until: "2026-12-31T00:00:00Z",
         };
-        const later = { ...assignment, valid_from: "2027-01-01T00:00:00Z" };
+        const later = {
+          ...assignment,
+          valid_from: "2027-01-01T00:00:00Z",
+          valid_until: null,
+        };
         const checks = {
           active: exchangeAssignmentActive([assignment], "fraktion-f", "buero-a", "2026-12-10T10:00:00Z"),
           swapped: exchangeAssignmentActive([assignment], "buero-a", "fraktion-f", "2026-12-10T10:00:00Z"),

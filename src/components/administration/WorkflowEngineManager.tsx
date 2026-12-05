@@ -16,6 +16,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Workflow, Plus, Play, Trash2, Edit, History, X, RefreshCw } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { notify } from "@/lib/notify";
+import { toJsonObject } from "./jsonValue";
 
 interface Condition { field: string; op: string; value: string }
 interface Action { type: string; config: Record<string, string> }
@@ -117,9 +118,9 @@ export function WorkflowEngineManager() {
       name: editing.name,
       description: editing.description,
       trigger_type: editing.trigger_type,
-      trigger_config: JSON.parse(JSON.stringify(editing.trigger_config)) as Json,
-      conditions: JSON.parse(JSON.stringify(editing.conditions)) as Json,
-      actions: JSON.parse(JSON.stringify(editing.actions)) as Json,
+      trigger_config: toJsonObject(editing.trigger_config),
+      conditions: toJsonObject(editing.conditions),
+      actions: toJsonObject(editing.actions),
       is_active: editing.is_active,
       created_by: user?.id,
     };

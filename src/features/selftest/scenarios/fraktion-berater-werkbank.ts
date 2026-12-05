@@ -35,6 +35,50 @@ const publicationNeedsConfirmedText = (body: string, confirmed: boolean) =>
 const normalizedRecipients = (ids: string[], self: string) =>
   [...new Set(ids)].filter((id) => id !== self);
 
+// Abgeordnete nehmen über die Zuordnung ihres Büros an Fraktionsverfahren teil
+// (Migration 20261204010200). Die Ableitung ist die einzige Quelle der Rolle.
+const decisionActions: Record<string, readonly string[]> = {
+  "fraktion.decisions.read": [
+    "fraktionsgeschaeftsfuehrer",
+    "parlamentarischer_berater",
+    "fraktionsverwaltung",
+    "fraktionsmitglied",
+    "abgeordneter",
+  ],
+  "fraktion.decisions.vote": [
+    "fraktionsgeschaeftsfuehrer",
+    "parlamentarischer_berater",
+    "fraktionsverwaltung",
+    "fraktionsmitglied",
+    "abgeordneter",
+  ],
+  "fraktion.workspace.read": [
+    "fraktionsgeschaeftsfuehrer",
+    "parlamentarischer_berater",
+    "fraktionsverwaltung",
+    "fraktionsmitglied",
+  ],
+  "fraktion.berater.read": [
+    "fraktionsgeschaeftsfuehrer",
+    "parlamentarischer_berater",
+    "fraktionsverwaltung",
+    "fraktionsmitglied",
+  ],
+};
+const linkActive = (link: {
+  fraktionActive: boolean;
+  bueroActive: boolean;
+  started: boolean;
+  ended: boolean;
+}) => link.fraktionActive && link.bueroActive && link.started && !link.ended;
+const derivedMembership = (
+  link: { fraktionActive: boolean; bueroActive: boolean; started: boolean; ended: boolean },
+  officeRole: string | null,
+) => (linkActive(link) && officeRole === "abgeordneter" ? "abgeordneter" : null);
+const voteRequiresMembership = (role: string | null) =>
+  role === "fraktionsmitglied" || role === "abgeordneter";
+const manualAssignmentRefused = (role: string) => role === "abgeordneter";
+
 export const fraktionBeraterWerkbankScenario: TestScenario = {
   id: "fraktion-berater-werkbank",
   title: "Parlamentarische Berater-Werkbank",
@@ -108,6 +152,38 @@ export const fraktionBeraterWerkbankScenario: TestScenario = {
           message: ok
             ? "Rundenbindung, administrative/politische Trennung, Überarbeitung und Mehrfachempfänger greifen."
             : "Eine Vorgangsmanagement-Regel ist verletzt.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "deputy-participation",
+      label: "Abgeordnete aus der Büro-Zuordnung",
+      kind: "logic",
+      run: async () => {
+        const active = { fraktionActive: true, bueroActive: true, started: true, ended: false };
+        const ended = { ...active, ended: true };
+        const inactiveOffice = { ...active, bueroActive: false };
+        const checks = {
+          deputyMayRead: decisionActions["fraktion.decisions.read"].includes("abgeordneter"),
+          deputyMayVote: decisionActions["fraktion.decisions.vote"].includes("abgeordneter"),
+          deputyCannotOpenWorkspace: !decisionActions["fraktion.workspace.read"].includes("abgeordneter"),
+          deputyCannotOpenWorkbench: !decisionActions["fraktion.berater.read"].includes("abgeordneter"),
+          membershipFollowsActiveLink: derivedMembership(active, "abgeordneter") === "abgeordneter",
+          membershipEndsWithLink: derivedMembership(ended, "abgeordneter") === null,
+          membershipEndsWithOffice: derivedMembership(inactiveOffice, "abgeordneter") === null,
+          officeRoleRequired: derivedMembership(active, "bueroleitung") === null,
+          voteOpenToMemberAndDeputy: voteRequiresMembership("fraktionsmitglied")
+            && voteRequiresMembership("abgeordneter") && !voteRequiresMembership("fraktionsverwaltung"),
+          manualAssignmentRefused: manualAssignmentRefused("abgeordneter")
+            && !manualAssignmentRefused("fraktionsmitglied"),
+        };
+        const ok = Object.values(checks).every(Boolean);
+        return {
+          ok,
+          message: ok
+            ? "Abgeordnete lesen und stimmen ab, solange ihr Büro der Fraktion zugeordnet ist; die Mitgliedschaft endet mit der Zuordnung."
+            : "Eine Regel der abgeleiteten Abgeordneten-Teilnahme ist verletzt.",
           details: checks,
         };
       },

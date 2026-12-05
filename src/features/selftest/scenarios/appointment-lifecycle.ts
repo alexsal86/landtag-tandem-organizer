@@ -39,7 +39,12 @@ export const appointmentLifecycleScenario: TestScenario = {
   title: "Termin-Lifecycle (Kalender + Briefing + Feedback)",
   description:
     "Erzeugt einen vollständigen Kalender-Termin inkl. Vorbereitung/Briefing (visit_reason, conversation_partners, companions, program, sections) und Feedback. Verifiziert jedes geschriebene Feld.",
-  touches: ["appointments", "appointment_preparations", "appointment_feedback"],
+  touches: [
+    "appointments",
+    "appointment_preparations",
+    "appointment_preparation_history",
+    "appointment_feedback",
+  ],
   features: ["appointments", "briefings", "calendar.private-appointments"],
   writes: [
     {

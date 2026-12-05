@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { taskTemplateFromAutomationRule, type TaskTemplate } from "@/features/tasks/templates";
 import type { QuickCaptureTemplate } from "@/features/tasks/stafette";
+import type { Database } from "@/integrations/supabase/types";
 
 export interface TaskPackageStartInput {
   templateId: string;
@@ -18,7 +19,7 @@ export interface TaskPackageStartInput {
 }
 
 /** Chips gehören zur Hauptaufgabe; das Protokoll des Laufs nennt ihre ID. */
-async function applyChipsToParent(runId: string | undefined, patch: Record<string, string>) {
+async function applyChipsToParent(runId: string | undefined, patch: Database["public"]["Tables"]["tasks"]["Update"]) {
   if (!runId || Object.keys(patch).length === 0) return;
   const { data: run } = await supabase.from("automation_rule_runs")
     .select("result_payload").eq("id", runId).maybeSingle();
@@ -86,7 +87,7 @@ export function useTaskPackageStart(tenantId?: string) {
       });
       if (error) throw error;
       const runId = (data as { runId?: string } | null)?.runId;
-      const patch: Record<string, string> = {};
+      const patch: Database["public"]["Tables"]["tasks"]["Update"] = {};
       if (input.assigneeId) patch.ball_assignee_id = input.assigneeId;
       if (input.category) patch.category = input.category;
       if (input.priority) patch.priority = input.priority;

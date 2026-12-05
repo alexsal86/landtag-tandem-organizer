@@ -1,11 +1,15 @@
 import { stripHtml } from "@/utils/textDiff";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { useTenant } from "@/hooks/useTenant";
+import { getNotesRepository } from "@/features/quick-notes/repository";
+import { createQuickNoteGateway } from "@/features/quick-notes/gateway";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { GlobalQuickNoteDialog } from "@/components/search/GlobalQuickNoteDialog";
-import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { parseMeetingResults } from "../platformAgendaRules";
 import { agendaSubpointNumber, orderSystemSubpoints } from "./systemSubpoints";
@@ -16,6 +20,12 @@ export function NotesInspector({ parent, notes, number, selectedKey, onSelect, o
   parent: AgendaItem; notes: LinkedQuickNote[]; number?: string; selectedKey: string | null;
   onSelect: (key: string) => void; onChange?: (value: string) => void;
 }) {
+  const { user } = useAuth();
+  const { currentTenant } = useTenant();
+  const client = useQueryClient();
+  const gateway = useMemo(() => createQuickNoteGateway(getNotesRepository(client, {
+    userId: user?.id ?? "", tenantId: currentTenant?.id ?? "",
+  })), [client, user?.id, currentTenant?.id]);
   const [pending, setPending] = useState<string | null>(null);
   const [created, setCreated] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
@@ -28,8 +38,7 @@ export function NotesInspector({ parent, notes, number, selectedKey, onSelect, o
   const convert = async (note: LinkedQuickNote) => {
     setPending(note.id);
     try {
-      const { error } = await supabase.rpc("create_note_work", { p_note_id: note.id, p_kind: "task" });
-      if (error) throw error;
+      await gateway.createWork(note.id, "task");
       setCreated(previous => new Set(previous).add(note.id));
       notify.success("Aufgabe erstellt");
     } catch (error) {

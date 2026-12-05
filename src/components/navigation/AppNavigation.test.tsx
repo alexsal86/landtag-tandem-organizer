@@ -112,6 +112,19 @@ describe("Sidebar", () => {
     await vi.waitFor(() => expect(screen.queryByText("Keine anstehenden Termine in den nächsten fünf Tagen.")).not.toBeInTheDocument());
   });
 
+  it("shows time tracking only to employee roles, never to the deputy", () => {
+    state.role = "abgeordneter";
+    state.admin = true;
+    const deputy = renderSidebar();
+    expect(screen.queryByRole("link", { name: /^Zeiterfassung/ })).not.toBeInTheDocument();
+    deputy.unmount();
+
+    state.role = "mitarbeiter";
+    state.admin = false;
+    renderSidebar();
+    expect(screen.getByRole("link", { name: /^Zeiterfassung/ })).toBeVisible();
+  });
+
   it("takes team and administration visibility from the real role and admin access independently of the workspace view", () => {
     state.role = "mitarbeiter";
     state.admin = true;

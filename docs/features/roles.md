@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 239 Funktionen
+### `abgeordneter` — 242 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -17,7 +17,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -97,6 +99,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -248,7 +251,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 - `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
-### `bueroleitung` — 284 Funktionen
+### `bueroleitung` — 287 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -260,7 +263,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -353,6 +358,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -535,7 +541,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 - `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
-### `mitarbeiter` — 245 Funktionen
+### `mitarbeiter` — 248 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -547,7 +553,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -627,6 +635,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -783,7 +792,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 - `knowledge.law-change-impacts` — Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke
 
-### `praktikant` — 67 Funktionen
+### `praktikant` — 69 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -795,7 +804,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `notifications.preferences` — Benachrichtigungseinstellungen und Stummschaltung
 - `search.global` — Globale Suche und Befehlspalette
 - `quicknotes.manage` — Schnellnotizen anlegen, bearbeiten und verlinken
+- `quicknotes.search` — Volltextsuche über alle Notizen
 - `quicknotes.retention` — Aufbewahrung und Grenzen für Notizen
+- `quicknotes.quotas` — Serverseitige Quoten für Notizen
 - `quicknotes.offline` — Offline-Synchronisation für Schnellnotizen
 - `privacy.local-data` — Lokale Daten bei Abmeldung bereinigen
 - `quicknotes.checklists` — Checklisten in Schnellnotizen
@@ -1007,22 +1018,24 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
-### `fraktionsgeschaeftsfuehrer` — 8 Funktionen
+### `fraktionsgeschaeftsfuehrer` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 9 Funktionen
+### `parlamentarischer_berater` — 10 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
@@ -1030,22 +1043,24 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
-### `fraktionsverwaltung` — 8 Funktionen
+### `fraktionsverwaltung` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `fraktionsmitglied` — 8 Funktionen
+### `fraktionsmitglied` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
+- `decisions.register` — Parlamentarisches Beschlussregister
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
 - `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
@@ -1177,7 +1192,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.edit-transaction` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.follow-ups` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
-| `decisions.fraktion-procedures` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
+| `decisions.fraktion-procedures` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `abgeordneter` |
 | `decisions.inbox-hygiene` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.lifecycle-audit` | `admin`, `bueroleitung`, `system` |
 | `decisions.matrix` | `system`, `abgeordneter` |
@@ -1189,6 +1204,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.outcome-rules` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
 | `decisions.participants` | `oeffentlich`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.phase-model` | `bueroleitung`, `mitarbeiter`, `abgeordneter` |
+| `decisions.register` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `bueroleitung`, `mitarbeiter` |
 | `decisions.remind` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.result-summary` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.search-pagination` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
@@ -1350,7 +1366,9 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `quicknotes.manage` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.offline` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.page` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `quicknotes.quotas` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `quicknotes.retention` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
+| `quicknotes.search` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `praktikant` |
 | `redaktion.approval` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `redaktion.assets-campaigns` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `redaktion.calendar-reminders` | `abgeordneter`, `bueroleitung`, `mitarbeiter`, `system` |

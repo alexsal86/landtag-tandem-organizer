@@ -22,6 +22,10 @@ export interface AppointmentData {
   end_time?: string;
   is_all_day: boolean;
   location?: string;
+  category?: string | null;
+  status?: string | null;
+  travel_minutes?: number | null;
+  external?: boolean;
 }
 
 type DashboardRpcResult = {
@@ -34,7 +38,7 @@ type DashboardRpcResult = {
 };
 
 type ExternalEventRow = Pick<Database['public']['Tables']['external_events']['Row'], 'id' | 'title' | 'start_time' | 'end_time' | 'all_day' | 'location'>;
-type AppointmentLocationRow = Pick<Database['public']['Tables']['appointments']['Row'], 'id' | 'location' | 'category'>;
+type AppointmentLocationRow = Pick<Database['public']['Tables']['appointments']['Row'], 'id' | 'location' | 'category' | 'status' | 'travel_minutes'>;
 
 const isDashboardRpcResult = (value: unknown): value is DashboardRpcResult => {
   if (!value || typeof value !== 'object') return false;
@@ -47,7 +51,7 @@ export interface DashboardData {
   userRole: string;
   appointments: AppointmentData[];
   nextAppointment?: AppointmentData;
-  nextTimedAppointment?: AppointmentData;
+  nextTimedAppointments?: AppointmentData[];
   isShowingTomorrow: boolean;
   /** Filled when only one appointment remains today, so the next day can be previewed. */
   tomorrowAppointments: AppointmentData[];
@@ -67,7 +71,7 @@ interface DashboardRpcData {
   userRole: string;
   appointments: AppointmentData[];
   nextAppointment?: AppointmentData;
-  nextTimedAppointment?: AppointmentData;
+  nextTimedAppointments?: AppointmentData[];
   isShowingTomorrow: boolean;
   /** Filled when only one appointment remains today, so the next day can be previewed. */
   tomorrowAppointments: AppointmentData[];
@@ -130,6 +134,7 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
 
   const externalAppointments: AppointmentData[] = (externalResult.data as ExternalEventRow[] | null ?? []).map((event) => ({
     id: event.id,
+    external: true,
     title: event.title,
     start_time: event.start_time,
     end_time: event.end_time,
@@ -142,11 +147,12 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
     .map((appointment) => appointment.id);
 
   let locationByAppointmentId = new Map<string, string>();
+  const appointmentMetadata = new Map<string, AppointmentLocationRow>();
   const birthdayIds = new Set<string>();
   if (appointmentIds.length > 0) {
     const { data: appointmentLocations, error: metadataError } = await supabase
       .from('appointments')
-      .select('id, location, category')
+      .select('id, location, category, status, travel_minutes')
       .in('id', appointmentIds)
       .eq('tenant_id', tenantId);
 
@@ -155,6 +161,7 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
       failedSources.add('Termindetails');
     }
     for (const row of appointmentLocations ?? []) {
+      appointmentMetadata.set(row.id, row);
       if (isDashboardBirthday(row)) birthdayIds.add(row.id);
     }
     locationByAppointmentId = new Map(
@@ -166,6 +173,9 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
 
   const normalizedAppointments = rpcAppointments.filter(appointment => !birthdayIds.has(appointment.id)).map((appointment) => ({
     ...appointment,
+    category: appointmentMetadata.get(appointment.id)?.category,
+    status: appointmentMetadata.get(appointment.id)?.status,
+    travel_minutes: appointmentMetadata.get(appointment.id)?.travel_minutes,
     location: appointment.location?.trim() || locationByAppointmentId.get(appointment.id),
   }));
 
@@ -176,19 +186,19 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
       .not('status', 'in', '(cancelled,canceled)').order('start_time').limit(1),
     supabase.from('external_events').select('id,title,start_time,end_time,all_day,location,external_calendars!inner(tenant_id)')
       .eq('external_calendars.tenant_id', tenantId).gte('start_time', now.toISOString()).order('start_time').limit(1),
-    supabase.from('appointments').select('id,title,start_time,end_time,is_all_day,location')
+    supabase.from('appointments').select('id,title,start_time,end_time,is_all_day,location,travel_minutes')
       .eq('tenant_id', tenantId).or('category.is.null,category.neq.birthday').eq('is_all_day', true).lte('start_time', now.toISOString())
       .gt('end_time', now.toISOString()).not('status', 'in', '(cancelled,canceled)'),
-    supabase.from('appointments').select('id,title,start_time,end_time,is_all_day,location')
+    supabase.from('appointments').select('id,title,start_time,end_time,is_all_day,location,travel_minutes')
       .eq('tenant_id', tenantId).eq('is_all_day', false)
       .or('category.is.null,category.not.in.(birthday,blocked)').or('status.is.null,status.not.in.(cancelled,canceled)')
-      .gte('start_time', now.toISOString()).order('start_time').limit(1),
+      .gte('start_time', now.toISOString()).order('start_time').limit(2),
     supabase.from('external_events').select('id,title,start_time,end_time,all_day,location,external_calendars!inner(tenant_id)')
-      .eq('external_calendars.tenant_id', tenantId).eq('all_day', false).gte('start_time', now.toISOString()).order('start_time').limit(1),
+      .eq('external_calendars.tenant_id', tenantId).eq('all_day', false).gte('start_time', now.toISOString()).order('start_time').limit(2),
   ]);
   if (ongoingAllDay.error) failedSources.add('Laufende Termine');
-  if (nextInternal.error) failedSources.add('Folgetermine');
-  if (nextExternal.error) failedSources.add('Externe Kalender');
+  if (nextInternal.error || nextTimedInternal.error) failedSources.add('Folgetermine');
+  if (nextExternal.error || nextTimedExternal.error) failedSources.add('Externe Kalender');
   const future: AppointmentData[] = [
     ...(nextInternal.data ?? []).map(e => ({ ...e, is_all_day: e.is_all_day ?? false, end_time: e.end_time ?? undefined, location: e.location ?? undefined })),
     ...(nextExternal.data ?? []).map(e => ({ ...e, is_all_day: e.all_day ?? false, end_time: e.end_time ?? undefined, location: e.location ?? undefined })),
@@ -199,10 +209,10 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
   const nextAppointment = [...all, ...future].filter(e => Date.parse(e.start_time) > now.getTime())
     .sort((a,b) => Date.parse(a.start_time)-Date.parse(b.start_time))[0];
 
-  const nextTimedAppointment = [
+  const nextTimedAppointments = [
     ...(nextTimedInternal.data ?? []).map(event => ({ ...event, location: event.location ?? undefined })),
-    ...(nextTimedExternal.data ?? []).map(event => ({ ...event, is_all_day: false, location: event.location ?? undefined })),
-  ].sort((a,b) => Date.parse(a.start_time) - Date.parse(b.start_time))[0];
+    ...(nextTimedExternal.data ?? []).map(event => ({ ...event, external: true, is_all_day: false, location: event.location ?? undefined })),
+  ].sort((a,b) => Date.parse(a.start_time) - Date.parse(b.start_time)).slice(0, 2);
 
   const todayAll = all.filter(event => occursOnDay(event, berlinDay(now)))
     .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
@@ -228,7 +238,7 @@ export const fetchDashboardRpc = async (userId: string, userEmail: string | unde
     if (appointments.length === 1) tomorrowAppointments = tomorrowAll;
   }
 
-  return { userName, userRole, appointments, nextAppointment, nextTimedAppointment, isShowingTomorrow, tomorrowAppointments, openTasksCount, completedTasksToday, openTaskTitles, failedSources: [...failedSources] };
+  return { userName, userRole, appointments, nextAppointment, nextTimedAppointments, isShowingTomorrow, tomorrowAppointments, openTasksCount, completedTasksToday, openTaskTitles, failedSources: [...failedSources] };
 };
 
 export const useDashboardAppointmentsData = (includePastToday = false): DashboardData & { isError: boolean; refetch: () => void; failedSources: string[] } => {
@@ -273,7 +283,7 @@ export const useDashboardAppointmentsData = (includePastToday = false): Dashboar
     userRole: rpcData?.userRole ?? '',
     appointments: rpcData?.appointments ?? [],
     nextAppointment: rpcData?.nextAppointment,
-    nextTimedAppointment: rpcData?.nextTimedAppointment,
+    nextTimedAppointments: rpcData?.nextTimedAppointments,
     isShowingTomorrow: rpcData?.isShowingTomorrow ?? false,
     tomorrowAppointments: rpcData?.tomorrowAppointments ?? [],
     openTasksCount: rpcData?.openTasksCount ?? 0,

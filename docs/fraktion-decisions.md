@@ -26,8 +26,9 @@ Die Migration `20261204002301` ändert ausschließlich die vorbereitete Engine, 
 
 `beschluss` ist die politische Entscheidung der Fraktion. Sie wird von Abgeordneten mit persönlichem Stimmrecht getragen:
 
-- Teilnehmende eines politischen Beschlusses müssen aktive `fraktionsmitglieder` sein. Geschäftsführung, parlamentarische Beratung und Fraktionsverwaltung können das Verfahren vorbereiten, verwalten und begleiten, aber weder als Stimmberechtigte aufgenommen werden noch eine persönliche Stimme abgeben.
-- Die konfigurierte Aktion `fraktion.decisions.vote` bleibt eine notwendige Aktionsprüfung, ist für den politischen Beschluss aber nicht ausreichend. Zusätzlich gilt die Rolle `fraktionsmitglied`.
+- Teilnehmende eines politischen Beschlusses müssen aktive `fraktionsmitglieder` oder über die Zuordnung ihres Büros abgeleitete `abgeordneter` sein. Geschäftsführung, parlamentarische Beratung und Fraktionsverwaltung können das Verfahren vorbereiten, verwalten und begleiten, aber weder als Stimmberechtigte aufgenommen werden noch eine persönliche Stimme abgeben.
+- Die Rolle `abgeordneter` entsteht ausschließlich aus einer aktiven `fraktion_buero_links`-Zuordnung des eigenen Büros (Migration `20261204010200`). Sie wird nie von Hand vergeben: `set_fraktion_membership` und `provision_fraktion_user` lehnen sie ab. Endet die Zuordnung oder die Abgeordnetenrolle im Büro, endet die Mitgliedschaft; Fassungen und Stimmen bleiben erhalten. Abgeordnete lesen Fraktionsverfahren, aber keinen Fraktionsarbeitsbereich, keine Berater-Werkbank und keine Arbeitskreise.
+- Die konfigurierte Aktion `fraktion.decisions.vote` bleibt eine notwendige Aktionsprüfung, ist für den politischen Beschluss aber nicht ausreichend. Zusätzlich gilt die Rolle `fraktionsmitglied` oder der abgeleitete `abgeordneter`.
 - Die persönliche Stimme verlangt die eigene authentifizierte Teilnehmerzeile. Dienstkonten, Tokenwege und Stellvertretungen können keine persönliche Abgeordnetenstimme abgeben; die vorhandene Prüfung bleibt zuständig.
 - Der Ersteller kann nicht Teilnehmender seines eigenen politischen Beschlusses werden, auch nicht über die Teilnehmerverwaltung.
 
@@ -76,14 +77,14 @@ Nicht abgenommen: echte JWT-/RLS-/Supabase-Sitzung, Storage, Realtime-Zustellung
 
 | Aktion | Konfigurierbare Rollen |
 | --- | --- |
-| `fraktion.decisions.read` | Alle vier Fraktionsrollen |
+| `fraktion.decisions.read` | Alle vier Fraktionsrollen und der abgeleitete `abgeordneter` |
 | `fraktion.decisions.manage` | Geschäftsführung und parlamentarische Beratung |
-| `fraktion.decisions.vote` | Aktion für alle vier Fraktionsrollen; politische Stimme nur `fraktionsmitglied` |
+| `fraktion.decisions.vote` | Aktion für alle vier Fraktionsrollen und den abgeleiteten `abgeordneter`; politische Stimme nur `fraktionsmitglied` oder abgeleiteter `abgeordneter` |
 | `fraktion.decisions.cosign` | Geschäftsführung, parlamentarische Beratung und Fraktionsmitglied |
 | `fraktion.decisions.approve` | Parlamentarische Beratung |
 | `fraktion.decisions.finalize` | Geschäftsführung |
 
-Diese Rollenlisten begrenzen die konfigurierbaren Aktionsregeln. Sie gewähren allein keine Aktion. Objektregeln wie Ersteller, Teilnahme und Sichtbarkeit gelten zusätzlich. Bei einem politischen `beschluss` ist die Aktion `fraktion.decisions.vote` außerdem nur zusammen mit der Rolle `fraktionsmitglied` wirksam; Mitzeichnung und fachliche Freigabe bleiben eigene Aktionspfade.
+Diese Rollenlisten begrenzen die konfigurierbaren Aktionsregeln. Sie gewähren allein keine Aktion. Objektregeln wie Ersteller, Teilnahme und Sichtbarkeit gelten zusätzlich. Bei einem politischen `beschluss` ist die Aktion `fraktion.decisions.vote` außerdem nur zusammen mit der Rolle `fraktionsmitglied` oder dem abgeleiteten `abgeordneten` wirksam; Mitzeichnung und fachliche Freigabe bleiben eigene Aktionspfade.
 
 Bei HTTP-Aufrufen muss `x-tenant-id` exakt dem gewählten Fraktionsmandanten entsprechen. Die bestehenden Bürohelfer und `matches_office_request` bleiben der Bürostandard. Nur die ausdrücklich aufgeführten Entscheidungsfunktionen verwenden den erweiterten Mitgliedschaftshelfer. Die organisatorische Bürozuordnung und das Lesemuster der Fachvermerke gewähren keine Entscheidungsrechte.
 
@@ -103,11 +104,25 @@ Die vorhandenen Folgeaktionspfade bleiben zuständig. Ein Fraktionsverfahren kan
 
 Die bestehende Oberfläche nutzt die zentralen Funktionen in `src/features/decisions/api.ts` und lädt persönliche Fraktionsentscheidungen parallel zum aktiven Büro. Die Karten zeigen Herkunft, Verfahrensart, verbindliche Fassung und persönliche Stimmberechtigung; die persönliche Stimme läuft über denselben `respond_to_decision`-Pfad. Parlamentarische Beratung kann Mitzeichnungen im vorhandenen Erstellerdialog anlegen. Fraktionsdaten werden nur online und nur bei `read=true` geladen; eine produktive Freischaltung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind noch nicht abgenommen.
 
+`20261204010200` ergänzt die Rolle `abgeordneter` als abgeleitete
+Fraktionsrolle aus der Büro-Zuordnung (siehe oben);
 `20261204002900` ergänzt die mandantenspezifische Profilprojektion
 `list_decision_profiles` und die gebündelte Fassungsprojektion
 `get_fraktion_decision_versions`. Beide prüfen die persönliche
 Fraktionsmitgliedschaft und den ausdrücklichen `x-tenant-id`-Kontext; sie
 erweitern keine Schreibrechte.
+
+## Beschlussregister, Umsetzung und Büroübernahme
+
+Die Migration `20261204009400` ergänzt das vollständige Beschlussregister auf den vorhandenen Entscheidungs-, Beratungs-, Arbeitskreis-, Fassungs- und Rundendaten. Details stehen in [fraktion-beschlussregister.md](fraktion-beschlussregister.md).
+
+- `get_fraktion_decision_register` ersetzt die auf 50 offene Entscheidungen begrenzte Registerabfrage: Suche, Filter, serverseitige Keyset-Pagination und vollständige Zählungen für laufende und abgeschlossene Beschlüsse.
+- `get_fraktion_decision_start_overview` liefert der Fraktionsstartseite die vollständige Liste der laufenden Beschlüsse und die serverseitigen Kennzahlen.
+- `fraktion_decision_umsetzung_save` verfolgt Umsetzungsschritte je Beschluss; `fraktion_decision_umsetzung` ist die einzige neue Arbeitsliste.
+- `adopt_fraktion_decision_task` übernimmt eine veröffentlichte Beschlusszusammenfassung ausdrücklich und idempotent als lokale Büroaufgabe. Es gibt keine automatische Rückübermittlung des Bearbeitungsstands.
+- Veröffentlichungen werden ausschließlich über `fraktion_berater_vorgaenge.package_id` gelesen; das Austauschpaket besitzt keine `decision_id`.
+
+Der PGlite-Test `scripts/test-fraktion-register.mjs` prüft diese Pfade mit Stellvertretertabellen; reale JWT-/RLS-Sitzungen, Browserlauf und Realtime bleiben offen.
 
 ## Verbindliche Abnahme vor Freischaltung
 

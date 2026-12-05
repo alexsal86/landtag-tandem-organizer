@@ -9,7 +9,7 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
 - Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **6**, davon ohne Ausnahme: **0**
+- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -289,18 +289,22 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (8)
+## Deaktivierte, veraltete und entfernte Funktionen (12)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
+- `exchange.workspace` — Kontrollierter Austauschdienst (veraltet)
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe (deaktiviert)
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten (veraltet)
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke (veraltet)
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank (veraltet)
 - `drucksachen.view` — Drucksachen anzeigen (entfernt)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 - `election.history.audit` — Wahlhistorien-Audit (entfernt)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (188)
+## Funktionen mit Einschränkungen oder offenen Punkten (190)
 
 ### `mywork.dashboard`
 
@@ -353,16 +357,27 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `quicknotes.manage`
 
+- Die Eigentümerprüfung quick_note_owned ist für authenticated ausführbar und nutzt SECURITY INVOKER: Eigentümer und aktive Mitgliedschaft bleiben erforderlich, anon bleibt gesperrt. 27 isolierte Datenbankprüfungen einschließlich reproduziertem Rechtefehler bestanden am 05.12.2026; die angemeldete Live-Oberfläche wurde mangels Testsitzung nicht geprüft.
 - Inhalt und Titel sind für Clients nur über save_quick_note schreibbar (Spaltenrechte); jede Inhaltsänderung erzeugt eine Versionszeile. Metadaten laufen über update_quick_note mit Revisionsvergleich.
-- Verknüpfungs-, Jour-fixe- und Besprechungspfade schreiben weiterhin direkt auf erlaubte Spalten, weil sie unter Invoker-RLS laufen müssen; sie können Inhalt, Eigentümer, Mandant und Revision nicht ändern.
-- Der Papierkorb setzt deleted_at und permanent_delete_at als schmales Spaltenupdate; update_quick_note nimmt nur aktive Notizen an. Wiederherstellen und Friständern im Archiv nutzen deshalb die Spaltenrechte, endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
+- authenticated und anon haben kein direktes INSERT-Recht auf quick_notes; Neuanlagen laufen ausschließlich über save_quick_note (Mandant, Mitgliedschaft, Quittung). Ein direkter INSERT scheitert mit 42501 und wird im Selbsttest sowie in beiden Datenbank-Harnesses geprüft (QN-14).
+- Verknüpfungen zu Aufgabe, Beschluss, Vorgang und Sitzung sowie die Jour-fixe-Vormerkung laufen als Metadaten über update_quick_note (Ausgangskorb, Revisionsvergleich, Quittung) und können Inhalt, Eigentümer, Mandant und Revision nicht ändern. Das Erzeugen von Aufgabe oder Vorgang bleibt der atomare RPC create_note_work, der Notizen mit ungesendeten Änderungen ablehnt (QN-08).
+- Wiederherstellen aus dem Archiv läuft über den zentralen Schreibpfad (update_quick_note, Ausgangskorb). Wiederherstellen aus dem Papierkorb und das Ändern der Löschfrist bleiben schmale Spaltenupdates, weil update_quick_note nur Notizen außerhalb des Papierkorbs annimmt; beide filtern auf Eigentümer und Mandant und melden nur Erfolg, wenn eine Zeile geändert wurde. Endgültig löscht nur purge_quick_note_with_links (eigene Notiz im Papierkorb, Verknüpfungen bleiben).
 - Versionshistorie und Schreibquittungen sind für Clients nur lesbar; schreiben darf sie ausschließlich die SECURITY-DEFINER-Funktion save_quick_note.
-- Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter und Suche gelten nur für die geladenen Seiten; die Zähler aus count_quick_notes zählen dagegen alle aktiven Notizen.
+- Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter der aktiven Liste gelten nur für die geladenen Seiten; die Volltextsuche läuft seit Auftrag 23 serverseitig über alle berechtigt sichtbaren Notizen (quicknotes.search), die Zähler aus count_quick_notes zählen alle aktiven Notizen. Archiv und Papierkorb durchsuchen und filtern serverseitig, zeigen aber nur eigene Notizen und keine Gesamtzahl; die Teilstringsuche nutzt keinen Trigramm-Index (QN-19).
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
-- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
-- Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus.
+- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Seit Migration 20261205090000 haben authenticated und anon auch kein INSERT-Recht mehr auf quick_notes: Neuanlagen laufen ausschließlich über save_quick_note, ein direkter INSERT scheitert mit 42501 (Audit QN-14). Deep-Links „?highlight=<id>“ lösen die Zielnotiz über list_quick_notes(p_note_id) gezielt auf, auch wenn sie auf keiner geladenen Seite liegt; der Highlight-Timeout beginnt erst mit dem gerenderten Ziel, und ein fehlendes oder im Filter unsichtbares Ziel entfernt den Parameter sofort (Audit QN-10). Filterzähler aus count_quick_notes werden nach bestätigter Übertragung, Metadatenänderungen und Realtime-Ereignissen gezielt neu geholt; offline angelegte Notizen ergänzt der Client einmalig je Vorgangskette, Änderungen an bereits übertragenen Notizen wirken im Zähler erst nach dem nächsten Abgleich (Audit QN-18).
+- Der lokale Ausgangskorb nimmt während der Abmelde-Sperre keine Einträge an: noteStorage.putWrite wirft LocalWritesLockedError, statt still zu verwerfen (Audit QN-24). Ein Speicherversuch in dieser Zeit erscheint deshalb als Fehler, und der Editor-Entwurf bleibt nur im offenen Dialog bzw. im localStorage-Entwurf erhalten, nicht im Ausgangskorb.
+- Abmeldung und Mandantenwechsel geben die Repository-Instanzen frei: Kanal, Zeitgeber und die beiden begrenzten Caches enden, eine freigegebene Instanz liefert keinen Cache mehr und schreibt keine Offline-Kopie. Ausstehende Offline-Vorgänge bleiben im lokalen Ausgangskorb und werden von der nächsten Instanz überlagert, bis die Abmeldebereinigung sie entfernt. Grenzen: 200 bekannte Notizen, 200 Revisionsketten à 20 Sprünge, 8 Arbeitsbereiche je Query-Client; der Speicherverbrauch im Browser über lange Sitzungen ist nicht gemessen (QN-13/QN-27).
+- Wachstum: Die aktive Liste lädt 50er-Seiten über list_quick_notes_page, Archiv und Papierkorb je 50er-Seiten über list_quick_notes_archive/list_quick_notes_trash; alle drei nutzen einen Keyset-Cursor. list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes; die Filter der aktiven Liste wirken weiterhin nur auf die geladenen Seiten, Archiv- und Papierkorb-Suche/-Filter dagegen serverseitig. Die Volltextsuche (Stufe 3) ist umgesetzt, die leichte Liste sowie Stufen 0 und 1.5 stehen in docs/quick-notes/scaling.md noch aus.
+
+### `quicknotes.search`
+
+- Die Suche nutzt die deutsche Textsuche von PostgreSQL; Komposita und Tippfehler treffen nur über ihre Wortstämme. Eine Ähnlichkeitssuche über pg_trgm ist bewusst nicht eingebaut.
+- Offline durchsucht der Client nur den lokal gespeicherten Bestand (geladene Seiten und Ausgangskorb), nicht alle Server-Notizen; die vollständige Suche braucht eine Verbindung.
+- Die Trefferzahl der ersten Seite zählt lokale Ergänzungen mit; weitere Seiten liefern die reine Servertrefferzahl.
+- Der Ausführungsplan des GIN-Index ist nicht auf Produktionsgröße gemessen; der Harness prüft Existenz und Korrektheit, nicht die Laufzeit.
 
 ### `quicknotes.retention`
 
@@ -373,16 +388,27 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Die Stapelgrenze von 5.000 Zeilen je Lauf ist nicht gemessen; bei sehr großem Rückstand braucht es mehrere Läufe.
 - Stufe 1.5 (kleinere Quittungsnutzlast) ist bewusst offen und braucht zuerst eine Client-Änderung.
 
+### `quicknotes.quotas`
+
+- Eine verdrängte alte Quittung macht eine sehr späte Wiederholung nicht still doppelt: Ein Textvergleich scheitert am fortgeschrittenen Stand, ein Create am eindeutigen Schlüssel. Die Idempotenz gilt praktisch für die neuesten 1.000 Vorgänge je Notiz.
+- Die Quoten sind feste Fenster, keine gleitenden Raten; an der Grenze zwischen zwei Fenstern sind kurzzeitig bis zu zwei volle Kontingente möglich.
+- Die Laufzeit der Zähl- und Löschabfragen auf Produktionsgröße ist nicht gemessen; der PGlite-Harness prüft Verhalten und Grenzen, nicht die Laufzeit.
+- Wartezeit und Wiederholung sind über Unit-Tests belegt, nicht in einem echten Browser mit erschöpfter Quote.
+
 ### `quicknotes.offline`
 
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
 - Metadaten (Priorität, Farbe, Wiedervorlage, Anheften, Archiv, Papierkorb) werden lokal vorgemerkt und mit Vorgangskennung übertragen; Verknüpfungs-, Jour-fixe- und Besprechungspfade brauchen weiterhin eine Verbindung.
 - Ein Metadatenkonflikt wird einmalig auf den neuen Revisionsstand gehoben; ein Textkonflikt bleibt eine Entscheidung des Nutzers. „Meine Fassung als Kopie sichern“ legt sie als neue Notiz an, „Serverstand laden“ verwirft die lokale Konfliktfassung erst nach ausdrücklicher Aktion. Der Vergleich zeigt nur die Texte und übernimmt nichts automatisch.
 - Die lokale Kopie ist nicht verschlüsselt. Schutz entsteht aus Datensparsamkeit, Fristen (Snapshot 14 Tage, Entwurf 30 Tage) und Bereinigung bei Abmeldung bzw. über „Lokale Kopie löschen“ (siehe privacy.local-data); ein Schlüssel, der ohne Eingabe im Browserprofil liegt, wäre keine echte Vertraulichkeitsgrenze.
-- Ein Berechtigungsentzug erreicht ein bereits gespeichertes Gerät nicht. Die Offline-Kopie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf.
+- Ein Berechtigungsentzug erreicht die Offline-Kopie eines bereits gespeicherten Geräts nicht; sie verschwindet dort erst durch Abmeldung, manuelle Löschung oder Fristablauf. Einen Editor-Entwurf entfernt nur eine bestätigte Löschung oder eine ausdrückliche Serverablehnung (42501), nie eine unvollständige Seite oder ein Offline-Stand.
+- Ein Entzug, der nur über eine geänderte Freigabeliste eintrifft und keinen Schreib- oder Leseversuch auslöst, bleibt bis zur nächsten Serverablehnung oder zum 30-Tage-Ablauf unbemerkt.
 - Wartende Schreibvorgänge laufen ohne automatische Frist ab, weil das Löschen ungesendeter Arbeit Datenverlust wäre; sie werden beim Abmelden bestätigt und verworfen.
+- Die Fehlerklasse der Outbox-Diagnose ist eine heuristische Einordnung des gespeicherten Fehlertexts, keine erneute Serverdiagnose; ein unbekannter Fehler bleibt als „Unbekannt“ sichtbar.
+- Die Sync-Telemetrie nutzt den lokalen, opt-in geschalteten Debug-Kanal und überträgt nichts an einen zentralen Dienst. Sie enthält keine Inhalte, Titel, IDs, Mandanten, Konten, Zeitstempel oder rohen Fehlertexte; Netzwerkfehler ohne gespeicherten Vorgang erzeugt erst der 15-Minuten-Stauhinweis.
+- Eine erschöpfte Serverquote (PT429) wird nicht als Fehler gespeichert: Der Vorgang bleibt wartend und wird beim nächsten Abgleich erneut übertragen; die Wiederholung mit vorhandener Quittung verbraucht kein Kontingent.
 - Offline-Verhalten ist nur über Unit-Tests belegt; ein echter Browser-Offline-Test existiert nicht.
-- Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) sind als Logikschritte im Szenario quick-note-lifecycle geprüft; das Löschen selbst in IndexedDB und localStorage prüft kein automatisierter Test.
+- Die Aufbewahrungsregeln (14/30 Tage, Bereinigung nur für den abgemeldeten Benutzer) und die gezielte Entwurfsentwertung sind als Logikschritte im Szenario quick-note-lifecycle sowie in localRetention.test.ts und repository.test.ts geprüft; das vollständige Löschen in IndexedDB prüft kein automatisierter Test.
 
 ### `privacy.local-data`
 
@@ -671,6 +697,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.notification-actions`
 
+- Das Ausblenden der Erinnerung ist pro Konto und Büro im jeweiligen Browser gespeichert; ein neuer Anstupser kann wieder erscheinen.
 - Geprüft sind RPC-Verhalten mit eigenen Optionen, Kommentarpflicht und Ersteller-Sperre sowie die Formatierung; echte Klicks, Scrollen und Hervorhebung im Browser sowie Push sind nicht ausgeführt.
 
 ### `decisions.attachments`
@@ -717,8 +744,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.fraktion-procedures`
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
-- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die Profil-/Fassungsprojektion, alternative Schreibpfade und zwei getrennte Konten ab: parlamentarische Beratung erstellt, der aus der Büro-Zuordnung abgeleitete Abgeordnete liest und antwortet mit Ja, Nein und Enthaltung. Der Lauf ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen, keinen Browserlauf und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied oder die abgeleitete Rolle abgeordneter; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Bestehende Mandanten erhalten die Rolle abgeordneter in den Entscheidungsaktionen erst durch 20261205130000; Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
 - Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus.
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
@@ -1463,3 +1490,8 @@ Ausnahmen liegen versioniert in `src/features/feature-catalog/exceptions.json`; 
 | rpc | `storage_folder_uuid` | Technische UUID-Hilfsfunktion aus dem generierten Schema. Im Repository ist kein fachlicher Client-Aufruf belegt. |
 | rpc | `law_provision_notes_guard_published_version` | Triggerfunktion auf law_provision_notes; sie verhindert Notizen an unveröffentlichten Fassungen und ist kein aufrufbarer Endpunkt. Geprüft in scripts/test-legal-security-hardening.mjs. |
 | rpc | `private.law_fraktion_note_context` | Interner Resolver für den Fraktions-Fachvermerk; löst Fraktion, verknüpftes Büro und Schreibrolle serverseitig auf. Kein öffentlicher Endpunkt, sondern ausschließlich von den drei Fach-RPCs aufgerufen. |
+| rpc | `private.beschlussregister_allowed` | Interner Freigabehelfer des Beschlussregisters; prüft Freischaltung, Mitgliedschaft und Mandantenkontext serverseitig. Kein aufrufbarer Endpunkt, sondern von den Register-RPCs verwendet. |
+| rpc | `private.beschlussregister_filter` | Interner Filtervalidator des Beschlussregisters; normalisiert und prüft die Filter-Whitelist. Wird ausschließlich von get_fraktion_decision_register aufgerufen. |
+| rpc | `private.beschlussregister_item` | Interne Projektion eines Registereintrags; setzt Fassung, Runden, Zuständigkeiten, Veröffentlichungen, Folgeaufgaben und Umsetzung zusammen. Kein öffentlicher Endpunkt. |
+| rpc | `private.beschlussregister_rows` | Interne Zeilenquelle für Zählungen und Keyset-Pagination des Registers; wendet Suche, Filter und Zugriffsprüfung an. Wird nur von get_fraktion_decision_register aufgerufen. |
+| rpc | `private.beschlussveroeffentlichungen` | Interne Projektion der veröffentlichten Beschlusszusammenfassungen über Beratungsvorgang und Austauschpaket. Wird ausschließlich von den Registerfunktionen aufgerufen; das Paket besitzt keine decision_id. |

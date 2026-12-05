@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1282,
+    "migrationCount": 1298,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 70,
+  "machineCount": 71,
   "anomalies": [],
   "machines": [
     {
@@ -3166,6 +3166,127 @@
             "festgelegt"
           ],
           "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
+        }
+      ]
+    },
+    {
+      "id": "fraktion_decision_umsetzung.status",
+      "table": "fraktion_decision_umsetzung",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "erledigt",
+          "sources": [
+            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ]
+        },
+        {
+          "value": "laufend",
+          "sources": [
+            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ]
+        },
+        {
+          "value": "offen",
+          "sources": [
+            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
+            "default:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ]
+        },
+        {
+          "value": "verworfen",
+          "sources": [
+            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "offen"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "erledigt",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "laufend",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "offen",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "offen",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "verworfen",
+          "kind": "parametric",
+          "param": "v_status",
+          "sources": [
+            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert."
+      ],
+      "findings": [
+        {
+          "kind": "parametrisch",
+          "severity": "info",
+          "states": [
+            "erledigt",
+            "laufend",
+            "offen",
+            "verworfen"
+          ],
+          "message": "Zielwerte stammen aus Funktionsparametern (v_status); der Ausgangszustand ist im SQL nicht benannt."
+        },
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "erledigt",
+            "laufend",
+            "offen",
+            "verworfen"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
         }
       ]
     },

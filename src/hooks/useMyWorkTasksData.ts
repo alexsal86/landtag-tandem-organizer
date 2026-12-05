@@ -85,7 +85,11 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
 
   const [assignedResult, legacyAssignedResult, createdResult, stafetteResult] = await (includeExternalLabel
     ? Promise.all([
-      withTenantFilter(supabase.from("tasks").select(TASK_ASSIGNED_SELECT))
+      // Zugewiesene Aufgaben bewusst ohne Mandantenfilter: Die Datenbank liefert
+      // nur eigene Aufgaben und ausdrücklich zugewiesene Aufgaben eines
+      // zugeordneten Büros bzw. einer zugeordneten Fraktion. So erscheint die
+      // Aufgabe unter Meine Arbeit, ohne den aktiven Mandanten zu wechseln.
+      supabase.from("tasks").select(TASK_ASSIGNED_SELECT)
         .eq("task_assignees.user_id", userId)
         .neq("status", "completed")
         .is("parent_task_id", null)
@@ -100,14 +104,14 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
         .neq("status", "completed")
         .is("parent_task_id", null)
         .order("due_date", { ascending: true, nullsFirst: false }),
-      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT))
+      supabase.from("tasks").select(TASK_LIST_SELECT)
         .or(`ball_assignee_id.eq.${userId},ball_handed_by.eq.${userId}`)
         .neq("status", "completed")
         .is("parent_task_id", null)
         .order("due_date", { ascending: true, nullsFirst: false }),
     ])
     : Promise.all([
-      withTenantFilter(supabase.from("tasks").select(TASK_ASSIGNED_SELECT_WITHOUT_EXTERNAL))
+      supabase.from("tasks").select(TASK_ASSIGNED_SELECT_WITHOUT_EXTERNAL)
         .eq("task_assignees.user_id", userId)
         .neq("status", "completed")
         .is("parent_task_id", null)
@@ -122,7 +126,7 @@ const fetchTasks = async (userId: string, tenantId?: string, includeExternalLabe
         .neq("status", "completed")
         .is("parent_task_id", null)
         .order("due_date", { ascending: true, nullsFirst: false }),
-      withTenantFilter(supabase.from("tasks").select(TASK_LIST_SELECT_WITHOUT_EXTERNAL))
+      supabase.from("tasks").select(TASK_LIST_SELECT_WITHOUT_EXTERNAL)
         .or(`ball_assignee_id.eq.${userId},ball_handed_by.eq.${userId}`)
         .neq("status", "completed")
         .is("parent_task_id", null)

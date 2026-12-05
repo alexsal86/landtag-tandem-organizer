@@ -46,6 +46,8 @@ Workflow: `.github/workflows/github_workflows_ci_Version3.yml`
    - `npm run check:security-hygiene`
    - `npm run check:edge-function-security` (verpflichtend, inkl. Drift-Check + Whitelist-Ausnahmen)
    - `npm run check:diagram-drift`
+   - `npm run typecheck:quicknotes` (eigenes Quick-Notes-Gate, siehe unten)
+   - `npm run test:quicknotes-typecheck-gate` (Abdeckung und Gate-Schutz)
    - Typecheck / Lint / Build
 
 ### Any-Metrik (`any`-Delta)
@@ -87,6 +89,12 @@ const payload: any = legacyInput;
 legacyApi.call();
 ```
 
+### Quick-Notes-Typecheck-Gate (Audit QN-02)
+
+- `npm run typecheck:quicknotes` prüft den gesamten Quick-Notes-Bereich (`src/features/quick-notes/**`, `src/hooks/quickNotes/**`, `src/hooks/useQuickNotes.ts`, `src/hooks/useQuickNoteDraft.ts`) mit `strictNullChecks` und `noImplicitAny`; der Bereich wird nicht mehr über einen einzelnen Einstiegs-Hook abgedeckt.
+- Der Schritt läuft als **eigener, blockierender Step** im Job `node-quality-gates`: nicht in einer `&&`-Kette und ohne `continue-on-error`, damit ein Fehler in einem fremden Batch dieses Gate nicht überspringt.
+- `npm run test:quicknotes-typecheck-gate` hält als Regressionstest die Dateiabdeckung, die Schärfe (kein Abschalten von `strictNullChecks`/`noImplicitAny`, keine `@ts-ignore`/`@ts-expect-error` im Bereich) und die CI-Einbindung fest.
+
 ### Funktionskatalog-Gate
 
 Im Job **`node-quality-gates`** und in `.github/workflows/selftests.yml` sind verpflichtend:
@@ -122,6 +130,14 @@ Um bekannte False Positives kontrolliert zu behandeln, sind folgende Dateien ver
 - Start: nur über `workflow_dispatch` mit Input `run_e2e_smoke=true`
 - Command: `npm run test:e2e-smoke`
 - Verhalten: `continue-on-error: true` (liefert Signal, blockiert aber nicht den Merge)
+
+## Offline-Browsertests der Notizen
+
+- Job: **`e2e-quick-notes-offline`**
+- Start: bei jedem Lauf bzw. über `workflow_dispatch` mit Input `run_e2e_smoke=true`
+- Command: `npm --prefix e2e test -- --project=quick-notes-offline` (davor `tsc` für die Specs und Chromium-Installation)
+- Abdeckung: Offline-Erfassung, Browserneustart, Wiederverbindung, Textkonflikt mit Rettung als Kopie, Metadaten-Wiederholversuch (`e2e/quick-notes-offline.spec.ts`, Backend-Doppel ohne echte Instanz)
+- Verhalten: `continue-on-error: true` wie die übrigen Browserjobs (Signal, kein Merge-Blocker)
 
 ## Stufenweise Coverage-Schwellenwerte
 

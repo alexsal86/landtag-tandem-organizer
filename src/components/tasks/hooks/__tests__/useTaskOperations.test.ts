@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { mockSupabase, mockToast } = vi.hoisted(() => {
   type SupabaseResponse = { data: unknown; error: unknown };
@@ -57,6 +59,14 @@ const createMockProps = (tasks: Task[]) => {
   };
 };
 
+/** Der Hook liest das Notiz-Gateway aus dem QueryClient; die Tests liefern einen eigenen. */
+function renderOps(props: ReturnType<typeof createMockProps>) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
+  return renderHook(() => useTaskOperations(props), { wrapper });
+}
+
 describe("useTaskOperations", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -64,7 +74,7 @@ describe("useTaskOperations", () => {
 
   it("provides all expected methods", () => {
     const props = createMockProps([]);
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     expect(result.current.toggleTaskStatus).toBeDefined();
     expect(result.current.addComment).toBeDefined();
@@ -87,7 +97,7 @@ describe("useTaskOperations", () => {
       return chain;
     });
 
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     await act(async () => {
       const success = await result.current.addComment("task-1", "Hello world");
@@ -100,7 +110,7 @@ describe("useTaskOperations", () => {
 
   it("addComment returns false on empty content", async () => {
     const props = createMockProps([]);
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     await act(async () => {
       const success = await result.current.addComment("task-1", "   ");
@@ -121,7 +131,7 @@ describe("useTaskOperations", () => {
       return chain;
     });
 
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     await act(async () => {
       await result.current.completeTodo("todo-1");
@@ -147,7 +157,7 @@ describe("useTaskOperations", () => {
       return chain;
     });
 
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     await act(async () => {
       await result.current.snoozeTask("task-1", "2025-01-01");
@@ -187,7 +197,7 @@ describe("useTaskOperations", () => {
       } as unknown;
     });
 
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     await act(async () => {
       await result.current.toggleTaskStatus("task-1");
@@ -212,7 +222,7 @@ describe("useTaskOperations", () => {
       } as unknown;
     });
 
-    const { result } = renderHook(() => useTaskOperations(props));
+    const { result } = renderOps(props);
 
     await act(async () => {
       const firstTry = await result.current.addComment("task-1", "Bitte priorisieren");

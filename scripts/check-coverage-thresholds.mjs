@@ -52,7 +52,7 @@ const thresholds = {
     },
     {
       name: 'Calendar sync trigger flow',
-      pattern: '/src/components/ExternalCalendarSettings.tsx',
+      pattern: '/src/features/calendar/components/ExternalCalendarSettings.tsx',
       min: {
         functions: { warn: 60, block: 70 },
         branches: { warn: 45, block: 55 },

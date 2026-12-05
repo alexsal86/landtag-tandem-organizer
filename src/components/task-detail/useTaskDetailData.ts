@@ -62,7 +62,7 @@ export function useTaskDetailData(task: Task | null) {
           user_id: s.user_id,
           title: s.title,
           description: s.title || s.description || "",
-          assigned_to: normalizeTaskAssigneeIds(s.assigned_to),
+          assigned_to: serializeLegacyTaskAssignees(normalizeTaskAssigneeIds(s.assigned_to)) ?? undefined,
           due_date: s.due_date,
           is_completed: s.status === "completed",
           order_index: i,
@@ -289,12 +289,16 @@ const { data: fresh } = await supabase.from("tasks").select("id, title").eq("id"
 
   const addSubtask = async () => {
     if (!newSubtask.description.trim() || !task || !user) return;
+    if (!task.tenant_id) {
+      notify.error("Fehler", { description: "Die Aufgabe hat keinen Mandanten." });
+      return;
+    }
     try {
       const assigneeIds = normalizeTaskAssigneeIds(newSubtask.assigned_to || user.id);
       const { data: createdSubtask, error } = await supabase.from("tasks").insert([{
         parent_task_id: task.id,
         user_id: user.id,
-        tenant_id: task.tenant_id ?? null,
+        tenant_id: task.tenant_id,
         title: newSubtask.description.trim(),
         description: "",
         assigned_to: serializeLegacyTaskAssignees(assigneeIds) || user.id,

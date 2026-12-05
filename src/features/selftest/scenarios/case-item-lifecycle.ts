@@ -876,12 +876,16 @@ export const caseItemLifecycleScenario: TestScenario = {
           everyBuilderReachable: hrefs.every(href => roles.every(role => canReachTarget(href, role))),
           approverOnly: unreachableTargets(entries, "abgeordneter").length === 0
             && unreachableForOffice.length === 1 && unreachableForOffice[0]?.id === "leave:1",
+          timeEmployeeOnly: canReachTarget("/time", "mitarbeiter")
+            && canReachTarget("/time", "bueroleitung")
+            && canReachTarget("/time", "praktikant")
+            && !canReachTarget("/time", "abgeordneter"),
           unknownFailsClosed: !canReachTarget("/employees?tab=overview", "abgeordneter")
             && !canReachTarget("/gibt-es-nicht", "abgeordneter"),
         };
         const ok = Object.values(checks).every(Boolean);
         return { ok, message: ok
-          ? "Jeder Ziel-Link ist für die Rolle erreichbar, die den Eintrag erhält; die Urlaubs-Freigabe nur für Abgeordnete, unbekannte Routen fallen durch."
+          ? "Jeder Ziel-Link ist für die Rolle erreichbar, die den Eintrag erhält; die Urlaubs-Freigabe nur für Abgeordnete, die Zeiterfassung nur für Mitarbeiterrollen, unbekannte Routen fallen durch."
           : "Mindestens ein Ziel ist für die empfangende Rolle nicht erreichbar oder eine unbekannte Route gilt fälschlich als erreichbar.", details: checks };
       },
     },

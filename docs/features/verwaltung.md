@@ -994,7 +994,7 @@ Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeuti
 - **Services:** —
 - **Hooks:** —
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `is_superadmin`, `provision_fraktion_tenant`, `provision_tenant_request`
+- **Datenbankfunktionen:** `is_superadmin`, `provision_fraktion_tenant`, `provision_tenant_request`, `private.active_link_between`, `private.linked_partner_member`
 - **Tabellen:** `tenants`, `fraktion_buero_links`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `access-boundaries`
@@ -1007,6 +1007,7 @@ Erzwingt eine optionale Fraktion je Installation und verwaltet zeitlich eindeuti
 
 - supabase/migrations/20261204000000_fraktion_tenant_foundation.sql
 - supabase/migrations/20261204001200_retryable_tenant_provisioning.sql
+- supabase/migrations/20261205090000_fraktion_shared_workflows.sql
 - src/components/administration/tenant-wizard/TenantProvisioningWizard.tsx
 - supabase/functions/manage-tenant-user/index.ts
 - src/features/selftest/scenarios/access-boundaries.ts

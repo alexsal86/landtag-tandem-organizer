@@ -457,7 +457,7 @@ export const StandaloneDecisionCreator = ({
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <div>
                   <label className="text-sm font-medium">
-                    {isFraktion ? "Fraktionsmitglieder auswählen" : "Benutzer auswählen"}
+                    {isFraktion ? "Abgeordnete und Fraktionsmitglieder auswählen" : "Benutzer auswählen"}
                     {(!visibleToAll || isFraktion) && ' (mindestens einer erforderlich)'}
                   </label>
                   {profilesLoaded ? (
@@ -471,6 +471,12 @@ export const StandaloneDecisionCreator = ({
                     <div className="flex h-10 w-full items-center rounded-md bg-muted px-3 text-muted-foreground">
                       Lade Benutzer...
                     </div>
+                  )}
+                  {isFraktion && (
+                    <p className="text-xs text-muted-foreground">
+                      Abgeordnete erscheinen hier, solange ihr Büro der Fraktion zugeordnet ist.
+                      Die Mitgliedschaft entsteht und endet mit dieser Zuordnung.
+                    </p>
                   )}
                 </div>
                 {!isFraktion && (

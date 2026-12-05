@@ -7,9 +7,11 @@ Der Austauschdienst überträgt freigegebene, versionierte Pakete zwischen einer
 Fraktion und einem Büro. Die einzige organisatorische Beziehungsquelle ist die
 aktive Zuordnung in `fraktion_buero_links`. Eine zusätzliche, beidseitig
 bestätigte `tenant_collaborations`-Zeile ist nicht erforderlich. Die Zuordnung
-erzeugt weder persönliche Fraktionsmitgliedschaften noch Stimmrechte oder
-Zugriff auf interne Mandantendaten; alle lokalen Rollen-, Aktions- und
-Request-Kontextprüfungen bleiben unverändert. Bürorückmeldungen bleiben
+erzeugt für den Austausch keine Kollaborationsfreigabe und keinen Zugriff auf
+interne Mandantendaten. Unabhängig davon leitet sie die Fraktionsmitgliedschaft
+der Abgeordneten des Büros ab (Rolle `abgeordneter`, Lesen und persönliche
+Stimme in Fraktionsverfahren, Migration `20261204010200`). Alle lokalen Rollen-,
+Aktions- und Request-Kontextprüfungen bleiben unverändert. Bürorückmeldungen bleiben
 freiwillig und ausdrücklich freizugeben.
 
 ## A5 – Abnahmekriterium

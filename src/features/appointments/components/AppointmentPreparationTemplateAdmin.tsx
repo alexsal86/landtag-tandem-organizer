@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
 import { debugConsole } from '@/utils/debugConsole';
 import { useTenant } from '@/hooks/useTenant';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -41,6 +42,52 @@ interface Template {
   created_at: string;
 }
 
+const isRecord = (value: Json | undefined): value is { [key: string]: Json | undefined } =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const toTemplateField = (value: Json): TemplateField | null => {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.label !== 'string') return null;
+  if (value.type !== 'text' && value.type !== 'textarea' && value.type !== 'select') return null;
+  return {
+    id: value.id,
+    label: value.label,
+    type: value.type,
+    required: value.required === true,
+    options: Array.isArray(value.options)
+      ? value.options.filter((option): option is string => typeof option === 'string')
+      : undefined,
+  };
+};
+
+const toTemplateSection = (value: Json): TemplateSection | null => {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null;
+  if (value.type !== 'section' && value.type !== 'checklist') return null;
+  if (value.type === 'checklist') {
+    const items = Array.isArray(value.items)
+      ? value.items.flatMap((entry) => {
+          if (!isRecord(entry) || typeof entry.id !== 'string' || typeof entry.label !== 'string') return [];
+          return [{ id: entry.id, label: entry.label, completed: entry.completed === true }];
+        })
+      : undefined;
+    return { id: value.id, title: value.title, type: value.type, items };
+  }
+  const fields = Array.isArray(value.fields)
+    ? value.fields.flatMap((entry) => {
+        const field = toTemplateField(entry);
+        return field ? [field] : [];
+      })
+    : undefined;
+  return { id: value.id, title: value.title, type: value.type, fields };
+};
+
+const toTemplateSections = (value: Json): TemplateSection[] =>
+  Array.isArray(value)
+    ? value.flatMap((entry) => {
+        const section = toTemplateSection(entry);
+        return section ? [section] : [];
+      })
+    : [];
+
 export default function AppointmentPreparationTemplateAdmin() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,14 +105,14 @@ export default function AppointmentPreparationTemplateAdmin() {
     try {
       const { data, error } = await supabase
         .from('appointment_preparation_templates')
-        .select('id, name, description, template_data, is_default, is_active')
+        .select('id, name, description, template_data, is_default, is_active, created_at')
         .eq('tenant_id', currentTenant?.id ?? '')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setTemplates((data || []).map((template: Record<string, any>) => ({
+      setTemplates((data ?? []).map((template) => ({
         ...template,
-        template_data: Array.isArray(template.template_data) ? template.template_data : []
+        template_data: toTemplateSections(template.template_data),
       })));
     } catch (error) {
       debugConsole.error('Error fetching templates:', error);

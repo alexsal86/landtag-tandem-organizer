@@ -27,6 +27,7 @@ import {
   getAgendaToggleClass,
 } from "@/components/administration/agendaSystemStyles";
 import { notify } from "@/lib/notify";
+import { toJsonObject } from "./jsonValue";
 
 
 const normalizeMeetingTemplate = (row: Database["public"]["Tables"]["meeting_templates"]["Row"]): MeetingTemplateRecord => ({
@@ -92,7 +93,7 @@ export function MeetingTemplateManager() {
   const saveTemplateItems = async (items: MeetingTemplateItem[] = templateItems, retryCount = 0): Promise<boolean> => {
     if (!selectedTemplate) return false;
     try {
-      const { error } = await supabase.from('meeting_templates').update({ template_items: items as unknown as Json }).eq('id', selectedTemplate.id);
+      const { error } = await supabase.from('meeting_templates').update({ template_items: toJsonObject(items) }).eq('id', selectedTemplate.id);
       if (error) throw error;
       return true;
     } catch (error: unknown) {

@@ -78,7 +78,7 @@ export function TeamRitualDashboardCard() {
               tenantId={tenantId}
               weekId={data.week.id}
             />}
-            {data?.week && tenantId && <WeeklyParticipation key={`participation:${tenantId}:${userId}:${data.week.id}`} tenantId={tenantId} weekId={data.week.id} answers={data.answers} userId={userId} suspended={compact} />}
+            {data?.week && tenantId && hasAnswered && <WeeklyParticipation key={`participation:${tenantId}:${userId}:${data.week.id}`} tenantId={tenantId} weekId={data.week.id} answers={data.answers} userId={userId} suspended={compact} />}
           </>
         )}
 

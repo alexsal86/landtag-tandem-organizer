@@ -1,6 +1,6 @@
 # Verbindliche Berechtigungsmatrix der Fraktion
 
-Rollen gelten ausschließlich für die aktive Mitgliedschaft der Person im aktiven Zielmandanten. Eine Büro-Fraktions-Zuordnung und eine kontoweite Altrolle erweitern diese Rechte nicht. Das Büro behält die Rollen `abgeordneter`, `bueroleitung`, `mitarbeiter` und `praktikant`. Die Fraktion verwendet die vier folgenden Rollen. Numerische Rangfolgen gibt es nur in der alten Bürokompatibilität.
+Rollen gelten ausschließlich für die aktive Mitgliedschaft der Person im aktiven Zielmandanten. Eine Büro-Fraktions-Zuordnung und eine kontoweite Altrolle erweitern diese Rechte nicht. Das Büro behält die Rollen `abgeordneter`, `bueroleitung`, `mitarbeiter` und `praktikant`. Die Fraktion verwendet die vier folgenden Rollen. Zusätzlich entsteht dort die Rolle `abgeordneter` ausschließlich aus der Zuordnung eines Büros; sie ist keine von Hand vergebbare Rolle. Numerische Rangfolgen gibt es nur in der alten Bürokompatibilität.
 
 ## Fraktionsaktionen
 
@@ -30,13 +30,24 @@ Die Matrix definiert die Obergrenze und die initial gespeicherten Regeln. Die Pl
 | `fraktion.knowledge.read` – bestehende Wissensansicht im Fraktionskontext öffnen | Ja | Ja | Ja | Ja |
 | `fraktion.law-note.write` – offiziellen Fraktions-Fachvermerk an einer Norm hinterlegen, ändern oder entfernen | — | Ja | — | — |
 
+### Abgeordnete aus der Büro-Zuordnung
+
+`abgeordneter` ist im Fraktionsmandanten keine einstellbare Rolle. Sie entsteht ausschließlich, solange ein Büro mit einem aktiven Abgeordneten der Fraktion zugeordnet ist (`fraktion_buero_links`, Migration `20261204010200`). Die Ableitung ist die einzige Quelle:
+
+- `set_fraktion_membership` und `provision_fraktion_user` lehnen `abgeordneter` ausdrücklich ab.
+- Endet die Zuordnung, das Büro, die Fraktion oder die Abgeordnetenrolle im Büro, wird genau die abgeleitete Mitgliedschaft entzogen. Zuordnungshistorie, festgestellte Fassungen und bereits abgegebene Stimmen bleiben erhalten.
+- Abgeleitete Abgeordnete dürfen Fraktionsverfahren lesen und persönlich abstimmen, sobald die Freischaltung und die Aktionen `fraktion.decisions.read` und `fraktion.decisions.vote` sie ausdrücklich einschließen. Fraktionsarbeitsbereich, Berater-Werkbank, Arbeitskreise, Fachvermerke und Mitgliederverwaltung bleiben ihnen verschlossen.
+- Eine bestehende manuelle Fraktionsrolle hat Vorrang: Sie wird weder überschrieben noch beim Zuordnungsende entzogen.
+
+`fraktion.berater.read` bleibt davon unberührt: Die Berater-Werkbank ist kein Lesepfad für Abgeordnete.
+
 Für die Plattform gibt es einen getrennten Verwaltungsweg über `set_fraktion_membership`. Er erlaubt die Zuweisung vorhandener Konten und der Geschäftsführung. Die Geschäftsführung kann keine neuen Mitglieder hinzufügen, keine Geschäftsführung vergeben oder ändern und die eigene Mitgliedschaft nicht bearbeiten. Die Plattformrolle allein gilt bei Fachaktionsprüfungen der Fraktion nicht als Mitgliedschaft. Der Arbeitsbereich zeigt Mitgliedschaftsdaten ohne Zugriff auf personenbezogene Büroprofile.
 
 Der Fraktions-Fachvermerk ist eine eigene Ebene neben den mandantenprivaten Büro-Notizen. Er hängt an der dauerhaften Norm, nicht an einer einzelnen Fassung, und wird serverseitig aus dem aktuellen Mandanten und der aktiven Büro-Verknüpfung aufgelöst. Lesen dürfen aktive Mitglieder der Fraktion und alle aktiven Mitglieder der aktuell verknüpften Büros. Schreiben, Ändern und Entfernen darf nur `parlamentarischer_berater` über `fraktion.law-note.write`; pro Fraktion und Norm existiert genau ein offizieller Vermerk. Direkte Tabellenzugriffe sind gesperrt, und der Vermerk erscheint nicht in der Wissenssuche. Der Reader löst die Sichtbarkeit über den leichten RPC `law_fraktion_note_context` einmal je Mandant auf und lädt den eigentlichen Vermerk nur bei einer tatsächlich sichtbaren Fraktion. Im aktiven Fraktionsmandanten entfällt dieser Kontextaufruf, weil die Fraktion bereits lokal bekannt ist. Ein unverknüpftes Büro lädt daher keine Note; der Vermerk wird nicht mehr im 15-Sekunden-Takt abgefragt, sondern nur beim Zurückkehren in den Tab neu geprüft, wenn der zwischengespeicherte Stand veraltet ist. Eigene Änderungen invalidieren gezielt genau diesen einen Vermerk statt aller Wissens- und Gesetzeslisten. Die Ausnahme und ihre Empfängergrenze stehen in der [Fraktionsarchitektur](fraktion-architecture.md#ausnahme-für-fraktions-fachvermerke).
 
 Die Berater-Werkbank orchestriert vorhandene Fachfunktionen. `fraktion.berater.read` öffnet den internen Vorgangsstand; `fraktion.berater.manage` führt Vorgang, Entwurfsfassungen und die Runden mit einem bereits angelegten Fraktionsverfahren. Der Verfahrensstart selbst bleibt an `fraktion.decisions.manage`, die Veröffentlichung an `fraktion.exchange.publish` gebunden. Jede Runde ist an ihre festgestellte Fassung gebunden; fachliche Freigaben sind administrativ, Mitzeichnung und Beschluss politisch, und ein politischer Beschluss verlangt eine angenommene fachliche Freigabe derselben Fassung. Die Werkbank speichert keine Positionen, Talking Points, Norm-Notizen oder Entscheidungsergebnisse und veröffentlicht nur das festgestellte Ergebnis der letzten politischen Runde als getrennte Beschlusszusammenfassung an ausdrücklich gewählte Büros über den bestehenden Austauschdienst. Details stehen in [Berater-Werkbank](fraktion-berater-werkbank.md).
 
-Der Austausch nutzt ausschließlich die aktive organisatorische Zuordnung `fraktion_buero_links` als Beziehungsquelle; eine zusätzliche beidseitig bestätigte `tenant_collaborations`-Zeile ist nicht erforderlich. Die Zuordnung öffnet nur den kontrollierten Austausch freigegebener Inhalte für ihr Zeitfenster und erzeugt weder Mitgliedschaft noch Stimmrecht oder Zugriff auf interne Mandantendaten. Alle lokalen Rollen- und Aktionsprüfungen (`fraktion.exchange.*`, `office.exchange.*`) bleiben unverändert. Details stehen in [Kontrollierter Austausch](fraktion-exchange.md).
+Der Austausch nutzt ausschließlich die aktive organisatorische Zuordnung `fraktion_buero_links` als Beziehungsquelle; eine zusätzliche beidseitig bestätigte `tenant_collaborations`-Zeile ist nicht erforderlich. Die Zuordnung öffnet den kontrollierten Austausch freigegebener Inhalte für ihr Zeitfenster und erzeugt keine Kollaborationsfreigabe und keinen Zugriff auf interne Mandantendaten. Unabhängig vom Austausch leitet sie die Fraktionsmitgliedschaft der Abgeordneten des Büros ab (siehe oben). Alle lokalen Rollen- und Aktionsprüfungen (`fraktion.exchange.*`, `office.exchange.*`) bleiben unverändert. Details stehen in [Kontrollierter Austausch](fraktion-exchange.md).
 
 Die Büroseite hat eigene Aktionen: `office.fachvermerke.read` (alle Bürorollen) und `office.fachvermerke.adopt` (Abgeordnete, Büroleitung, Mitarbeit). Eine Übernahme ist nur aus einer aktiven Freigabe möglich und verändert den Zielinhalt nicht.
 
@@ -66,9 +77,9 @@ Die Migration `20261204001900` ergänzt sechs ausdrücklich zu konfigurierende A
 
 | Aktion | Konfigurierbare Fraktionsrollen |
 | --- | --- |
-| `fraktion.decisions.read` | Geschäftsführung, parlamentarische Beratung, Verwaltung, Mitglied |
+| `fraktion.decisions.read` | Geschäftsführung, parlamentarische Beratung, Verwaltung, Mitglied, abgeleiteter `abgeordneter` |
 | `fraktion.decisions.manage` | Geschäftsführung, parlamentarische Beratung |
-| `fraktion.decisions.vote` | Aktion für alle vier; politische Stimme nur `fraktionsmitglied` |
+| `fraktion.decisions.vote` | Aktion für alle vier und den abgeleiteten `abgeordneten`; politische Stimme nur `fraktionsmitglied` oder abgeleiteter `abgeordneter` |
 | `fraktion.decisions.cosign` | Geschäftsführung, parlamentarische Beratung, Mitglied |
 | `fraktion.decisions.approve` | Parlamentarische Beratung |
 | `fraktion.decisions.finalize` | Geschäftsführung |

@@ -103,9 +103,18 @@ export function useContactsDistributionLists(
       throw error;
     }
 
-    return (data || [])
-      .map((member: { contacts: DistributionListMember | null }) => member.contacts)
-      .filter((contact: Record<string, any>): contact is DistributionListMember => Boolean(contact));
+    const members: DistributionListMember[] = [];
+    for (const member of data ?? []) {
+      const contact = member.contacts;
+      if (!contact) continue;
+      members.push({
+        id: contact.id,
+        name: contact.name,
+        email: contact.email ?? undefined,
+        organization: contact.organization ?? undefined,
+      });
+    }
+    return members;
   }, []);
 
   const deleteDistributionList = async (id: string) => {

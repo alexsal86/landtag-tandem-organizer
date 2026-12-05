@@ -33,6 +33,57 @@ export const draftStorageKey = (userId: string, tenantId: string, scope: string)
 export const draftKeyBelongsToUser = (key: string, userId: string) =>
   key.startsWith(`${DRAFT_KEY_PREFIX}${userId}:`);
 
+/** Nur Editor-Entwürfe sind an eine bestehende Notiz gebunden; Erfassungsentwürfe bleiben eigenständig. */
+const editDraftPrefix = (userId: string, tenantId: string) =>
+  `${DRAFT_KEY_PREFIX}${userId}:${tenantId}:edit:`;
+
+/** Alle Editor-Entwürfe eines Benutzers in genau einem Arbeitsbereich. */
+export function listEditDraftKeys(userId: string, tenantId: string): string[] {
+  if (!userId || !tenantId) return [];
+  const prefix = editDraftPrefix(userId, tenantId);
+  return listDraftKeys(userId).filter(key => key.startsWith(prefix));
+}
+
+/**
+ * Wählt die zu entwertenden Editor-Entwürfe aus. Reine Funktion, damit die
+ * Auswahl ohne Speicherzugriff prüfbar bleibt.
+ *
+ * Mit `noteId` zählt genau ein Entwurf, ohne `noteId` alle Editor-Entwürfe des
+ * Arbeitsbereichs. Erfassungsentwürfe, andere Notizen, andere Mandanten und
+ * fremde Konten bleiben ausgeschlossen.
+ */
+export function planEditDraftRemoval(input: {
+  userId: string;
+  tenantId: string;
+  noteId?: string;
+  draftKeys: string[];
+}): string[] {
+  const { userId, tenantId, noteId } = input;
+  if (!userId || !tenantId) return [];
+  const prefix = editDraftPrefix(userId, tenantId);
+  if (noteId) {
+    const exact = draftStorageKey(userId, tenantId, `edit:${noteId}`);
+    return exact.startsWith(prefix) && input.draftKeys.includes(exact) ? [exact] : [];
+  }
+  return [...new Set(input.draftKeys.filter(key => key.startsWith(prefix)))].sort();
+}
+
+/**
+ * Entfernt genau den Editor-Entwurf einer Notiz. Nur nach einem bestätigten
+ * Serverereignis aufrufen: eine fehlende Seite oder ein Offline-Stand belegt
+ * nicht, dass die Notiz gelöscht wurde oder der Zugriff verloren ging.
+ */
+export function removeEditDraft(userId: string, tenantId: string, noteId: string): number {
+  if (!userId || !tenantId || !noteId) return 0;
+  return removeDraftKeys(planEditDraftRemoval({ userId, tenantId, noteId, draftKeys: listDraftKeys(userId) }));
+}
+
+/** Entfernt bei bestätigtem Arbeitsbereichsverlust alle Editor-Entwürfe, aber keine Erfassungsentwürfe. */
+export function removeEditDrafts(userId: string, tenantId: string): number {
+  if (!userId || !tenantId) return 0;
+  return removeDraftKeys(planEditDraftRemoval({ userId, tenantId, draftKeys: listDraftKeys(userId) }));
+}
+
 /** Einträge ohne Zeitstempel gelten als frisch; sie altern ab der ersten Lesung. */
 export function isRetentionExpired(storedAt: number | undefined, maxAgeMs: number, now = Date.now()): boolean {
   if (typeof storedAt !== "number" || !Number.isFinite(storedAt)) return false;
@@ -116,9 +167,7 @@ export function pruneExpiredDrafts(userId: string, now = Date.now()): number {
     let draft: DraftRecord | null = null;
     try {
       draft = parseDraft(JSON.parse(localStorage.getItem(key) ?? "null"));
-    } catch {
-      draft = null;
-    }
+    } catch { /* Blockierter oder beschädigter Speicher: der Entwurf ist nicht lesbar. */ }
     if (!draft) {
       removed += removeDraftKeys([key]);
       continue;

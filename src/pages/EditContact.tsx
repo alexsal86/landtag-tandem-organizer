@@ -21,7 +21,7 @@ import { DesktopSidebar } from "@/components/navigation/appNavigation/DesktopSid
 import { MobileHeader } from "@/components/navigation/MobileHeader";
 import { WorkspaceToolbar } from "@/components/layout/WorkspaceToolbar";
 import { ImageCropper } from "@/components/ui/ImageCropper";
-import type { ContactCategory, ContactPriority, EditableContact } from "@/types/contact";
+import { toContactCategory, toContactPriority, type ContactCategory, type ContactPriority, type EditableContact } from "@/types/contact";
 import { notify } from "@/lib/notify";
 
 const createEmptyContact = (): EditableContact => ({
@@ -89,8 +89,7 @@ export default function EditContact() {
 
     setContact({
       id: data.id,
-      contact_type:
-        (data.contact_type as "person" | "organization") || "person",
+      contact_type: data.contact_type === "organization" ? "organization" : "person",
       name: data.name || "",
       role: data.role || "",
       organization_id: data.organization_id || "",
@@ -99,8 +98,8 @@ export default function EditContact() {
       phone: data.phone || "",
       website: data.website || "",
       address: data.address || "",
-      category: data.category ?? "citizen",
-      priority: data.priority ?? "medium",
+      category: toContactCategory(data.category, "citizen") ?? "citizen",
+      priority: toContactPriority(data.priority, "medium") ?? "medium",
       notes: data.notes || "",
       avatar_url: data.avatar_url || "",
     });
@@ -415,7 +414,7 @@ export default function EditContact() {
                           <Select
                             value={contact.category ?? undefined}
                             onValueChange={(value) =>
-                              setContact({ ...contact, category: value as ContactCategory })
+                              setContact({ ...contact, category: toContactCategory(value, "citizen") ?? "citizen" })
                             }
                           >
                             <SelectTrigger>
@@ -437,7 +436,7 @@ export default function EditContact() {
                           <Select
                             value={contact.priority ?? undefined}
                             onValueChange={(value) =>
-                              setContact({ ...contact, priority: value as ContactPriority })
+                              setContact({ ...contact, priority: toContactPriority(value, "medium") ?? "medium" })
                             }
                           >
                             <SelectTrigger>

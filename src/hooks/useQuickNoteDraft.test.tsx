@@ -1,13 +1,17 @@
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuickNoteDraft } from "./useQuickNoteDraft";
+import { lockLocalWrites, unlockLocalWrites } from "@/features/privacy/localWriteLock";
 
 const identity = vi.hoisted(() => ({ user: "user-a", tenant: "tenant-a" }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: identity.user } }) }));
 vi.mock("@/hooks/useTenant", () => ({ useTenant: () => ({ currentTenant: { id: identity.tenant } }) }));
 
+afterEach(() => unlockLocalWrites());
+
 beforeEach(() => {
   vi.restoreAllMocks();
+  unlockLocalWrites();
   localStorage.clear();
   identity.user = "user-a";
   identity.tenant = "tenant-a";
@@ -62,5 +66,15 @@ describe("quick note drafts", () => {
     act(() => result.current.setContent("Bleibt im Editor"));
     expect(result.current.content).toBe("Bleibt im Editor");
     expect(result.current.draftStatus).toContain("nicht lokal gesichert");
+  });
+
+  it("speichert während der Abmelde-Sperre keinen Entwurf und sagt das", () => {
+    lockLocalWrites("user-a", "Abmeldung läuft");
+    const { result } = renderHook(() => useQuickNoteDraft("capture"));
+    act(() => result.current.setContent("Nur im Fenster"));
+
+    expect(result.current.content).toBe("Nur im Fenster");
+    expect(result.current.draftStatus).toContain("nicht lokal gesichert");
+    expect(localStorage.getItem("quick-note-draft:user-a:tenant-a:capture")).toBeNull();
   });
 });

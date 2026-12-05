@@ -1,5 +1,8 @@
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { createQuickNoteGateway } from "@/features/quick-notes/gateway";
+import { getNotesRepository } from "@/features/quick-notes/repository";
 import { debugConsole } from "@/utils/debugConsole";
 import type { AppUserRef, TenantRef } from "@/components/shared/featureDomainTypes";
 import type { Subtask, Task } from "../types";
@@ -60,6 +63,13 @@ export function useTaskOperations({
 }: UseTaskOperationsProps): UseTaskOperationsReturn {
   const [processingTaskIds, setProcessingTaskIds] = useState<Set<string>>(new Set());
   const [showCelebration, setShowCelebration] = useState(false);
+  const queryClient = useQueryClient();
+  const notes = useMemo(
+    () => user && currentTenant
+      ? createQuickNoteGateway(getNotesRepository(queryClient, { userId: user.id, tenantId: currentTenant.id }))
+      : null,
+    [queryClient, user, currentTenant],
+  );
 
   const toggleTaskStatus = async (taskId: string): Promise<void> => {
     if (processingTaskIds.has(taskId)) return;
@@ -392,16 +402,13 @@ export function useTaskOperations({
     const task = tasks.find(t => t.id === taskId);
     if (!task) return undefined;
     try {
-      const { error } = await supabase.from("quick_notes").insert([{
-        user_id: user.id, tenant_id: currentTenant?.id,
-        title: `Task Note: ${task.title}`,
-        content: content.trim(),
-        category: "task",
-        color: "#3b82f6",
-        is_pinned: false,
-        tags: ["task", task.category],
-      }]);
-      if (error) throw error;
+      // Neuanlage nur über den zentralen Schreibpfad (Audit QN-11/QN-14): kein direktes INSERT.
+      if (!notes) throw new Error("Kein Notiz-Mandant für die Aufgabe.");
+      const { id } = await notes.saveText({ title: `Task Note: ${task.title}`, content: content.trim(), color: "#3b82f6" });
+      // Kategorie und Schlagworte gehören zum fachlichen Kontext der Aufgabe; scheitern sie,
+      // bleibt die Notiz bestehen und der Fehler wird protokolliert.
+      await notes.patchMetadata(id, { category: "task", tags: ["task", task.category] })
+        .catch((patchError: unknown) => debugConsole.error("Metadaten der Aufgaben-Notiz nicht gesetzt:", patchError));
       notify.success("Notiz erstellt", { description: "Quick Note wurde erfolgreich erstellt." 
 });
       return true;

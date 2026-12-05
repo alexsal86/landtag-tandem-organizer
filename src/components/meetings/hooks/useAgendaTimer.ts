@@ -40,7 +40,7 @@ export function useAgendaTimer({ meetingId, items, currentKey, active }: UseAgen
       if (!meetingId) return null;
       const { data, error } = await supabase.rpc("sync_jour_fixe_agenda_timer", {
         _meeting_id: meetingId,
-        _item_id: itemId,
+        _item_id: itemId ?? undefined,
       });
       if (error) {
         debugConsole.error("Agenda-Timer konnte nicht gebucht werden:", error);
