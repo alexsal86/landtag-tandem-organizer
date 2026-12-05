@@ -1,6 +1,7 @@
 import { berlinDayKey, berlinDaysSince } from '@/utils/berlinDate';
 import type { AppointmentChangeAlertLike } from '@/features/appointments/change-alerts/changeModel';
 import type { SummaryAppointment } from './daySummary';
+import { isUrgent, type AppointmentRequest } from '@/features/appointment-requests/logic';
 
 type Decision = { title: string; response_deadline: string | null; hasResponded: boolean; isParticipant: boolean; priority?: number };
 const clock = (value: string) => new Intl.DateTimeFormat('de-DE', {
@@ -8,7 +9,7 @@ const clock = (value: string) => new Intl.DateTimeFormat('de-DE', {
 }).format(new Date(value));
 const shortTitle = (title: string) => title.trim().slice(0, 48);
 
-export function dayContextLine(events: SummaryAppointment[], alerts: AppointmentChangeAlertLike[], decisions: Decision[], now: Date): string | null {
+export function dayContextLine(events: SummaryAppointment[], alerts: AppointmentChangeAlertLike[], decisions: Decision[], now: Date, requests: AppointmentRequest[] = [], nextJourFixe: string | null = null): string | null {
   const today = berlinDayKey(now);
   const timed = events.filter(event => !event.is_all_day && berlinDayKey(event.start_time) === today)
     .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
@@ -25,19 +26,21 @@ export function dayContextLine(events: SummaryAppointment[], alerts: Appointment
   const open = decisions.filter(item => item.isParticipant && !item.hasResponded);
   const due = open.filter(item => item.response_deadline && item.response_deadline <= today)
     .sort((a, b) => a.response_deadline!.localeCompare(b.response_deadline!));
-  const urgent = open.filter(item => (item.priority ?? 0) > 0);
-  if (due.length && urgent.length) {
+  const urgentDecisions = open.filter(item => (item.priority ?? 0) > 0);
+  const urgentRequests = requests.filter(request => isUrgent(request, nextJourFixe, now));
+  const urgentCount = urgentDecisions.length + urgentRequests.length;
+  if (due.length && urgentCount) {
     const urgentDue = due.some(item => (item.priority ?? 0) > 0);
-    if (open.length === 1) return 'Eine eilige Entscheidung ist überfällig.';
-    return `${open.length} Entscheidungen stehen an, darunter ${urgentDue ? 'eine eilige und überfällige' : 'eine eilige und eine überfällige'}.`;
+    if (open.length + urgentRequests.length === 1) return 'Eine eilige Entscheidung ist überfällig.';
+    return `${open.length + urgentRequests.length} Entscheidungen stehen an, darunter ${urgentDue ? 'eine eilige und überfällige' : 'eine eilige und eine überfällige'}.`;
   }
   if (due.length) {
     const days = berlinDaysSince(due[0].response_deadline!, now);
     return days ? `${shortTitle(due[0].title)} ist seit ${days} ${days === 1 ? 'Tag' : 'Tagen'} überfällig.`
       : `${shortTitle(due[0].title)} braucht heute deine Entscheidung.`;
   }
-  if (urgent.length) return urgent.length === 1 ? 'Eine eilige Entscheidung steht an.'
-    : `${urgent.length} eilige Entscheidungen stehen an.`;
+  if (urgentCount) return urgentCount === 1 ? 'Eine eilige Entscheidung steht an.'
+    : `${urgentCount} eilige Entscheidungen stehen an.`;
   const active = timed.filter(event => Date.parse(event.end_time) > now.getTime());
   const hours = timed.reduce((sum, event) => sum + Math.max(0, Date.parse(event.end_time) - Date.parse(event.start_time)), 0) / 3600_000;
   if (timed.length >= 4 || hours >= 5) return `Ein dichter Tag mit ${timed.length} Terminen und wenig Luft dazwischen.`;
