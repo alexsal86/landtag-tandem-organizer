@@ -16,7 +16,9 @@ describe("shared dashboard clock", () => {
     const b = renderHook(() => useSharedNow());
     expect(a.result.current).toBe(b.result.current);
 
-    vi.advanceTimersByTime(30_000);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
 
     // Ein einziger globaler Timer treibt beide Hooks – identische Date-Instanz.
     expect(a.result.current).toBe(b.result.current);
