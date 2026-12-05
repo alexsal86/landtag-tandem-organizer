@@ -1637,6 +1637,10 @@
             {
               "id": "workbench-boundaries",
               "label": "Werkbank- und Rundengrenzen"
+            },
+            {
+              "id": "deputy-participation",
+              "label": "Abgeordnete aus der Büro-Zuordnung"
             }
           ]
         },

@@ -53,6 +53,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `fraktion-arbeitskreise` | `role-boundaries` | Rollen und Zuständigkeiten | logic | — |
 | `fraktion-arbeitskreise` | `visibility-rules` | Sichtbarkeit von Verknüpfungen und Wiedervorlagen | logic | — |
 | `fraktion-berater-werkbank` | `workbench-boundaries` | Werkbank- und Rundengrenzen | logic | — |
+| `fraktion-berater-werkbank` | `deputy-participation` | Abgeordnete aus der Büro-Zuordnung | logic | — |
 | `fraktion-fachvermerke` | `art-und-pruefung` | Arten, Fassungsbindung und Prüfungstrennung | logic | — |
 | `fraktion-fachvermerke` | `freigabe-und-herkunft` | Empfängerfreigabe und Herkunft | logic | — |
 | `fraktion-startseite` | `rollenlayout` | Rollenlayouts | logic | — |

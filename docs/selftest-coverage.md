@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 433 Tabellen haben 174 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 434 Tabellen haben 175 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -14,7 +14,7 @@ Von 433 Tabellen haben 174 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | Keine (reine Regeln) |
 | `annual-task-stafette` | Jahresaufgabe → Büroaufgabe → Jahresabschluss | annual_tasks, annual_task_completions, tasks |
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | appointments, tasks, appointment_change_alerts |
-| `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | appointments, appointment_preparations, appointment_feedback |
+| `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | appointments, appointment_preparations, appointment_preparation_history, appointment_feedback |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | appointment_requests, appointments |
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | case_files, case_file_participants, case_file_status_history, case_file_notes, case_file_timeline, case_file_contacts, case_file_documents, documents, case_file_tasks, case_file_appointments, case_file_letters, document_contacts, case_items, contacts, tasks, appointments, letters |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | case_items, case_item_timeline, case_item_interactions, case_item_handover_log, task_decisions, task_decision_participants, task_decision_responses, appointment_requests, day_slips, tasks |
@@ -83,6 +83,7 @@ Von 433 Tabellen haben 174 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `appointment_locations` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_polls` | Szenario vorhanden | poll-lifecycle |
 | `appointment_preparation_documents` | Ausgenommen bis 2027-06-30 | — |
+| `appointment_preparation_history` | Szenario vorhanden | appointment-lifecycle |
 | `appointment_preparation_templates` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_preparations` | Szenario vorhanden | appointment-lifecycle |
 | `appointment_reminder_dispatches` | Ausgenommen bis 2027-06-30 | — |
