@@ -421,14 +421,16 @@ export function TaskStafetteWorkspace({ userId, tenantId, tasks, profiles, onRel
           ))}
         </div>
       </div>
+      {/* Wie „Notiz erfassen“ steht die Einzeiler-Erfassung über den Kästen,
+          nicht in der linken Listenspalte. */}
+      <TaskQuickCapture
+        tenantId={tenantId ?? selected?.tenant_id ?? tasks[0]?.tenant_id}
+        userId={userId}
+        profiles={profiles}
+        onCreated={onReload}
+      />
       <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 lg:auto-rows-auto lg:grid-cols-[minmax(260px,1fr)_minmax(0,3fr)]">
         <div className="flex min-h-0 min-w-0 flex-col">
-            <TaskQuickCapture
-              tenantId={tenantId ?? selected?.tenant_id ?? tasks[0]?.tenant_id}
-              userId={userId}
-              profiles={profiles}
-              onCreated={onReload}
-            />
             <div className="h-80 min-h-0 lg:h-auto lg:flex-1">
               <TaskTriageList resubmissionsOpen={resubmissionsOpen} onResubmissionsOpenChange={setResubmissionsOpen} snoozes={snoozes} onCreate={onCreate} onComplete={onComplete} zones={zones} visibleZones={filter.zones} selectedId={selected?.id ?? null} onSelect={setSelectedId} decisionLabel={decisionLabel} nameOf={nameOf} selection={selection} onToggleSelect={toggleSelect} onSelectAll={(ids) => setSelection(new Set(ids))} onClearSelection={() => setSelection(new Set())} onBatch={requestBatch} />
             </div>
