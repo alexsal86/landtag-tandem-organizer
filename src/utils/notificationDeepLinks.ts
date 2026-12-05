@@ -166,7 +166,7 @@ export const buildDeepLinkPath = (notification: Notification): string => {
       return '/time';
 
     case 'team_news':
-      return '/mywork?tab=team';
+      return '/mywork?tab=dashboard';
 
     case 'case_interaction_mention': {
       // Erwähnungen aus einer Vorgangs-Interaktion öffnen den Vorgang; nur ohne Vorgang
@@ -263,7 +263,7 @@ export const buildDeepLinkPath = (notification: Notification): string => {
     }
 
     case 'team_announcement_created':
-      return '/mywork?tab=team';
+      return '/mywork?tab=dashboard';
     case 'automation_run_failed':
       return buildAdminHref("automation", "rules");
     case 'task_shared':

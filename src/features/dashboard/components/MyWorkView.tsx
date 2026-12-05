@@ -1,6 +1,7 @@
 import { DashboardDaylight } from "./DashboardDaylight";
 import { useWorkspaceView } from "@/contexts/WorkspaceViewContext";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 
 import { Button } from "@/components/ui/button";
@@ -23,16 +24,14 @@ import { getMyWorkNavigationTabs, MY_WORK_TAB_VISIT_CONTEXTS } from "@/component
 import { useMyWorkActiveTab } from "@/components/my-work/hooks/useMyWorkActiveTab";
 import { useMyWorkShellData } from "@/components/my-work/hooks/useMyWorkShellData";
 import { trackPageVisit } from "@/hooks/useRecentlyVisited";
-import { MY_WORK_TABS } from "@/components/my-work/myWorkTabs";
+import { MY_WORK_RELOCATED_TABS, MY_WORK_TABS } from "@/components/my-work/myWorkTabs";
 import { OnboardingChecklistCard } from "@/components/onboarding/OnboardingChecklistCard";
 
 const MyWorkTasksTab = lazyWithRetry(() => import("@/components/my-work/MyWorkTasksTab").then(m => ({ default: m.MyWorkTasksTab })));
 const MyWorkDecisionsTab = lazyWithRetry(() => import("@/components/my-work/MyWorkDecisionsTab").then(m => ({ default: m.MyWorkDecisionsTab })));
 const MyWorkCasesWorkspace = lazyWithRetry(() => import("@/components/my-work/MyWorkCasesWorkspace").then(m => ({ default: m.MyWorkCasesWorkspace })));
-const MyWorkTeamTab = lazyWithRetry(() => import("@/components/my-work/MyWorkTeamTab").then(m => ({ default: m.MyWorkTeamTab })));
 const MyWorkRedaktionTab = lazyWithRetry(() => import("@/components/my-work/MyWorkRedaktionTab").then(m => ({ default: m.MyWorkRedaktionTab })));
 const MyWorkTerminePlanungTab = lazyWithRetry(() => import("@/components/my-work/MyWorkTerminePlanungTab").then(m => ({ default: m.MyWorkTerminePlanungTab })));
-const MyWorkTimeTrackingTab = lazyWithRetry(() => import("@/components/my-work/MyWorkTimeTrackingTab").then(m => ({ default: m.MyWorkTimeTrackingTab })));
 const MyWorkAppointmentFeedbackTab = lazyWithRetry(() => import("@/components/my-work/MyWorkAppointmentFeedbackTab").then(m => ({ default: m.MyWorkAppointmentFeedbackTab })));
 const MyWorkFeedbackFeedTab = lazyWithRetry(() => import("@/components/my-work/MyWorkFeedbackFeedTab").then(m => ({ default: m.MyWorkFeedbackFeedTab })));
 const MyWorkDashboardTab = lazyWithRetry(() => import("@/components/my-work/MyWorkDashboardTab").then(m => ({ default: m.MyWorkDashboardTab })));
@@ -40,6 +39,12 @@ const QuickNotesWorkspace = lazyWithRetry(() => import("@/features/quick-notes/c
 
 export function MyWorkView() {
   const { isDeputyView } = useWorkspaceView();
+  const navigate = useNavigate();
+  const [rawSearchParams] = useSearchParams();
+  const relocatedTarget = MY_WORK_RELOCATED_TABS[rawSearchParams.get("tab") ?? ""];
+  useEffect(() => {
+    if (relocatedTarget) navigate(relocatedTarget, { replace: true });
+  }, [navigate, relocatedTarget]);
   const {
     countLoadError,
     feedbackFeedCoreRolesOnly,
@@ -218,8 +223,6 @@ export function MyWorkView() {
       {activeTab === "jourFixe" && <ErrorBoundary fallback={tabError("Jour fixe & Planungen")}><Suspense fallback={tabFallback}><MyWorkTerminePlanungTab /></Suspense></ErrorBoundary>}
       {activeTab === "cases" && <ErrorBoundary fallback={tabError("Vorgänge")}><Suspense fallback={tabFallback}><MyWorkCasesWorkspace /></Suspense></ErrorBoundary>}
       {activeTab === "redaktion" && <ErrorBoundary fallback={tabError("Redaktion")}><Suspense fallback={tabFallback}><MyWorkRedaktionTab /></Suspense></ErrorBoundary>}
-      {activeTab === "time" && <ErrorBoundary fallback={tabError("Meine Zeit")}><Suspense fallback={tabFallback}><MyWorkTimeTrackingTab /></Suspense></ErrorBoundary>}
-      {activeTab === "team" && <ErrorBoundary fallback={tabError("Team")}><Suspense fallback={tabFallback}><MyWorkTeamTab /></Suspense></ErrorBoundary>}
       {activeTab === "feedbackfeed" && (
         <Suspense fallback={tabFallback}>
           {roleFlags.isAbgeordneter ? (

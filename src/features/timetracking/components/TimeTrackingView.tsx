@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { MyWorkTimeTrackingTab } from "@/components/my-work/MyWorkTimeTrackingTab";
 import { EmployeeInfoTab } from "@/features/employees/components/EmployeeInfoTab";
 import { LeaveRequestsTab } from "@/components/timetracking/LeaveRequestsTab";
 import { useTimeTrackingData } from "@/components/timetracking/hooks/useTimeTrackingData";
@@ -31,7 +32,7 @@ export function TimeTrackingView() {
   const [searchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
-    requestedTab === "leave-requests" ? "leave-requests" : "time-tracking",
+    requestedTab === "leave-requests" ? "leave-requests" : requestedTab === "time-tracking" ? "time-tracking" : "today",
   );
   useEffect(() => {
     if (requestedTab === "leave-requests") setActiveTab("leave-requests");
@@ -76,11 +77,16 @@ export function TimeTrackingView() {
       </Card>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="time-tracking">Zeiterfassung</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="today">Heute erfassen</TabsTrigger>
+          <TabsTrigger value="time-tracking">Monatsübersicht</TabsTrigger>
           <TabsTrigger value="leave-requests">Urlaub & Krankmeldungen</TabsTrigger>
           <TabsTrigger value="employee-info">Mitarbeiter-Info</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="today">
+          <MyWorkTimeTrackingTab />
+        </TabsContent>
 
         <TabsContent value="time-tracking" className="space-y-6">
           {/* Yearly balance card */}

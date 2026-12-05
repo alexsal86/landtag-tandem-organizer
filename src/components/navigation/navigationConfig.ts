@@ -1,7 +1,7 @@
 import {
   NotebookTabs, Newspaper, MessageSquare, Calendar, CheckSquare, Briefcase,
   Users, MapPin, Database, CalendarPlus, Vote, FileText, Calculator, StickyNote, Tags,
-  Shield, Settings, ArrowLeftRight, type LucideIcon,
+  Shield, Settings, ArrowLeftRight, Clock, type LucideIcon,
 } from "lucide-react";
 import { MODULE_ROUTES } from "@/lib/tenant-modules";
 import type { ResolvedUserRole } from "@/hooks/useResolvedUserRole";
@@ -55,6 +55,7 @@ export const navigationSections: {
     { id: "eventplanning", label: "Planungen", route: "/eventplanning", icon: CalendarPlus, iconName: "CalendarPlus", keywords: "Veranstaltung Termin Event",
       create: { label: "Neue Planung", route: "/eventplanning?action=create-eventplanning", keywords: "Veranstaltung Termin" } },
     { id: "employee", label: "Team", route: "/employee", icon: Users, iconName: "Users", keywords: "Personal Mitarbeitende", permission: "team" },
+    { id: "time", label: "Zeiterfassung", route: "/time", icon: Clock, iconName: "Clock", keywords: "Arbeitszeit Stempeln Urlaub Überstunden Meine Zeit" },
   ] },
   { id: "research", label: "Recherche", items: [
     { id: "news", label: "News", route: "/news", icon: Newspaper, iconName: "Newspaper", keywords: "Nachrichten Meldungen RSS" },

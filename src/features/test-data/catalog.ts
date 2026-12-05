@@ -171,7 +171,7 @@ export const DEMO_AREAS: DemoArea[] = [
     id: "time",
     title: "Zeiterfassung",
     description: "Fünf Arbeitstage mit Start, Ende, Pause und Notiz.",
-    route: "/mywork?tab=time",
+    route: "/time",
     tables: ["time_entries"],
     contents: "5 Zeiteinträge",
     icon: "time",
