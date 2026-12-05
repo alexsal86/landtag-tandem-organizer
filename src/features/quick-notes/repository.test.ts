@@ -3,14 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QuickNotesRepository, notesKey, overlayWrites } from "./repository";
 import type { QuickNote } from "./types";
 import type { NoteWrite } from "./storage";
-import { noteStorage } from "./storage";
+import { noteStorage, releasedSuccessors } from "./storage";
 import { fetchNotes, fetchNotesPage, sendWrite } from "./api";
+import { describeNoteWrite } from "./syncStatus";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() }));
-vi.mock("./storage", () => ({
-  scopeKey: (scope: { userId: string; tenantId: string }) => `${scope.userId}:${scope.tenantId}`,
-  noteStorage: { writes: vi.fn(), putWrite: vi.fn(), completeWrite: vi.fn(), deleteWrite: vi.fn(), readSnapshot: vi.fn(), writeSnapshot: vi.fn(), removeSnapshot: vi.fn() },
-}));
+vi.mock("./storage", async importOriginal => {
+  const actual = await importOriginal<typeof import("./storage")>();
+  return {
+    ...actual,
+    noteStorage: { writes: vi.fn(), putWrite: vi.fn(), completeWrite: vi.fn(), deleteWrite: vi.fn(), readSnapshot: vi.fn(), writeSnapshot: vi.fn(), removeSnapshot: vi.fn() },
+  };
+});
 vi.mock("./api", () => ({ fetchNotes: vi.fn(), fetchNotesPage: vi.fn(), sendWrite: vi.fn(), parseNote: (value: unknown) => value, isNetworkError: (error: unknown) => error instanceof TypeError }));
 vi.mock("@/integrations/supabase/client", () => {
   const query = { update: () => query, eq: () => query, select: () => query, single: mocks.single };
@@ -29,7 +33,11 @@ beforeEach(() => {
   vi.spyOn(navigator, "onLine", "get").mockImplementation(() => connected);
   vi.mocked(noteStorage.writes).mockImplementation(async key => [...writes.values()].filter(write => write.scope === key));
   vi.mocked(noteStorage.putWrite).mockImplementation(async write => { writes.set(write.id, clone(write)); });
-  vi.mocked(noteStorage.deleteWrite).mockImplementation(async id => { writes.delete(id); });
+  vi.mocked(noteStorage.deleteWrite).mockImplementation(async id => {
+    const discarded = writes.get(id);
+    writes.delete(id);
+    if (discarded) for (const successor of releasedSuccessors([...writes.values()], discarded)) writes.set(successor.id, successor);
+  });
   vi.mocked(noteStorage.completeWrite).mockImplementation(async (write, revision) => {
     for (const next of writes.values()) if (next.dependsOn === write.id) writes.set(next.id, { ...next, dependsOn: undefined, baseRevision: revision });
     writes.delete(write.id);
@@ -193,6 +201,24 @@ describe("offline metadata", () => {
     expect(repo.getNotes().find(note => note.id === "note")?.is_archived).toBe(false);
     expect(repo.getSnapshot().writes).toHaveLength(2);
   });
+  it("releases waiting successors when a failed metadata change is discarded", async () => {
+    await repo.patch("note", { is_pinned: true });
+    await repo.queue({ note: repo.getNotes()[0], title: base.title, content: "Text nach Metadaten" });
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValueOnce({ message: "Keine Berechtigung" });
+    await repo.sync();
+    const [failed, waiting] = repo.getSnapshot().writes;
+    expect(failed.kind).toBe("patch");
+    expect(failed.status).toBe("error");
+    expect(waiting.dependsOn).toBe(failed.id);
+
+    vi.mocked(sendWrite).mockResolvedValueOnce({ ...base, content: "Text nach Metadaten", revision: 5 });
+    await repo.discard(failed);
+    // discard stößt den Abgleich selbst an; der Nachfolger muss ohne weiteren Aufruf rausgehen.
+    await vi.waitFor(() => expect(writes.size).toBe(0));
+
+    expect(vi.mocked(sendWrite).mock.calls.at(-1)?.[1]).toMatchObject({ kind: "edit", content: "Text nach Metadaten", baseRevision: 4 });
+  });
   it("reports a failed metadata change as error and allows discarding it", async () => {
     await repo.patch("note", { is_pinned: true });
     connected = true;
@@ -203,6 +229,74 @@ describe("offline metadata", () => {
     expect(repo.getSnapshot().writes).toHaveLength(0);
   });
 });
+describe("metadata conflicts", () => {
+  it("keeps a metadata conflict retryable and refuses to rescue it as a copy", async () => {
+    await repo.patch("note", { color: "#ffffff" });
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValueOnce({ message: "NOTE_CONFLICT: Die Notiz wurde inzwischen geändert" });
+    vi.mocked(fetchNotes).mockRejectedValueOnce(new Error("Serverstand nicht erreichbar"));
+    await repo.sync();
+
+    const [failed] = repo.getSnapshot().writes;
+    expect(failed.kind).toBe("patch");
+    expect(failed.status).toBe("error");
+    expect(describeNoteWrite(failed)).toMatchObject({ action: "retry", discardable: true });
+
+    await expect(repo.rescue(failed)).rejects.toThrow("nicht als neue Notiz");
+    expect(repo.getSnapshot().writes).toHaveLength(1);
+    expect(repo.getNotes().map(note => note.id)).toEqual(["note"]);
+  });
+
+  it("holt für einen freigegebenen Metadatenvorgang ohne Basisstand die Serverrevision", async () => {
+    writes.set("legacy", {
+      id: "legacy", scope: "user:tenant", noteId: "note", kind: "patch", patch: { is_pinned: true },
+      title: base.title, content: base.content, createdAt: "2026-12-04T09:00:00.000Z", status: "pending",
+    });
+    connected = true;
+    vi.mocked(sendWrite).mockResolvedValueOnce({ ...base, is_pinned: true, revision: 5 });
+
+    await repo.sync();
+
+    expect(vi.mocked(sendWrite).mock.calls[0][1]).toMatchObject({ kind: "patch", baseRevision: 4, rebased: true });
+    expect(writes.size).toBe(0);
+  });
+
+  it("meldet einen freigegebenen Metadatenvorgang ohne erreichbaren Serverstand als wiederholbaren Fehler", async () => {
+    writes.set("legacy", {
+      id: "legacy", scope: "user:tenant", noteId: "note", kind: "patch", patch: { is_pinned: true },
+      title: base.title, content: base.content, createdAt: "2026-12-04T09:00:00.000Z", status: "pending",
+    });
+    connected = true;
+    vi.mocked(fetchNotes).mockRejectedValueOnce(new Error("Netz weg"));
+
+    await repo.sync();
+
+    const [failed] = repo.getSnapshot().writes;
+    expect(failed).toMatchObject({ kind: "patch", status: "error" });
+    expect(failed.error).toContain("nicht erreichbar");
+    expect(sendWrite).not.toHaveBeenCalled();
+  });
+
+  it("reads a fresh server revision when a retried metadata conflict conflicts again", async () => {
+    await repo.patch("note", { color: "#ffffff" });
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValue({ message: "NOTE_CONFLICT: Die Notiz wurde inzwischen geändert" });
+    vi.mocked(fetchNotes).mockResolvedValue([{ ...base, revision: 9, content: "Erst fremd" }]);
+    await repo.sync();
+    const [failed] = repo.getSnapshot().writes;
+    expect(failed).toMatchObject({ kind: "patch", status: "error", rebased: true, baseRevision: 9 });
+
+    vi.mocked(fetchNotes).mockResolvedValue([{ ...base, revision: 10, content: "Dann fremd" }]);
+    vi.mocked(sendWrite).mockRejectedValueOnce({ message: "NOTE_CONFLICT: Die Notiz wurde inzwischen geändert" });
+    vi.mocked(sendWrite).mockResolvedValueOnce({ ...base, revision: 11, content: "Dann fremd", color: "#ffffff" });
+    await repo.retry(failed);
+
+    expect(vi.mocked(sendWrite).mock.calls.at(-1)?.[1].baseRevision).toBe(10);
+    expect(repo.getSnapshot().writes).toHaveLength(0);
+    expect(repo.getNotes()[0]).toMatchObject({ revision: 11, color: "#ffffff", content: "Dann fremd" });
+  });
+});
+
 describe("shared cache and mutations", () => {
   it("shares one realtime channel across consumers and closes it after the last consumer", async () => {
     const stop1 = repo.acquire(); const stop2 = repo.acquire();

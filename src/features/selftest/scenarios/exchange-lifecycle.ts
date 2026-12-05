@@ -1,6 +1,6 @@
 import {
-  exchangeDirectionAllowed, exchangeMetadataKeysValid, exchangePackageValid,
-  exchangeTextValid, exchangeTypesFor,
+  exchangeAssignmentActive, exchangeDirectionAllowed, exchangeMetadataKeysValid,
+  exchangePackageValid, exchangeTextValid, exchangeTypesFor,
 } from "@/features/exchange/contract";
 import type { TestScenario } from "../types";
 
@@ -8,7 +8,7 @@ export const exchangeLifecycleScenario: TestScenario = {
   id: "exchange-lifecycle",
   title: "Kontrollierter Fraktion-Büro-Austausch",
   description:
-    "Prüft Richtung, Paketarten, Feldgrenzen und die Metadaten-Sperrliste des Austauschdienstes. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
+    "Prüft Richtung, Paketarten, Feldgrenzen, die Metadaten-Sperrliste und das Zeitfenster der organisatorischen Fraktion-Büro-Zuordnung. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
   touches: [],
   features: ["exchange"],
   checks: [
@@ -16,6 +16,8 @@ export const exchangeLifecycleScenario: TestScenario = {
     "Fraktionsmitteilungen und Beschlusszusammenfassungen gehen nur von der Fraktion aus; Bürorückmeldungen nur vom Büro.",
     "Titel und Text sind begrenzt und dürfen keine Steuerzeichen außer Zeilenumbruch und Tabulator enthalten.",
     "Metadaten akzeptieren nur die kurze Fachliste, keine Kontaktdaten, Anhänge oder internen Büroobjekte.",
+    "Der Austausch verlangt nur eine im aktuellen Zeitfenster wirksame organisatorische Zuordnung, keine zusätzliche beidseitig bestätigte Beziehung.",
+    "Vor dem Zuordnungsbeginn und nach dem Zuordnungsende ist der Austausch gesperrt; eine erneute Zuordnung öffnet ein neues Zeitfenster.",
   ],
   limitations: [
     "Dieses Szenario prüft reine Vertragsregeln. Veröffentlichung, Fassungen, Widerruf, Audit, RLS und Outbox belegt nur der PGlite-Lauf.",
@@ -37,6 +39,41 @@ export const exchangeLifecycleScenario: TestScenario = {
           message: Object.values(checks).every(Boolean)
             ? "Richtung und Paketarten entsprechen der Freigabe."
             : "Richtung oder Paketart ist falsch.",
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "assignment-window", label: "Zeitfenster der Zuordnung", kind: "logic",
+      run: async () => {
+        const assignment = {
+          fraktion_tenant_id: "fraktion-f",
+          buero_tenant_id: "buero-a",
+          valid_from: "2026-12-01T00:00:00Z",
+          valid_until: "2026-12-31T00:00:00Z",
+        };
+        const later = { ...assignment, valid_from: "2027-01-01T00:00:00Z" };
+        const checks = {
+          active: exchangeAssignmentActive([assignment], "fraktion-f", "buero-a", "2026-12-10T10:00:00Z"),
+          swapped: exchangeAssignmentActive([assignment], "buero-a", "fraktion-f", "2026-12-10T10:00:00Z"),
+          beforeStart: !exchangeAssignmentActive([assignment], "fraktion-f", "buero-a", "2026-11-30T23:59:00Z"),
+          afterEnd: !exchangeAssignmentActive([assignment], "fraktion-f", "buero-a", "2026-12-31T00:00:00Z"),
+          openEnded: exchangeAssignmentActive(
+            [{ ...assignment, valid_until: null }], "fraktion-f", "buero-a", "2027-06-01T00:00:00Z",
+          ),
+          reassigned: exchangeAssignmentActive(
+            [assignment, later], "fraktion-f", "buero-a", "2027-01-05T00:00:00Z",
+          ),
+          unrelated: !exchangeAssignmentActive([assignment], "fraktion-f", "buero-b", "2026-12-10T10:00:00Z"),
+          distinctEndpoints: !exchangeAssignmentActive(
+            [{ ...assignment, buero_tenant_id: "fraktion-f" }], "fraktion-f", "fraktion-f", "2026-12-10T10:00:00Z",
+          ),
+        };
+        return {
+          ok: Object.values(checks).every(Boolean),
+          message: Object.values(checks).every(Boolean)
+            ? "Das Zeitfenster der Zuordnung greift."
+            : "Beginn, Ende oder erneute Zuordnung ist fehlerhaft.",
           details: checks,
         };
       },

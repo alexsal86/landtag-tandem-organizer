@@ -5,12 +5,12 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1265,
+    "migrationCount": 1270,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
   },
-  "machineCount": 69,
+  "machineCount": 70,
   "anomalies": [],
   "machines": [
     {
@@ -3103,13 +3103,15 @@
           "value": "entwurf",
           "sources": [
             "default:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
-            "insert:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "insert:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "insert:supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ]
         },
         {
           "value": "festgelegt",
           "sources": [
-            "write:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "write:supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "write:supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ]
         }
       ],
@@ -3123,7 +3125,8 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ],
           "guards": []
         },
@@ -3133,7 +3136,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql"
+            "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+            "supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql"
           ],
           "guards": []
         }
@@ -3175,14 +3179,22 @@
           "value": "delivered",
           "sources": [
             "check:supabase/migrations/20261204003100_fraktion_exchange.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
+          ]
+        },
+        {
+          "value": "published",
+          "sources": [
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         },
         {
           "value": "skipped",
           "sources": [
             "check:supabase/migrations/20261204003100_fraktion_exchange.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         }
       ],
@@ -3197,6 +3209,19 @@
           "param": null,
           "sources": [
             "supabase/migrations/20261204003100_fraktion_exchange.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": [
+            "delivered",
+            "published"
+          ],
+          "to": "skipped",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ],
           "guards": []
         }
@@ -3218,7 +3243,8 @@
           "kind": "unerreichbar",
           "severity": "warn",
           "states": [
-            "delivered"
+            "delivered",
+            "published"
           ],
           "message": "Zustände ohne belegten Eingang: weder Startzustand noch Ziel eines Übergangs."
         },
@@ -3300,6 +3326,89 @@
           "severity": "info",
           "states": [
             "revoked"
+          ],
+          "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
+        }
+      ]
+    },
+    {
+      "id": "fraktion_fachvermerke.status",
+      "table": "fraktion_fachvermerke",
+      "column": "status",
+      "enumType": null,
+      "states": [
+        {
+          "value": "archiviert",
+          "sources": [
+            "write:supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
+          ]
+        },
+        {
+          "value": "entwurf",
+          "sources": [
+            "default:supabase/migrations/20261204009200_fraktion_fachvermerke.sql",
+            "write:supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
+          ]
+        }
+      ],
+      "initialStates": [
+        "entwurf"
+      ],
+      "transitions": [
+        {
+          "from": null,
+          "to": "archiviert",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "entwurf",
+          "kind": "initial",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
+          ],
+          "guards": []
+        },
+        {
+          "from": null,
+          "to": "entwurf",
+          "kind": "write",
+          "param": null,
+          "sources": [
+            "supabase/migrations/20261204009200_fraktion_fachvermerke.sql"
+          ],
+          "guards": []
+        }
+      ],
+      "guards": [],
+      "reconciliation": null,
+      "limitations": [
+        "Keine Enum- oder CHECK-Beschränkung belegt; die Zustandswerte stammen nur aus Schreibvorgängen und Triggern.",
+        "Kein Trigger im Migrationsbestand gefunden; Übergänge sind nicht durch Trigger abgesichert.",
+        "Übergänge ohne belegten Ausgangszustand sind mit \"from\": null gekennzeichnet."
+      ],
+      "findings": [
+        {
+          "kind": "sackgasse",
+          "severity": "info",
+          "states": [
+            "archiviert",
+            "entwurf"
+          ],
+          "message": "Zustände mit Eingang, aber ohne belegten ausgehenden Übergang (möglicher Endzustand)."
+        },
+        {
+          "kind": "unbelegter-start",
+          "severity": "info",
+          "states": [
+            "archiviert",
+            "entwurf"
           ],
           "message": "Schreibvorgänge ohne belegten Ausgangszustand; die Kante bleibt gerichtet, aber ohne Quelle."
         }
@@ -6274,7 +6383,8 @@
             "write:supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql",
             "write:supabase/legacy/migrations/20261129190000_push_targets_device_signout.sql",
             "write:supabase/legacy/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         },
         {
@@ -6291,7 +6401,8 @@
             "write:supabase/legacy/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "write:supabase/legacy/migrations/20261128301000_notification_delivery_claim_token.sql",
             "write:supabase/legacy/migrations/20261128305100_notification_privacy_mode.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         },
         {
@@ -6320,7 +6431,8 @@
             "write:supabase/legacy/migrations/20261128304800_notification_finish_token_required.sql",
             "write:supabase/legacy/migrations/20261129190000_push_targets_device_signout.sql",
             "write:supabase/legacy/migrations/20261130075008_0dcc1126-8f73-4c95-b4ad-de9529132e99.sql",
-            "write:supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "write:supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "write:supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ]
         }
       ],
@@ -6466,7 +6578,8 @@
             "supabase/legacy/migrations/20261128235229_e81011af-b2df-46b2-aedf-73a40bd1ffe4.sql",
             "supabase/legacy/migrations/20261128300000_notification_delivery_permission_recheck.sql",
             "supabase/legacy/migrations/20261128301000_notification_delivery_claim_token.sql",
-            "supabase/migrations/20261204003100_fraktion_exchange.sql"
+            "supabase/migrations/20261204003100_fraktion_exchange.sql",
+            "supabase/migrations/20261204009300_fraktion_exchange_organization.sql"
           ],
           "guards": []
         },

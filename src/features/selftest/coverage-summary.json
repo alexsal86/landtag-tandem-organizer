@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 419,
-    "scenario": 160,
+    "total": 431,
+    "scenario": 172,
     "deferred": 117,
     "excluded": 142,
     "missing": 0,
@@ -1548,6 +1548,10 @@
         "fraktion_arbeitskreis_themen",
         "fraktion_arbeitskreis_mitglieder",
         "fraktion_arbeitskreis_sprecher",
+        "fraktion_arbeitskreis_verknuepfungen",
+        "fraktion_arbeitskreis_zustaendigkeiten",
+        "fraktion_arbeitskreis_fristen",
+        "fraktion_arbeitskreis_wiedervorlagen",
         "fraktion_arbeitskreis_audit"
       ],
       "features": [
@@ -1563,6 +1567,8 @@
       "touches": [
         "fraktion_berater_vorgaenge",
         "fraktion_berater_entwuerfe",
+        "fraktion_berater_runden",
+        "fraktion_berater_veroeffentlichungen",
         "fraktion_berater_audit"
       ],
       "features": [
@@ -1570,6 +1576,38 @@
         "permissions",
         "decisions",
         "exchange"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
+      "id": "fraktion-fachvermerke",
+      "title": "Strukturierte Fachvermerke der Fraktion",
+      "touches": [
+        "fraktion_fachvermerke",
+        "fraktion_fachvermerk_versionen",
+        "fraktion_fachvermerk_quellen",
+        "fraktion_fachvermerk_pruefungen",
+        "fraktion_fachvermerk_freigaben",
+        "fraktion_fachvermerk_uebernahmen"
+      ],
+      "features": [
+        "fraktion",
+        "permissions"
+      ],
+      "writes": [],
+      "registered": true
+    },
+    {
+      "id": "fraktion-startseite",
+      "title": "Rollenabhängige operative Fraktionsstartseite",
+      "touches": [
+        "task_decisions",
+        "fraktion_arbeitskreise",
+        "task_decision_participants"
+      ],
+      "features": [
+        "fraktion"
       ],
       "writes": [],
       "registered": true
@@ -4504,6 +4542,14 @@
       "exception": null
     },
     {
+      "table": "fraktion_arbeitskreis_fristen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
       "table": "fraktion_arbeitskreis_mitglieder",
       "status": "scenario",
       "scenarios": [
@@ -4528,10 +4574,35 @@
       "exception": null
     },
     {
-      "table": "fraktion_arbeitskreise",
+      "table": "fraktion_arbeitskreis_verknuepfungen",
       "status": "scenario",
       "scenarios": [
         "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreis_wiedervorlagen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreis_zustaendigkeiten",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_arbeitskreise",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-arbeitskreise",
+        "fraktion-startseite"
       ],
       "exception": null
     },
@@ -4545,6 +4616,22 @@
     },
     {
       "table": "fraktion_berater_entwuerfe",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-berater-werkbank"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_berater_runden",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-berater-werkbank"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_berater_veroeffentlichungen",
       "status": "scenario",
       "scenarios": [
         "fraktion-berater-werkbank"
@@ -4593,6 +4680,54 @@
         "kind": "deferred",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "fraktion_fachvermerk_freigaben",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_fachvermerk_pruefungen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_fachvermerk_quellen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_fachvermerk_uebernahmen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_fachvermerk_versionen",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_fachvermerke",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "exception": null
     },
     {
       "table": "funding_participants",
@@ -6087,6 +6222,7 @@
       "scenarios": [
         "case-item-lifecycle",
         "decision-lifecycle",
+        "fraktion-startseite",
         "quick-note-lifecycle",
         "task-lifecycle"
       ],
@@ -6133,6 +6269,7 @@
       "scenarios": [
         "case-item-lifecycle",
         "decision-lifecycle",
+        "fraktion-startseite",
         "jour-fixe-platform-integration",
         "quick-note-lifecycle",
         "task-lifecycle"

@@ -416,7 +416,7 @@ export function useLawFullTextSearch(
         .rpc("legal_fulltext_search", {
           p_query: effectiveQuery,
           p_limit: pageSize,
-          p_cursor: pageParam ?? null,
+          p_cursor: pageParam ?? undefined,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);

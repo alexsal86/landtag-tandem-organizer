@@ -113,7 +113,7 @@ export function usePersonalDecisionContexts() {
   useEffect(() => {
     if (!user?.id || !isOnline) return;
     const channel = supabase
-      .channel(`personal-decision-contexts-${user.id}`)
+      .channel(`personal-decision-contexts-${user.id}-${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "user_tenant_memberships", filter: `user_id=eq.${user.id}` },

@@ -48,6 +48,8 @@ import { testDataLifecycleScenario } from './scenarios/test-data-lifecycle';
 import { exchangeLifecycleScenario } from './scenarios/exchange-lifecycle';
 import { fraktionArbeitskreiseScenario } from './scenarios/fraktion-arbeitskreise';
 import { fraktionBeraterWerkbankScenario } from './scenarios/fraktion-berater-werkbank';
+import { fraktionFachvermerkeScenario } from './scenarios/fraktion-fachvermerke';
+import { fraktionStartseiteScenario } from './scenarios/fraktion-startseite';
 
 export const SELFTEST_SCENARIOS: TestScenario[] = [
   onboardingHrScenario,
@@ -99,4 +101,6 @@ export const SELFTEST_SCENARIOS: TestScenario[] = [
   exchangeLifecycleScenario,
   fraktionArbeitskreiseScenario,
   fraktionBeraterWerkbankScenario,
+  fraktionFachvermerkeScenario,
+  fraktionStartseiteScenario,
 ];

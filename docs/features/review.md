@@ -300,7 +300,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `cases.legacy-routes` — Legacy-Vorgangsrouten (veraltet)
 - `election.history.audit` — Wahlhistorien-Audit (entfernt)
 
-## Funktionen mit Einschränkungen oder offenen Punkten (184)
+## Funktionen mit Einschränkungen oder offenen Punkten (186)
 
 ### `mywork.dashboard`
 
@@ -361,6 +361,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
+- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
 - Wachstum: Die Liste lädt 50er-Seiten über list_quick_notes_page und einen Keyset-Cursor; list_quick_notes bleibt ohne Limit für Einzelnotiz-Aufrufe. Filterzähler kommen aus count_quick_notes, Filter und Suche wirken aber weiterhin nur auf die geladenen Seiten. Stufen 0, 1.5 und 3 stehen in docs/quick-notes/scaling.md noch aus.
 
 ### `quicknotes.retention`
@@ -523,7 +524,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der PGlite-Lauf belegt die Datenbankregeln, aber nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
 - Die Oberfläche wurde noch nicht mit zwei echten Mandanten und einer echten Outbox durchgeklickt.
-- Die Empfängerfreigabe stützt sich auf eine beidseitig bestätigte tenant_collaborations-Zeile; die organisatorische Fraktion-Büro-Verknüpfung allein genügt nicht.
+- Der Modullauf prüft Aktionen, Seeds und die Einbindung im Fraktionsarbeitsplatz; er führt die Module nicht mit echten Mandantendaten im Browser aus.
+- Die aktive organisatorische Zuordnung fraktion_buero_links ist die einzige Beziehungsquelle; eine zusätzliche beidseitig bestätigte tenant_collaborations-Zeile ist nicht erforderlich.
+- Zuordnungsbeginn, Zuordnungsende, Deaktivierung und erneute Zuordnung werden live geprüft; das Ende sperrt ausstehende Zustellungen.
+- Die Zuordnung erzeugt keine Mitgliedschaft, kein Stimmrecht und keinen Zugriff auf interne Mandantendaten; alle lokalen Rollen-, Aktions- und Request-Kontextprüfungen bleiben.
+- Bürorückmeldungen bleiben freiwillig und werden weiterhin nur mit office.exchange.respond und ausdrücklicher Antwortbeziehung veröffentlicht.
 - Der Widerruf löscht keine bereits wahrgenommenen Inhalte und keine Auditzeilen.
 
 ### `automation.routine-packages`
@@ -723,19 +728,48 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
 - Die eingebundenen Ansichten für Aufgaben, Gesetzgebung und Wissen wurden nicht mit echten Fraktionsdaten im Browser durchgeklickt.
+- PARLIS-Vorgänge und Gesetzesvorhaben sind zentrale Bestände; der Arbeitskreis speichert nur den Verweis, keine Kopie.
+- Die Aufgaben-Stafette wird über die bestehenden Aufgabenfelder gelesen; der Arbeitskreis legt keine zweite Aufgabenlogik an.
 - Arbeitskreise sind eigene Fraktionsstrukturen und erzeugen keine zusätzlichen Mandanten oder Bürorechte.
 - Themenzuordnungen sind arbeitskreisintern; sie verknüpfen keine Bürothemen und leiten daraus keine Lesezugriffe ab.
+- Eine Verknüpfung ist nur zulässig, wenn die handelnde Person das Ziel bereits lesen darf; die Übersicht filtert nicht mehr lesbare Ziele erneut.
+- Persönliche Wiedervorlagen werden ausschließlich der eigenen Person geliefert; Fristen gehören dem Arbeitskreis.
 - Jede schreibende Aktion prüft aktive Fraktionsmitgliedschaft, explizite action_permissions-Regel und den x-tenant-id-Kontext.
+
+### `fraktion.startseite`
+
+- Die Startseite löst keine Schreibaktionen aus; Antworten, Fristen und Wiedervorlagen werden in den verlinkten Arbeitsbereichen bearbeitet.
+- Sie wurde nicht mit echten Mandantendaten im Browser geprüft.
+- Beschlüsse und Mitzeichnungen werden über das bestehende Beschlussregister geladen; die Startseite dupliziert keine Entscheidungslogik.
+- Rollenlayout und Reichweite (alle/eigene) liegen als reine Regeln in startseiteModel.ts und sind durch das Szenario fraktion-startseite abgedeckt.
+- Keine zweite Dashboard-Engine: die Startseite verwendet get_decision_page, get_fraktion_decision_versions, fraktion_berater_overview und fraktion_arbeitskreis_overview.
+- Keine Überwachung interner Büroaktivitäten: es werden ausschließlich Fraktionsvorgänge, Beschlüsse und Arbeitskreisbezüge ausgewertet.
+- Persönliche Wiedervorlagen bleiben personenbezogen; die Fraktion sieht sie nicht als Teamliste.
+
+### `fraktion.fachvermerke`
+
+- Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die Oberfläche für Fraktion und Büro wurde nicht mit echten Mandantendaten im Browser durchgeklickt.
+- Die Übernahme dokumentiert die Herkunft als Datensatz; sie fügt keinen Zitatblock in den Zielinhalt ein.
+- Normkommentare verweisen auf Rechtsvorschrift und Norm; die Textpflege der Normen bleibt im bestehenden Rechtsbestand.
+- Fachvermerke sind keine zweite Wissensablage: Quellen verweisen auf bestehende Normen, Dossiers, Wissen, Entscheidungen und Aufgaben.
+- Fassungen sind unveränderlich; jede Korrektur erzeugt eine neue Fassung und setzt die Freigabe zurück.
+- Die eigene Fassung kann nicht selbst geprüft werden; Freigaben sind an Fassung und Empfängerbüro gebunden und widerrufbar.
+- Eine Übernahme ist nur aus einer aktiven Freigabe möglich und speichert die Herkunft als unveränderlichen Snapshot.
+- Es gibt keinen direkten Tabellenzugriff; alle Lese- und Schreibpfade prüfen Fraktions- oder Büromitgliedschaft, action_permissions und den x-tenant-id-Kontext.
 
 ### `fraktion.berater-werkbank`
 
 - Der PGlite-Test belegt die Datenbank- und Vertragsregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.
+- Die echte Zustellung an mehrere Büros über den Austauschdienst wurde im PGlite-Test durch den vorhandenen Vertragspunkt ersetzt; ein echter Zwei-Mandanten-Versand steht aus.
 - Die eingebettete Gesetzes-, Dossier- und Entscheidungsansicht wurde nicht mit echten Fraktionsdaten im Browser durchgeklickt.
-- Die produktive Fraktionsfreigabe bleibt gesperrt; die Abnahme mit zwei echten Mandanten steht aus.
+- Die produktive Fraktionsfreigabe bleibt gesperrt.
 - Positionen, Talking Points, Norm-Notizen, Markierungen, Fachvermerke, Suche und Entscheidungsergebnisse werden wiederverwendet und nicht in der Werkbank dupliziert.
-- Nur eine festgestellte, unveränderliche Fassung wird an das Fraktionsverfahren übergeben; die Verknüpfung prüft die exakte Übereinstimmung.
-- Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext.
-- Die Veröffentlichung ist erst nach der Beschlussfassung möglich und nutzt ausschließlich den bestehenden Austauschdienst.
+- Jede Runde ist unveränderlich an Fassungs-ID, Version und Inhalt gebunden; die Verknüpfung prüft die exakte Übereinstimmung mit der privaten Verfahrensfassung.
+- Fachliche Freigaben sind administrativ, Mitzeichnung und Beschluss politisch; ein politischer Beschluss setzt eine angenommene fachliche Freigabe derselben Fassung voraus.
+- Eine laufende Runde sperrt den Arbeitsstand; eine abgelehnte Runde eröffnet die Überarbeitung mit neuer Fassung und neuer Runde, ein angenommener politischer Beschluss schließt den Vorgang.
+- Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext, und der Veröffentlichungstext wird nie automatisch aus dem Entwurf übernommen.
+- Veröffentlicht wird nur das festgestellte Ergebnis der letzten politischen Runde, an bis zu 20 ausdrücklich ausgewählte Büros, über den bestehenden Austauschdienst.
 
 ### `redaktion.planner`
 

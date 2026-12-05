@@ -1692,6 +1692,7 @@ Jede Entscheidungs-RPC, jede Abfrage, jeder Cache-Key und jeder Realtime-Kanal i
 - src/hooks/useDashboardRealtime.ts
 - src/features/decisions/useDeputyDashboardDecisions.ts
 - src/features/decisions/usePersonalDecisionContexts.ts
+- src/features/decisions/usePersonalDecisionContexts.test.tsx
 - src/features/decisions/DecisionContextBadges.tsx
 - src/components/my-work/useTodayPriorityDecisions.ts
 - src/components/task-decisions/hooks/useDecisionOverviewData.ts

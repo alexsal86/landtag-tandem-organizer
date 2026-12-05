@@ -1201,6 +1201,10 @@
               "label": "Notizen: Metadaten offline vormerken, Status sauber trennen"
             },
             {
+              "id": "offline-conflict-repair",
+              "label": "Notizen: Metadatenkonflikte bleiben wiederholbar, verwaiste Nachfolger werden frei"
+            },
+            {
               "id": "quick-note-retention",
               "label": "Notizen: Aufbewahrung und Längen sind begrenzt"
             },
@@ -1295,6 +1299,10 @@
             {
               "id": "create",
               "label": "Notiz mit Priorität, Farbe und Schlagworten anlegen"
+            },
+            {
+              "id": "tenant-boundary",
+              "label": "Mandantengrenze: keine fremde Zeile, keine fremde Notiz"
             },
             {
               "id": "single-write-path",
@@ -1553,28 +1561,38 @@
       ],
       "scenarios": [
         "fraktion-arbeitskreise",
-        "fraktion-berater-werkbank"
+        "fraktion-berater-werkbank",
+        "fraktion-fachvermerke",
+        "fraktion-startseite"
       ],
       "tables": [
         "fraktion_arbeitskreise",
-        "fraktion_berater_vorgaenge"
+        "fraktion_berater_vorgaenge",
+        "fraktion_fachvermerke",
+        "task_decisions"
       ],
       "workflows": [
         {
           "scenario": "fraktion-arbeitskreise",
           "title": "Arbeitskreise der Fraktion",
-          "description": "Prüft die Rollenobergrenzen, den genau einen Vorsitz und die getrennten Zuständigkeiten für Mitglieder, Themen und fachpolitische Sprecher. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-arbeitskreise.mjs in PGlite.",
+          "description": "Prüft die Rollenobergrenzen, den genau einen Vorsitz, die getrennten Zuständigkeiten für Mitglieder, Themen und fachpolitische Sprecher sowie die fachlichen Verknüpfungen, Zuständigkeiten, parlamentarischen Fristen und persönlichen Wiedervorlagen. Die Datenbank-, Kontext-, Sichtbarkeits- und Sperrregeln prüft scripts/test-fraktion-arbeitskreise.mjs in PGlite.",
           "checks": [
-            "Alle vier Fraktionsrollen dürfen Arbeitskreise lesen; nur Geschäftsführung und parlamentarische Beratung dürfen sie verwalten.",
+            "Alle vier Fraktionsrollen dürfen Arbeitskreise und parlamentarische Fristen lesen und pflegen; Verknüpfungen, Zuständigkeiten, Mitglieder und Themen verwalten nur Geschäftsführung und parlamentarische Beratung.",
             "Ein Arbeitskreis hat höchstens einen Vorsitz.",
             "Fachpolitische Sprecher und Themenzuordnungen sind getrennte Zuständigkeiten.",
-            "Mitgliedschaften und Themen erzeugen keine Rechte an Entscheidungen, Aufgaben, Gesetzgebung oder Wissen."
+            "Verknüpfungen zeigen nur Ziele, die die handelnde Person bereits lesen darf; eine Zuordnung verleiht keine Zugriffsrechte.",
+            "Persönliche Wiedervorlagen gehören genau einer Person und erscheinen bei niemandem sonst.",
+            "Mitgliedschaften, Themen, Verknüpfungen und Zuständigkeiten erzeugen keine Rechte an Entscheidungen, Aufgaben, Gesetzgebung oder Wissen."
           ],
           "tables": [
             "fraktion_arbeitskreise",
             "fraktion_arbeitskreis_themen",
             "fraktion_arbeitskreis_mitglieder",
             "fraktion_arbeitskreis_sprecher",
+            "fraktion_arbeitskreis_verknuepfungen",
+            "fraktion_arbeitskreis_zustaendigkeiten",
+            "fraktion_arbeitskreis_fristen",
+            "fraktion_arbeitskreis_wiedervorlagen",
             "fraktion_arbeitskreis_audit"
           ],
           "features": [
@@ -1584,24 +1602,32 @@
             {
               "id": "role-boundaries",
               "label": "Rollen und Zuständigkeiten"
+            },
+            {
+              "id": "visibility-rules",
+              "label": "Sichtbarkeit von Verknüpfungen und Wiedervorlagen"
             }
           ]
         },
         {
           "scenario": "fraktion-berater-werkbank",
           "title": "Parlamentarische Berater-Werkbank",
-          "description": "Prüft den durchgängigen internen Vorgang: Analysebezug, festgestellte Antragsfassung, Bindung an die bestehende Entscheidungsengine und Veröffentlichung nur über den Austauschdienst. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-berater-werkbank.mjs in PGlite.",
+          "description": "Prüft das parlamentarische Vorgangsmanagement: mehrere Runden innerhalb eines Vorgangs, Bindung jeder Entscheidung an ihre festgestellte Fassung, administrative Freigaben gegenüber politischen Beschlüssen, Überarbeitung nach Ablehnung sowie die Veröffentlichung des festgestellten Ergebnisses an mehrere Empfänger über den Austauschdienst. Die Datenbank-, Kontext- und Sperrregeln prüft scripts/test-fraktion-berater-werkbank.mjs in PGlite.",
           "checks": [
-            "Alle Fraktionsrollen dürfen die Werkbank lesen; nur Geschäftsführung und parlamentarische Beratung führen den internen Arbeitsstand.",
+            "Alle Fraktionsrollen dürfen die Werkbank lesen; nur Geschäftsführung und parlamentarische Beratung führen den internen Arbeitsstand und die Runden.",
             "Ein Vorgang ist an ein Dossier derselben Fraktion und optional an einen zentralen Rechtsakt gebunden.",
-            "Nur eine festgestellte, unveränderliche Fassung kann an ein Fraktionsverfahren übergeben werden.",
-            "Der Verfahrensstart nutzt die bestehende Entscheidungsengine; die Werkbank berechnet keine Stimmen oder Ergebnisse.",
-            "Veröffentlicht wird ausschließlich eine Beschlusszusammenfassung über den Austauschdienst, und erst nach der Beschlussfassung.",
-            "Der veröffentlichte Pakettext ist nicht Teil der internen Werkbankprojektion."
+            "Nur eine festgestellte, unveränderliche Fassung eröffnet eine Runde; jede Runde bleibt dauerhaft an Fassung, Version und Inhalt gebunden.",
+            "Mehrere Runden sind nacheinander möglich; eine laufende Runde sperrt den Arbeitsstand, eine abgelehnte Runde eröffnet die Überarbeitung.",
+            "Fachliche Freigaben sind administrativ; Mitzeichnung und Beschluss sind politisch. Ein politischer Beschluss setzt eine angenommene fachliche Freigabe derselben Fassung voraus.",
+            "Die bestehende Entscheidungsengine bleibt allein maßgeblich; die Werkbank übernimmt deren festgestelltes Ergebnis in die Runde.",
+            "Veröffentlicht wird nur das festgestellte Ergebnis der letzten politischen Runde, an ausdrücklich ausgewählte Empfänger, mit ausdrücklich bestätigtem Text.",
+            "Interne Entwürfe werden nie automatisch zum Veröffentlichungstext; die Werkbankprojektion enthält keinen Pakettext."
           ],
           "tables": [
             "fraktion_berater_vorgaenge",
             "fraktion_berater_entwuerfe",
+            "fraktion_berater_runden",
+            "fraktion_berater_veroeffentlichungen",
             "fraktion_berater_audit"
           ],
           "features": [
@@ -1610,7 +1636,79 @@
           "steps": [
             {
               "id": "workbench-boundaries",
-              "label": "Werkbankgrenzen"
+              "label": "Werkbank- und Rundengrenzen"
+            }
+          ]
+        },
+        {
+          "scenario": "fraktion-fachvermerke",
+          "title": "Strukturierte Fachvermerke der Fraktion",
+          "description": "Prüft die sechs Arten, die Fassungs- und Prüfungsbindung, die Trennung von Autor und prüfender Person, die ausdrückliche Empfängerfreigabe und die Herkunftssicherung bei der Übernahme in Brief, Rede und redaktionellen Inhalt. Die Datenbank-, Sichtbarkeits- und Sperrregeln prüft scripts/test-fraktion-fachvermerke.mjs in PGlite.",
+          "checks": [
+            "Ein Fachvermerk hat genau eine der sechs Arten; ein Normkommentar braucht Rechtsvorschrift und Norm.",
+            "Jede Änderung erzeugt eine unveränderliche Fassung; eine neue Fassung setzt die Freigabe zurück.",
+            "Wer eine Fassung erstellt hat, kann sie nicht selbst fachlich freigeben.",
+            "Nur Argumentationsbausteine und freigegebene Veröffentlichungen werden an verknüpfte Büros freigegeben; der Widerruf ist endgültig.",
+            "Eine Übernahme ist nur aus einer aktiven Freigabe der neuesten Fassung möglich und speichert Fraktion, Vermerk, Fassung, Autor und Quellen als Herkunft.",
+            "Fachvermerke führen keinen zweiten Wissensbestand: Quellen verweisen auf Normen, Dossiers, Wissen, Entscheidungen und Aufgaben."
+          ],
+          "tables": [
+            "fraktion_fachvermerke",
+            "fraktion_fachvermerk_versionen",
+            "fraktion_fachvermerk_quellen",
+            "fraktion_fachvermerk_pruefungen",
+            "fraktion_fachvermerk_freigaben",
+            "fraktion_fachvermerk_uebernahmen"
+          ],
+          "features": [
+            "fraktion.fachvermerke"
+          ],
+          "steps": [
+            {
+              "id": "art-und-pruefung",
+              "label": "Arten, Fassungsbindung und Prüfungstrennung"
+            },
+            {
+              "id": "freigabe-und-herkunft",
+              "label": "Empfängerfreigabe und Herkunft"
+            }
+          ]
+        },
+        {
+          "scenario": "fraktion-startseite",
+          "title": "Rollenabhängige operative Fraktionsstartseite",
+          "description": "Prüft die Rollenlayouts, die Auswahl offener Mitzeichnungen und Beschlüsse aus dem Beschlussregister, die Fristen- und Zuständigkeitsgrenzen der Arbeitskreise, die persönlichen Wiedervorlagen und die Folgeaufgaben. Die Startseite liest ausschließlich vorhandene Quellen und wertet keine internen Büroaktivitäten aus.",
+          "checks": [
+            "Geschäftsführung, Beratung, Verwaltung und Mitglied erhalten unterschiedliche, stabile Reihenfolgen.",
+            "Offene Mitzeichnungen sind eigene, unbeantwortete, laufende Verfahren mit nicht abgelaufener Frist.",
+            "Fristen, Zuständigkeiten und Wiedervorlagen respektieren den Rollen- und Personenbezug; Erledigtes entfällt.",
+            "Folgeaufgaben stammen aus entschiedenen Beschlüssen des Registers, nicht aus einer zweiten Liste.",
+            "Die Startseite kennt keinen Bereich für interne Büroaktivitäten."
+          ],
+          "tables": [
+            "task_decisions",
+            "fraktion_arbeitskreise",
+            "task_decision_participants"
+          ],
+          "features": [
+            "fraktion.startseite"
+          ],
+          "steps": [
+            {
+              "id": "rollenlayout",
+              "label": "Rollenlayouts"
+            },
+            {
+              "id": "registerauswahl",
+              "label": "Mitzeichnungen, Beschlüsse und Folgeaufgaben"
+            },
+            {
+              "id": "arbeitskreise-und-wiedervorlagen",
+              "label": "Fristen, Zuständigkeiten und Wiedervorlagen"
+            },
+            {
+              "id": "kennzahlen",
+              "label": "Kennzahlen ohne zweite Engine"
             }
           ]
         }
@@ -2161,12 +2259,14 @@
         {
           "scenario": "exchange-lifecycle",
           "title": "Kontrollierter Fraktion-Büro-Austausch",
-          "description": "Prüft Richtung, Paketarten, Feldgrenzen und die Metadaten-Sperrliste des Austauschdienstes. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
+          "description": "Prüft Richtung, Paketarten, Feldgrenzen, die Metadaten-Sperrliste und das Zeitfenster der organisatorischen Fraktion-Büro-Zuordnung. Die Datenbank-, RLS-, Realtime- und Outbox-Regeln prüft scripts/test-fraktion-exchange.mjs in PGlite.",
           "checks": [
             "Nur Fraktion→Büro und Büro→Fraktion sind zulässig; Büro→Büro wird abgewiesen.",
             "Fraktionsmitteilungen und Beschlusszusammenfassungen gehen nur von der Fraktion aus; Bürorückmeldungen nur vom Büro.",
             "Titel und Text sind begrenzt und dürfen keine Steuerzeichen außer Zeilenumbruch und Tabulator enthalten.",
-            "Metadaten akzeptieren nur die kurze Fachliste, keine Kontaktdaten, Anhänge oder internen Büroobjekte."
+            "Metadaten akzeptieren nur die kurze Fachliste, keine Kontaktdaten, Anhänge oder internen Büroobjekte.",
+            "Der Austausch verlangt nur eine im aktuellen Zeitfenster wirksame organisatorische Zuordnung, keine zusätzliche beidseitig bestätigte Beziehung.",
+            "Vor dem Zuordnungsbeginn und nach dem Zuordnungsende ist der Austausch gesperrt; eine erneute Zuordnung öffnet ein neues Zeitfenster."
           ],
           "tables": [],
           "features": [
@@ -2176,6 +2276,10 @@
             {
               "id": "direction-and-types",
               "label": "Richtung und Paketarten"
+            },
+            {
+              "id": "assignment-window",
+              "label": "Zeitfenster der Zuordnung"
             },
             {
               "id": "fields",

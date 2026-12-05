@@ -24,6 +24,33 @@ export type NoteWrite = {
   error?: string;
 };
 
+/**
+ * Kanonische Sicht auf die Outbox: Ein Nachfolger ohne vorhandenen Vorgänger
+ * wartet nie mehr auf dessen Bestätigung (Altbestand und abgebrochene Ketten).
+ * Metadatenkonflikte aus früheren Versionen sind keine Textkonflikte und werden
+ * als wiederholbarer Fehler geführt.
+ */
+export function normalizeNoteWrites(writes: NoteWrite[]): NoteWrite[] {
+  const ids = new Set(writes.map(write => write.id));
+  return writes.map(write => {
+    let next = write;
+    if (next.dependsOn && !ids.has(next.dependsOn)) next = { ...next, dependsOn: undefined };
+    if (next.kind === "patch" && next.status === "conflict") next = { ...next, status: "error" };
+    return next;
+  });
+}
+
+/**
+ * Gibt die direkten Nachfolger eines verworfenen Vorgangs frei. Sie übernehmen
+ * dessen Basisrevision, weil sie auf demselben Serverstand aufbauen; nur eine
+ * erfolgreiche Bestätigung (`completeWrite`) darf sie auf eine neuere heben.
+ */
+export function releasedSuccessors(writes: NoteWrite[], discarded: NoteWrite): NoteWrite[] {
+  return writes
+    .filter(write => write.dependsOn === discarded.id)
+    .map(write => ({ ...write, dependsOn: undefined, baseRevision: discarded.baseRevision ?? write.baseRevision }));
+}
+
 let database: Promise<IDBDatabase> | undefined;
 function openDatabase() {
   if (!database) {
@@ -117,7 +144,7 @@ export const noteStorage = {
     await transaction("snapshots", "readwrite", store => store.delete(scope));
   },
   async writes(scope: string): Promise<NoteWrite[]> {
-    const writes = await transaction<NoteWrite[]>("outbox", "readonly", store => store.index("scope").getAll(scope));
+    const writes = normalizeNoteWrites(await transaction<NoteWrite[]>("outbox", "readonly", store => store.index("scope").getAll(scope)));
     const ordered: NoteWrite[] = [];
     const seen = new Set<string>();
     const byId = new Map(writes.map(write => [write.id, write]));
@@ -153,6 +180,24 @@ export const noteStorage = {
     });
   },
   async deleteWrite(id: string) {
-    await transaction("outbox", "readwrite", store => store.delete(id));
+    // Verwerfen darf keine Nachfolger dauerhaft blockieren: Sie werden im selben
+    // Vorgang freigegeben, damit sie beim nächsten Abgleich übertragen werden.
+    const db = await openDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("outbox", "readwrite");
+      const store = tx.objectStore("outbox");
+      const request = store.get(id);
+      request.onsuccess = () => {
+        const discarded = request.result as NoteWrite | undefined;
+        store.delete(id);
+        if (!discarded) return;
+        const siblings = store.index("scope").getAll(discarded.scope);
+        siblings.onsuccess = () => {
+          for (const successor of releasedSuccessors(siblings.result as NoteWrite[], discarded)) store.put(successor);
+        };
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("Lokales Speichern abgebrochen"));
+    });
   },
 };

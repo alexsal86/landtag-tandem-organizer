@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 237 Funktionen
+### `abgeordneter` — 238 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -97,6 +97,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -246,7 +247,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `bueroleitung` — 282 Funktionen
+### `bueroleitung` — 283 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -351,6 +352,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -531,7 +533,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.law-annotations` — Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext
 - `knowledge.legal-watchlist` — Beobachtungsliste für Gesetzesakten und kuratierte Themen
 
-### `mitarbeiter` — 243 Funktionen
+### `mitarbeiter` — 244 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.office-preparation-list` — Vorbereitungsliste der nächsten sieben Tage
@@ -623,6 +625,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.token-security` — Antwortlinks absichern
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
 - `redaktion.assets-campaigns` — Social-Assets und Kampagnen
@@ -1000,40 +1003,48 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `knowledge.legal-corpus` — Zentraler Bestand öffentlicher Rechtsvorschriften
 - `knowledge.legal-import` — Quellunabhängiger Import strukturierter Gesetzesfassungen
 
-### `fraktionsgeschaeftsfuehrer` — 6 Funktionen
+### `fraktionsgeschaeftsfuehrer` — 8 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `parlamentarischer_berater` — 7 Funktionen
+### `parlamentarischer_berater` — 9 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 - `knowledge.law-faction-notes` — Fraktionsweiter Fachvermerk an Normen
 
-### `fraktionsverwaltung` — 6 Funktionen
+### `fraktionsverwaltung` — 8 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
-### `fraktionsmitglied` — 6 Funktionen
+### `fraktionsmitglied` — 8 Funktionen
 
 - `exchange.workspace` — Kontrollierter Austauschdienst
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten
+- `fraktion.startseite` — Rollenabhängige operative Fraktionsstartseite
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank
 - `admin.fraktion-roles` — Mandantengebundene Fraktionsrollen
 
@@ -1238,6 +1249,8 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `facts.manage` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `fraktion.arbeitskreise` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `fraktion.berater-werkbank` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
+| `fraktion.fachvermerke` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `fraktion.startseite` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
 | `hr.offboarding` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `hr.onboarding` | `bueroleitung`, `admin`, `mitarbeiter` |
 | `hr.templates` | `admin`, `bueroleitung` |

@@ -9,7 +9,7 @@
       "id": "fraktion.arbeitskreise",
       "subarea": "Arbeitskreise",
       "name": "Arbeitskreise und parlamentarische Zuständigkeiten",
-      "description": "Verwaltet Arbeitskreise mit Mitgliedschaften, genau einem Vorsitz, fachpolitischen Sprechern je Thema, parlamentarischen Beratern und Themenzuordnungen. Der Fraktionsarbeitsplatz bindet die bestehenden Ansichten für Entscheidungen, Aufgaben, Gesetzgebung und Wissen nur über ausdrücklich konfigurierte Fraktionsaktionen ein.",
+      "description": "Verwaltet Arbeitskreise mit Mitgliedschaften, genau einem Vorsitz, fachpolitischen Sprechern je Thema, parlamentarischen Beratern und Themenzuordnungen. Jeder Arbeitskreis verweist auf vorhandene Fachobjekte: Gesetzesvorhaben, PARLIS-Vorgänge, Dossiers, Beratungsvorgänge, Fachvermerke, Entscheidungen und Aufgaben. Zuständigkeiten, parlamentarische Fristen und persönliche Wiedervorlagen ergänzen die Übersicht. Eine Zuordnung verleiht niemals Zugriff: sichtbar bleiben nur Ziele, die die handelnde Person bereits lesen darf. Der Fraktionsarbeitsplatz bindet die bestehenden Ansichten für Entscheidungen, Aufgaben, Gesetzgebung, Gesetzesbeobachtung und Wissen nur über ausdrücklich konfigurierte Fraktionsaktionen ein.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -17,6 +17,7 @@
       "testResult": "bestanden",
       "evidence": [
         "supabase/migrations/20261204004000_fraktion_arbeitskreise.sql",
+        "supabase/migrations/20261204009100_fraktion_arbeitskreis_verknuepfungen.sql",
         "scripts/test-fraktion-arbeitskreise.mjs",
         "src/features/fraktion/FraktionWorkspace.tsx",
         "src/features/fraktion/ArbeitskreisWorkspace.tsx",
@@ -38,14 +39,27 @@
         "fraktion_arbeitskreis_thema_delete",
         "fraktion_arbeitskreis_mitglied_set",
         "fraktion_arbeitskreis_sprecher_set",
+        "fraktion_arbeitskreis_link_save",
+        "fraktion_arbeitskreis_link_delete",
+        "fraktion_arbeitskreis_zustaendigkeit_set",
+        "fraktion_arbeitskreis_frist_save",
+        "fraktion_arbeitskreis_frist_erledigen",
+        "fraktion_arbeitskreis_wiedervorlage_set",
+        "fraktion_arbeitskreis_wiedervorlage_erledigen",
         "private.fraktion_workspace_allowed",
-        "private.fraktion_workspace_audit"
+        "private.fraktion_workspace_audit",
+        "private.fraktion_arbeitskreis_ziel_lesbar",
+        "private.fraktion_arbeitskreis_persoenlich_lesbar"
       ],
       "tables": [
         "fraktion_arbeitskreise",
         "fraktion_arbeitskreis_themen",
         "fraktion_arbeitskreis_mitglieder",
         "fraktion_arbeitskreis_sprecher",
+        "fraktion_arbeitskreis_verknuepfungen",
+        "fraktion_arbeitskreis_zustaendigkeiten",
+        "fraktion_arbeitskreis_fristen",
+        "fraktion_arbeitskreis_wiedervorlagen",
         "fraktion_arbeitskreis_audit"
       ],
       "roles": [
@@ -59,7 +73,10 @@
         "decisions.vote",
         "tasks.create",
         "knowledge.ask",
-        "knowledge.legal-corpus"
+        "knowledge.legal-corpus",
+        "knowledge.legal-watchlist",
+        "parlis.proceedings",
+        "dossiers.manage"
       ],
       "scenarios": [
         "fraktion-arbeitskreise"
@@ -73,19 +90,186 @@
       ],
       "limitations": [
         "Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
-        "Die eingebundenen Ansichten für Aufgaben, Gesetzgebung und Wissen wurden nicht mit echten Fraktionsdaten im Browser durchgeklickt."
+        "Die eingebundenen Ansichten für Aufgaben, Gesetzgebung und Wissen wurden nicht mit echten Fraktionsdaten im Browser durchgeklickt.",
+        "PARLIS-Vorgänge und Gesetzesvorhaben sind zentrale Bestände; der Arbeitskreis speichert nur den Verweis, keine Kopie.",
+        "Die Aufgaben-Stafette wird über die bestehenden Aufgabenfelder gelesen; der Arbeitskreis legt keine zweite Aufgabenlogik an."
       ],
       "reviewPoints": [
         "Arbeitskreise sind eigene Fraktionsstrukturen und erzeugen keine zusätzlichen Mandanten oder Bürorechte.",
         "Themenzuordnungen sind arbeitskreisintern; sie verknüpfen keine Bürothemen und leiten daraus keine Lesezugriffe ab.",
+        "Eine Verknüpfung ist nur zulässig, wenn die handelnde Person das Ziel bereits lesen darf; die Übersicht filtert nicht mehr lesbare Ziele erneut.",
+        "Persönliche Wiedervorlagen werden ausschließlich der eigenen Person geliefert; Fristen gehören dem Arbeitskreis.",
         "Jede schreibende Aktion prüft aktive Fraktionsmitgliedschaft, explizite action_permissions-Regel und den x-tenant-id-Kontext."
+      ]
+    },
+    {
+      "id": "fraktion.startseite",
+      "subarea": "Startseite",
+      "name": "Rollenabhängige operative Fraktionsstartseite",
+      "description": "Die Übersicht des FraktionWorkspace ist eine operative Startseite je Fraktionsrolle. Geschäftsführung, parlamentarische Beratung, Fraktionsverwaltung und Fraktionsmitglieder erhalten eine eigene Reihenfolge und Reichweite für laufende Gesetzesvorhaben, offene Mitzeichnungen, parlamentarische Fristen, Arbeitskreiszuständigkeiten, Beschlüsse, Folgeaufgaben und persönliche Wiedervorlagen. Die Startseite liest ausschließlich das Beschlussregister (get_decision_page und Fraktionsfassungen), die Berater-Werkbank und die Arbeitskreisübersicht, verlinkt in die vorhandenen Arbeitsbereiche und führt keine eigene Kennzahlen- oder Dashboard-Abfrage. Interne Aktivitäten einzelner Büros werden nicht ausgewertet.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "bestanden",
+      "evidence": [
+        "src/features/fraktion/startseite/startseiteModel.ts",
+        "src/features/fraktion/startseite/useFraktionStartseite.ts",
+        "src/features/fraktion/startseite/FraktionStartseite.tsx",
+        "src/features/fraktion/FraktionWorkspace.tsx"
+      ],
+      "routes": [],
+      "components": [
+        "src/features/fraktion/startseite/FraktionStartseite.tsx",
+        "src/features/fraktion/FraktionWorkspace.tsx"
+      ],
+      "services": [
+        "src/features/fraktion/startseite/startseiteModel.ts",
+        "src/features/fraktion/startseite/useFraktionStartseite.ts"
+      ],
+      "rpcs": [
+        "get_decision_page",
+        "get_fraktion_decision_versions",
+        "fraktion_berater_overview",
+        "fraktion_arbeitskreis_overview"
+      ],
+      "tables": [
+        "task_decisions",
+        "fraktion_arbeitskreise",
+        "fraktion_berater_vorgaenge"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied"
+      ],
+      "dependsOn": [
+        "fraktion.arbeitskreise",
+        "fraktion.berater-werkbank"
+      ],
+      "scenarios": [
+        "fraktion-startseite"
+      ],
+      "integrationTests": [],
+      "docs": [
+        "docs/fraktion-startseiten.md"
+      ],
+      "limitations": [
+        "Die Startseite löst keine Schreibaktionen aus; Antworten, Fristen und Wiedervorlagen werden in den verlinkten Arbeitsbereichen bearbeitet.",
+        "Sie wurde nicht mit echten Mandantendaten im Browser geprüft.",
+        "Beschlüsse und Mitzeichnungen werden über das bestehende Beschlussregister geladen; die Startseite dupliziert keine Entscheidungslogik."
+      ],
+      "reviewPoints": [
+        "Rollenlayout und Reichweite (alle/eigene) liegen als reine Regeln in startseiteModel.ts und sind durch das Szenario fraktion-startseite abgedeckt.",
+        "Keine zweite Dashboard-Engine: die Startseite verwendet get_decision_page, get_fraktion_decision_versions, fraktion_berater_overview und fraktion_arbeitskreis_overview.",
+        "Keine Überwachung interner Büroaktivitäten: es werden ausschließlich Fraktionsvorgänge, Beschlüsse und Arbeitskreisbezüge ausgewertet.",
+        "Persönliche Wiedervorlagen bleiben personenbezogen; die Fraktion sieht sie nicht als Teamliste."
+      ]
+    },
+    {
+      "id": "fraktion.fachvermerke",
+      "subarea": "Fachvermerke",
+      "name": "Strukturierte parlamentarische Fachvermerke",
+      "description": "Führt Fachvermerke in sechs getrennten Arten: Normkommentare, interne Bewertungen, politische Positionen, Handlungsempfehlungen, Argumentationsbausteine und freigegebene Veröffentlichungen. Fachvermerke bauen auf dem vorhandenen Wissens- und Dossiersystem auf und verweisen als Quellen auf Normen, Dossiers, Wissensdokumente, Entscheidungen und Aufgaben; ein zweiter Wissensbestand entsteht nicht. Jede Änderung erzeugt eine unveränderliche, versionierte Fassung. Die fachliche Prüfung ist personengetrennt: Autor und prüfende Person sind verschieden. Argumentationsbausteine und Veröffentlichungen werden ausdrücklich an einzelne verknüpfte Büros freigegeben und können widerrufen werden. Büros übernehmen freigegebene Bausteine ausdrücklich in Brief, Rede oder redaktionellen Inhalt; die Übernahme speichert Fraktion, Vermerk, Fassung, Autor und Quellen als Herkunft und verändert den Zielinhalt nicht.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "rollenabhaengig",
+      "coverage": "selftest",
+      "testResult": "bestanden",
+      "evidence": [
+        "supabase/migrations/20261204009200_fraktion_fachvermerke.sql",
+        "scripts/test-fraktion-fachvermerke.mjs",
+        "src/features/fraktion/FachvermerkWorkspace.tsx",
+        "src/features/fraktion/fachvermerkApi.ts",
+        "src/features/exchange/FreigegebeneFachvermerke.tsx",
+        "src/features/exchange/ExchangeWorkspace.tsx"
+      ],
+      "routes": [],
+      "components": [
+        "src/features/fraktion/FraktionWorkspace.tsx",
+        "src/features/fraktion/FachvermerkWorkspace.tsx",
+        "src/features/exchange/ExchangeWorkspace.tsx",
+        "src/features/exchange/FreigegebeneFachvermerke.tsx"
+      ],
+      "services": [
+        "src/features/fraktion/fachvermerkApi.ts"
+      ],
+      "rpcs": [
+        "fraktion_fachvermerk_overview",
+        "fraktion_fachvermerk_save",
+        "fraktion_fachvermerk_version_save",
+        "fraktion_fachvermerk_quelle_save",
+        "fraktion_fachvermerk_quelle_delete",
+        "fraktion_fachvermerk_pruefen",
+        "fraktion_fachvermerk_freigeben",
+        "fraktion_fachvermerk_freigabe_widerrufen",
+        "fraktion_fachvermerk_archivieren",
+        "buero_fachvermerk_freigaben",
+        "buero_fachvermerk_uebernehmen",
+        "buero_fachvermerk_uebernahmen",
+        "private.fraktion_fachvermerk_lesbar",
+        "private.fraktion_fachvermerk_freigabefaehig",
+        "private.fraktion_fachvermerk_quellenart_lesbar",
+        "private.fraktion_fachvermerk_aktuelle_fassung",
+        "private.fraktion_fachvermerk_version_guard",
+        "private.fraktion_fachvermerk_freigabe_guard",
+        "private.fraktion_fachvermerk_uebernahme_guard",
+        "private.buero_fachvermerk_allowed"
+      ],
+      "tables": [
+        "fraktion_fachvermerke",
+        "fraktion_fachvermerk_versionen",
+        "fraktion_fachvermerk_quellen",
+        "fraktion_fachvermerk_pruefungen",
+        "fraktion_fachvermerk_freigaben",
+        "fraktion_fachvermerk_uebernahmen"
+      ],
+      "roles": [
+        "fraktionsgeschaeftsfuehrer",
+        "parlamentarischer_berater",
+        "fraktionsverwaltung",
+        "fraktionsmitglied",
+        "abgeordneter",
+        "bueroleitung",
+        "mitarbeiter"
+      ],
+      "dependsOn": [
+        "knowledge.legal-corpus",
+        "knowledge.ask",
+        "dossiers.manage",
+        "decisions.vote",
+        "tasks.create"
+      ],
+      "scenarios": [
+        "fraktion-fachvermerke"
+      ],
+      "integrationTests": [
+        "scripts/test-fraktion-fachvermerke.mjs"
+      ],
+      "docs": [
+        "docs/fraktion-fachvermerke.md",
+        "docs/fraktion-permissions.md"
+      ],
+      "limitations": [
+        "Der PGlite-Test belegt die Datenbankregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
+        "Die Oberfläche für Fraktion und Büro wurde nicht mit echten Mandantendaten im Browser durchgeklickt.",
+        "Die Übernahme dokumentiert die Herkunft als Datensatz; sie fügt keinen Zitatblock in den Zielinhalt ein.",
+        "Normkommentare verweisen auf Rechtsvorschrift und Norm; die Textpflege der Normen bleibt im bestehenden Rechtsbestand."
+      ],
+      "reviewPoints": [
+        "Fachvermerke sind keine zweite Wissensablage: Quellen verweisen auf bestehende Normen, Dossiers, Wissen, Entscheidungen und Aufgaben.",
+        "Fassungen sind unveränderlich; jede Korrektur erzeugt eine neue Fassung und setzt die Freigabe zurück.",
+        "Die eigene Fassung kann nicht selbst geprüft werden; Freigaben sind an Fassung und Empfängerbüro gebunden und widerrufbar.",
+        "Eine Übernahme ist nur aus einer aktiven Freigabe möglich und speichert die Herkunft als unveränderlichen Snapshot.",
+        "Es gibt keinen direkten Tabellenzugriff; alle Lese- und Schreibpfade prüfen Fraktions- oder Büromitgliedschaft, action_permissions und den x-tenant-id-Kontext."
       ]
     },
     {
       "id": "fraktion.berater-werkbank",
       "subarea": "Berater-Werkbank",
       "name": "Parlamentarische Berater-Werkbank",
-      "description": "Verbindet die bestehenden Funktionen für zentrale Gesetze, intelligente Suche, Volltext, Norm-Notizen, persönliche Markierungen, Fraktions-Fachvermerke, PARLIS, Themenzuordnungen, Dossiers, Positionsversionen und Talking Points zu einem internen Vorgang. Der Vorgang führt eine versionierte Antragsfassung, übergibt die festgestellte Fassung an die bestehende Mitzeichnungs- und Entscheidungsengine und veröffentlicht erst nach der Beschlussfassung eine getrennte Beschlusszusammenfassung über den Austauschdienst.",
+      "description": "Verbindet die bestehenden Funktionen für zentrale Gesetze, intelligente Suche, Volltext, Norm-Notizen, persönliche Markierungen, Fraktions-Fachvermerke, PARLIS, Themenzuordnungen, Dossiers, Positionsversionen und Talking Points zu einem internen Vorgang. Der Vorgang führt eine versionierte Antragsfassung und mehrere aufeinanderfolgende Runden: fachliche Freigaben, Mitzeichnungen, Überarbeitungsrunden und politische Beschlüsse. Jede Runde ist dauerhaft an ihre festgestellte Fassung gebunden; administrative Freigaben sind von politischen Beschlüssen getrennt. Veröffentlicht wird erst nach dem festgestellten politischen Ergebnis, an mehrere ausdrücklich gewählte Empfänger, mit ausdrücklich bestätigtem Text über den Austauschdienst.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",
@@ -93,6 +277,7 @@
       "testResult": "bestanden",
       "evidence": [
         "supabase/migrations/20261204005000_fraktion_berater_werkbank.sql",
+        "supabase/migrations/20261204009000_fraktion_berater_vorgangsmanagement.sql",
         "scripts/test-fraktion-berater-werkbank.mjs",
         "src/features/fraktion/BeraterWerkbank.tsx",
         "src/features/fraktion/beraterApi.ts",
@@ -119,12 +304,18 @@
         "fraktion_berater_entscheidung_verknuepfen",
         "fraktion_berater_veroeffentlichen",
         "private.fraktion_berater_audit",
+        "private.fraktion_berater_lock_reason",
+        "private.fraktion_berater_approved_draft",
+        "private.fraktion_berater_entscheidung_fuer",
+        "private.keep_fraktion_berater_veroeffentlichung",
         "create_fraktion_decision",
         "publish_fraktion_exchange_package"
       ],
       "tables": [
         "fraktion_berater_vorgaenge",
         "fraktion_berater_entwuerfe",
+        "fraktion_berater_runden",
+        "fraktion_berater_veroeffentlichungen",
         "fraktion_berater_audit"
       ],
       "roles": [
@@ -157,14 +348,17 @@
       ],
       "limitations": [
         "Der PGlite-Test belegt die Datenbank- und Vertragsregeln, nicht JWT, RLS und Realtime gegen eine echte Supabase-Instanz.",
+        "Die echte Zustellung an mehrere Büros über den Austauschdienst wurde im PGlite-Test durch den vorhandenen Vertragspunkt ersetzt; ein echter Zwei-Mandanten-Versand steht aus.",
         "Die eingebettete Gesetzes-, Dossier- und Entscheidungsansicht wurde nicht mit echten Fraktionsdaten im Browser durchgeklickt.",
-        "Die produktive Fraktionsfreigabe bleibt gesperrt; die Abnahme mit zwei echten Mandanten steht aus."
+        "Die produktive Fraktionsfreigabe bleibt gesperrt."
       ],
       "reviewPoints": [
         "Positionen, Talking Points, Norm-Notizen, Markierungen, Fachvermerke, Suche und Entscheidungsergebnisse werden wiederverwendet und nicht in der Werkbank dupliziert.",
-        "Nur eine festgestellte, unveränderliche Fassung wird an das Fraktionsverfahren übergeben; die Verknüpfung prüft die exakte Übereinstimmung.",
-        "Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext.",
-        "Die Veröffentlichung ist erst nach der Beschlussfassung möglich und nutzt ausschließlich den bestehenden Austauschdienst."
+        "Jede Runde ist unveränderlich an Fassungs-ID, Version und Inhalt gebunden; die Verknüpfung prüft die exakte Übereinstimmung mit der privaten Verfahrensfassung.",
+        "Fachliche Freigaben sind administrativ, Mitzeichnung und Beschluss politisch; ein politischer Beschluss setzt eine angenommene fachliche Freigabe derselben Fassung voraus.",
+        "Eine laufende Runde sperrt den Arbeitsstand; eine abgelehnte Runde eröffnet die Überarbeitung mit neuer Fassung und neuer Runde, ein angenommener politischer Beschluss schließt den Vorgang.",
+        "Interne Entwürfe und veröffentlichte Pakete sind getrennt; die Werkbankprojektion enthält keinen Pakettext, und der Veröffentlichungstext wird nie automatisch aus dem Entwurf übernommen.",
+        "Veröffentlicht wird nur das festgestellte Ergebnis der letzten politischen Runde, an bis zu 20 ausdrücklich ausgewählte Büros, über den bestehenden Austauschdienst."
       ]
     }
   ]

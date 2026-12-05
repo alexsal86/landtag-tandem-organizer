@@ -925,6 +925,34 @@ their tenant server-side. Old unrestricted share helper RPCs are restricted to
 the caller. Row-level policies remain authoritative even when a client omits a
 filter. The delete-with-links RPC remains atomic and honors these policies.
 
+In the consolidated live schema the restrictive boundary had been lost with the
+baseline; `20261204009400_quick_note_tenant_boundary.sql` restores it there:
+
+- `quick_notes_tenant_boundary` is `RESTRICTIVE FOR ALL` and requires both
+  `auth.uid()` and `quick_note_member(tenant_id, auth.uid())`. A member who left
+  the tenant therefore reads none of their old notes and cannot pin, archive or
+  trash them; notes with `tenant_id IS NULL` stay hidden for everyone.
+- Shared-note reads and shared edits go through `quick_note_access(id[, true])`
+  instead of the fan-out helpers. Share, global-share and version policies also
+  require active membership of the owner and the recipient, so a note can no
+  longer be shared into another tenant.
+- The meeting policies join `meetings` on `meetings.tenant_id =
+  quick_notes.tenant_id`; a `is_public` meeting in one tenant no longer exposes
+  another tenant's linked note, and participation alone (without membership)
+  does not allow writing the meeting result.
+- The insert trigger rejects `user_id <> auth.uid()` and any `tenant_id` without
+  active membership, closing cross-tenant content injection even for roles that
+  bypass RLS.
+- `anon` has no table privileges on `quick_notes`, `quick_note_shares` or
+  `quick_note_global_shares`; `TRUNCATE`/`REFERENCES`/`TRIGGER`/`MAINTAIN` are
+  revoked from `authenticated`, and the fan-out helpers
+  (`get_shared_note_ids`, `get_globally_shared_user_ids`, `is_note_owner`) are
+  only executable by `service_role`. `INSERT` on `quick_notes` stays granted
+  until every create path uses `save_quick_note` (audit QN-14).
+
+Shares that already point at non-members are retained but invisible; the
+migration reports their count as a warning so an administrator can review them.
+
 ## Verification
 
 ```sh
@@ -939,6 +967,10 @@ adding production dependencies:
 ```sh
 npm install --prefix /tmp/notes-db @electric-sql/pglite
 node scripts/verify-quick-notes-db.mjs /tmp/notes-db/node_modules/@electric-sql/pglite/dist/index.js
+# Zwei Mandanten und ein ausgeschiedenes Mitglied: belegt die Lücke im
+# Live-Stand und ihre Schließung durch 20261204009400.
+npm install --prefix tests/database
+node scripts/test-quick-note-tenant-boundary.mjs
 # With Playwright and Chromium installed locally:
 QUICK_NOTES_CHROMIUM=/usr/bin/chromium node scripts/verify-quick-notes-browser.mjs /path/to/playwright/index.mjs
 ```
