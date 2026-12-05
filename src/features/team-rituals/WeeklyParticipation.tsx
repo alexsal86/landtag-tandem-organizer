@@ -36,7 +36,7 @@ export function WeeklyParticipation({ tenantId, weekId, userId, answers, suspend
     <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">{members.slice(0, 5).map(member => <span key={member.user_id}>{avatar(member)}</span>)}</span>
     <span>{responded} von {members.length} haben geantwortet{ownAnswer ? ' · Antworten ansehen' : ''}</span>
   </>;
-  if (!ownAnswer) return <div className="flex items-center gap-3 text-xs text-muted-foreground">{summary}</div>;
+  if (!ownAnswer) return null;
   return <Popover open={open && !suspended} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <button type="button" className="flex w-full items-center gap-3 rounded text-left text-xs text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">{summary}</button>
