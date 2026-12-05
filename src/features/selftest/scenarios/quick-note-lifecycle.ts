@@ -9,9 +9,9 @@ import type { TestScenario } from "../types";
 import { SELFTEST_MARKER, SELFTEST_PREFIX } from "../runner";
 import { describeError, expectFields } from "../verify";
 import type { QuickNote } from "@/features/quick-notes/types";
-import type { NoteWrite } from "@/features/quick-notes/storage";
+import { normalizeNoteWrites, releasedSuccessors, type NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
-import { summarizeNoteSync } from "@/features/quick-notes/syncStatus";
+import { describeNoteWrite, summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
 import { readRecoveryBackupFacts, verifyRecoveryBackup } from "@/features/privacy/matrixBackupVerification";
@@ -142,6 +142,33 @@ export const quickNoteLifecycleScenario: TestScenario = {
             ? "Metadaten wirken lokal, ändern den Text nicht, und der Status unterscheidet wartend, fehlgeschlagen und Konflikt."
             : `Offline-Metadaten oder Statusanzeige weichen ab: ${failedChecks.join(", ")}.`,
           details: { checks, labels: { pending: pending.label, offline: offline.label, failed: failed.label, conflict: conflict.label } },
+        };
+      },
+    },
+    {
+      id: "offline-conflict-repair", label: "Notizen: Metadatenkonflikte bleiben wiederholbar, verwaiste Nachfolger werden frei", kind: "logic",
+      run: async () => {
+        const createdAt = "2026-11-28T10:00:00.000Z";
+        const base = { scope: "u1:t1", noteId: "n1", title: "Titel", content: "<p>Inhalt</p>", createdAt };
+        const patch: NoteWrite = { ...base, id: "w-patch", kind: "patch", patch: { is_pinned: true }, baseRevision: 4, status: "error" };
+        const edit: NoteWrite = { ...base, id: "w-edit", kind: "edit", dependsOn: "w-patch", status: "pending" };
+        const released = releasedSuccessors([patch, edit], patch);
+        const orphan = normalizeNoteWrites([edit])[0];
+        const legacy = normalizeNoteWrites([{ ...patch, status: "conflict" }])[0];
+        const checks = {
+          successorReleased: released.length === 1 && released[0].dependsOn === undefined && released[0].baseRevision === 4,
+          orphanReleased: orphan.dependsOn === undefined,
+          metadataConflictRetryable: legacy.status === "error" && describeNoteWrite(legacy).action === "retry",
+          textConflictRescued: describeNoteWrite({ ...legacy, kind: "edit", status: "conflict" }).action === "rescue",
+        };
+        const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failedChecks.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Verworfene Vorgänge geben Nachfolger frei; Metadatenkonflikte bleiben wiederholbar und werden nie als Textkopie gesichert."
+            : `Outbox-Reparatur oder Konfliktbehandlung weicht ab: ${failedChecks.join(", ")}.`,
+          details: { checks },
         };
       },
     },
@@ -1413,6 +1440,43 @@ export const quickNoteLifecycleScenario: TestScenario = {
         ctx.trackRecord({ table: "quick_notes", id: data.id });
         ctx.data.noteId = data.id;
         return expectFields("quick_notes", data.id, { ...payload, is_pinned: false, is_archived: false }, "Notiz");
+      },
+    },
+    {
+      id: "tenant-boundary", label: "Mandantengrenze: keine fremde Zeile, keine fremde Notiz", kind: "workflow",
+      run: async (ctx) => {
+        const id = ctx.data.noteId as string;
+        const foreignTenant = crypto.randomUUID();
+        const foreignInsert = await supabase.from("quick_notes").insert({
+          title: `${SELFTEST_PREFIX} Fremd (${ctx.runId})`,
+          content: `<p>${SELFTEST_MARKER} darf nicht entstehen</p>`,
+          user_id: ctx.userId,
+          tenant_id: foreignTenant,
+        }).select("id");
+        const foreignUpdate = await supabase
+          .from("quick_notes")
+          .update({ is_pinned: true })
+          .eq("id", id)
+          .eq("tenant_id", foreignTenant)
+          .select("id");
+        const rlsDenied = (result: { error: { code?: string; message: string } | null }) =>
+          Boolean(result.error) && (result.error?.code === "42501" || /row-level security|Kein Zugriff/i.test(result.error?.message ?? ""));
+        const checks = {
+          foreignInsertDenied: rlsDenied(foreignInsert),
+          foreignUpdateInvisible: !foreignUpdate.error && (foreignUpdate.data ?? []).length === 0,
+        };
+        const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+        const ok = failed.length === 0;
+        return {
+          ok,
+          message: ok
+            ? "Die restriktive Mandantengrenze weist eine Notiz in einem fremden Mandanten ab und macht Zeilen außerhalb der eigenen Mitgliedschaft unsichtbar."
+            : `Mandantengrenze greift nicht: ${failed.join(", ")}.`,
+          details: {
+            checks,
+            errors: { foreignInsert: foreignInsert.error?.message, foreignUpdate: foreignUpdate.error?.message },
+          },
+        };
       },
     },
     {

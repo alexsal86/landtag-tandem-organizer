@@ -31,6 +31,7 @@
     "test:decision-concurrency:db": "node scripts/test-decision-concurrency.mjs",
     "test:decision-page-order": "node scripts/test-decision-page-order.mjs",
     "test:audit-writepath:db": "node scripts/test-audit-writepath.mjs",
+    "test:quick-notes:db": "node scripts/test-quick-note-tenant-boundary.mjs",
     "typecheck:employees": "tsc -p tsconfig.employees.json --noEmit",
     "typecheck:knowledge": "tsc -p tsconfig.knowledge-strict.json --noEmit",
     "typecheck:auth": "tsc -p tsconfig.auth-strict.json --noEmit",

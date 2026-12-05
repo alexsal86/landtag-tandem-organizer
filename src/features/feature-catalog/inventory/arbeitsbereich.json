@@ -649,7 +649,9 @@
         "supabase/legacy/migrations/20261128330000_quick_note_trash_and_purge.sql",
         "supabase/legacy/migrations/20261129090000_quick_note_keyset_pagination.sql",
         "src/features/quick-notes/pagination.ts",
-        "scripts/verify-quick-notes-db.mjs"
+        "scripts/verify-quick-notes-db.mjs",
+        "supabase/migrations/20261204009400_quick_note_tenant_boundary.sql",
+        "scripts/test-quick-note-tenant-boundary.mjs"
       ],
       "components": [
         "src/components/shared/QuickNotesList.tsx",
@@ -715,7 +717,8 @@
         "Pagination ist Keyset, kein Offset: Anheften verschiebt Zeilen über Seitengrenzen, der Cursor bleibt stabil, und bis zum Neuladen kann eine Notiz auf zwei Seiten auftauchen. Filter und Suche gelten nur für die geladenen Seiten; die Zähler aus count_quick_notes zählen dagegen alle aktiven Notizen.",
         "Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.",
         "Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.",
-        "Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt."
+        "Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.",
+        "Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009400) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen."
       ]
     },
     {

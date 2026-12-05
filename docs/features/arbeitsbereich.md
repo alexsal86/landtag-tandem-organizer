@@ -368,6 +368,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `dictation-commands` | Notizen: Diktatbefehle und Rechtszitate erkennen | logic | — |
 | `quick-note-lifecycle` | `note-deep-links` | Notizen: Deep Links zeigen auf die eigene Notizseite | logic | — |
 | `quick-note-lifecycle` | `offline-metadata` | Notizen: Metadaten offline vormerken, Status sauber trennen | logic | — |
+| `quick-note-lifecycle` | `offline-conflict-repair` | Notizen: Metadatenkonflikte bleiben wiederholbar, verwaiste Nachfolger werden frei | logic | — |
 | `quick-note-lifecycle` | `quick-note-retention` | Notizen: Aufbewahrung und Längen sind begrenzt | logic | — |
 | `quick-note-lifecycle` | `quick-note-pagination` | Notizen: Seiten folgen dem Keyset-Cursor ohne Lücken | logic | — |
 | `quick-note-lifecycle` | `local-data-cleanup` | Lokale Daten: sensible Bestände verlassen das Gerät bei Abmeldung | logic | — |
@@ -392,6 +393,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `quick-note-lifecycle` | `notification-types` | Notiz-Meldungstypen sind für den Mandanten geseedet | db | — |
 | `quick-note-lifecycle` | `share-notification-tenant` | Notiz-Freigabe meldet im Mandanten der Notiz | db | — |
 | `quick-note-lifecycle` | `create` | Notiz mit Priorität, Farbe und Schlagworten anlegen | db | — |
+| `quick-note-lifecycle` | `tenant-boundary` | Mandantengrenze: keine fremde Zeile, keine fremde Notiz | workflow | — |
 | `quick-note-lifecycle` | `single-write-path` | Notizen: Inhalt nur über die Speicher-RPC, Historie und Quittungen gesperrt | workflow | — |
 | `quick-note-lifecycle` | `pin` | Anheften + Priorität erhöhen | db | — |
 | `quick-note-lifecycle` | `to-task` | Aus Notiz eine Aufgabe machen (verknüpft) | db | — |
@@ -1136,6 +1138,8 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - supabase/legacy/migrations/20261129090000_quick_note_keyset_pagination.sql
 - src/features/quick-notes/pagination.ts
 - scripts/verify-quick-notes-db.mjs
+- supabase/migrations/20261204009300_quick_note_tenant_boundary.sql
+- scripts/test-quick-note-tenant-boundary.mjs
 
 **Bekannte Einschränkungen**
 
@@ -1147,6 +1151,7 @@ Erfasst Notizen mit Priorität, Anheften, Verknüpfungen zu Entscheidungen und A
 - Das Szenario prüft den Lebenszyklus, nicht jede Teilen-Variante.
 - Die Meldungstypen note_follow_up und quick_note_shared werden je Mandant per Migration nachgezogen und für neue Mandanten per Tenant-Trigger angelegt; der Selbsttest prüft nur den aktuellen Mandanten.
 - Freigabe-Meldungen entstehen per Trigger auf quick_note_shares im Mandanten der Notiz. Erwähnungen in Vorgangs-Interaktionen meldet der Trigger auf case_item_interactions ebenfalls dort, wo der Vorgang liegt.
+- Die restriktive Policy quick_notes_tenant_boundary (Migration 20261204009300) verlangt für jeden direkten Tabellenzugriff eine aktive Mitgliedschaft im Notiz-Mandanten; anon hat keine Tabellenrechte mehr. Das INSERT-Recht auf quick_notes bleibt für angemeldete Clients bestehen, bis Dayslip, Aufgaben, Verknüpfungen und Mobile ihre Notizanlage auf save_quick_note umgestellt haben (Audit QN-14); die Mandantengrenze verhindert dabei bereits fremde Zeilen.
 
 **Offene Prüfpunkte**
 
