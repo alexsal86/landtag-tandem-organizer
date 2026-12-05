@@ -96,7 +96,7 @@ export function AppointmentRequestList({ mode, hideWhenEmpty, readOnly = false, 
                 </div>
               </div>
               {decisionPanel && <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
-                {showUrgency && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0 text-caption">
+                {showUrgency && isUrgent(r, nextJf) && <Badge variant="destructive" className="shrink-0 bg-destructive text-white">
                   {r.response_deadline ? `Eilig bis ${format(new Date(`${r.response_deadline.slice(0, 10)}T00:00:00`), "dd.MM.yyyy", { locale: de })}` : "Eilig"}
                 </Badge>}
                 {recommendation && <span style={recommendationColor} className="shrink-0 rounded-full bg-(--recommendation-background) px-2.5 py-1 text-caption font-medium text-(color:--recommendation-text)">
