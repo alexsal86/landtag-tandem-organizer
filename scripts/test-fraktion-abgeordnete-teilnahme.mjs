@@ -110,6 +110,7 @@ await db.exec(`
     notifications_enabled boolean
   );
   create table public.user_roles (user_id uuid not null, role public.app_role not null);
+  create table public.users (id uuid primary key);
   create table public.superadmin_users (user_id uuid primary key);
   create table public.audit_log_entries (
     id bigserial primary key,
@@ -175,6 +176,7 @@ await db.exec(migration);
 // Fraktion, Büro und Plattformkonto.
 await q("insert into public.tenants (id,tenant_type,name) values ($1,'fraktion','Fraktion'),($2,'buero','Büro'),($3,'buero','Zweitbüro')", [faction, office, secondOffice]);
 await q('insert into public.superadmin_users (user_id) values ($1)', [platform]);
+await q('insert into public.users (id) values ($1),($2),($3),($4)', [platform, deputy, otherDeputy, manual]);
 await q("insert into public.user_tenant_memberships (user_id,tenant_id,role) values ($1,$2,'abgeordneter')", [deputy, office]);
 await q("insert into public.user_tenant_memberships (user_id,tenant_id,role) values ($1,$2,'abgeordneter')", [otherDeputy, office]);
 
@@ -248,6 +250,27 @@ assert.deepEqual(await memberships(faction, deputy), [{ role: 'abgeordneter', is
 // Ein deaktiviertes Büro beendet die abgeleitete Mitgliedschaft.
 await q('update public.tenants set is_active=false where id=$1', [office]);
 assert.deepEqual(await memberships(faction, deputy), [{ role: 'abgeordneter', is_active: false }]);
+
+// Eine Büromitgliedschaft ohne Konto in public.users (verwaister Nutzer) darf
+// keine abgeleitete Mitgliedschaft und keinen Audit-Eintrag erzeugen; die
+// Audit-Tabelle verlangt einen vorhandenen Nutzer.
+const orphan = uuid(99);
+await q("insert into public.user_tenant_memberships (user_id,tenant_id,role) values ($1,$2,'abgeordneter')", [orphan, office]);
+await q('update public.tenants set is_active=true where id=$1', [office]);
+await q(
+  'insert into public.fraktion_buero_links (fraktion_tenant_id,buero_tenant_id) values ($1,$2)',
+  [faction, office],
+);
+assert.equal(await derived(faction, orphan), 0);
+assert.deepEqual(await memberships(faction, orphan), []);
+assert.deepEqual(await memberships(faction, deputy), [{ role: 'abgeordneter', is_active: true }]);
+assert.equal(
+  await scalar(
+    `select count(*)::int from public.audit_log_entries where user_id=$1`,
+    [orphan],
+  ),
+  0,
+);
 
 await db.close();
 console.log('Fraktion: Abgeordnete aus der Büro-Zuordnung geprüft.');
