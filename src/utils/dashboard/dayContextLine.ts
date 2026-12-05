@@ -2,7 +2,7 @@ import { berlinDayKey, berlinDaysSince } from '@/utils/berlinDate';
 import type { AppointmentChangeAlertLike } from '@/features/appointments/change-alerts/changeModel';
 import type { SummaryAppointment } from './daySummary';
 
-type Decision = { title: string; response_deadline: string | null; hasResponded: boolean; isParticipant: boolean };
+type Decision = { title: string; response_deadline: string | null; hasResponded: boolean; isParticipant: boolean; priority?: number };
 const clock = (value: string) => new Intl.DateTimeFormat('de-DE', {
   timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit',
 }).format(new Date(value));
@@ -22,13 +22,22 @@ export function dayContextLine(events: SummaryAppointment[], alerts: Appointment
   }
   const overlap = timed.find((event, index) => index > 0 && Date.parse(event.start_time) < Date.parse(timed[index - 1].end_time));
   if (overlap) return `Heute überschneiden sich ${shortTitle(timed[timed.indexOf(overlap) - 1].title)} und ${shortTitle(overlap.title)}.`;
-  const due = decisions.filter(item => item.isParticipant && !item.hasResponded && item.response_deadline && item.response_deadline <= today)
-    .sort((a, b) => a.response_deadline!.localeCompare(b.response_deadline!))[0];
-  if (due) {
-    const days = berlinDaysSince(due.response_deadline!, now);
-    return days ? `${shortTitle(due.title)} ist seit ${days} ${days === 1 ? 'Tag' : 'Tagen'} überfällig.`
-      : `${shortTitle(due.title)} braucht heute deine Entscheidung.`;
+  const open = decisions.filter(item => item.isParticipant && !item.hasResponded);
+  const due = open.filter(item => item.response_deadline && item.response_deadline <= today)
+    .sort((a, b) => a.response_deadline!.localeCompare(b.response_deadline!));
+  const urgent = open.filter(item => (item.priority ?? 0) > 0);
+  if (due.length && urgent.length) {
+    const urgentDue = due.some(item => (item.priority ?? 0) > 0);
+    if (open.length === 1) return 'Eine eilige Entscheidung ist überfällig.';
+    return `${open.length} Entscheidungen stehen an, darunter ${urgentDue ? 'eine eilige und überfällige' : 'eine eilige und eine überfällige'}.`;
   }
+  if (due.length) {
+    const days = berlinDaysSince(due[0].response_deadline!, now);
+    return days ? `${shortTitle(due[0].title)} ist seit ${days} ${days === 1 ? 'Tag' : 'Tagen'} überfällig.`
+      : `${shortTitle(due[0].title)} braucht heute deine Entscheidung.`;
+  }
+  if (urgent.length) return urgent.length === 1 ? 'Eine eilige Entscheidung steht an.'
+    : `${urgent.length} eilige Entscheidungen stehen an.`;
   const active = timed.filter(event => Date.parse(event.end_time) > now.getTime());
   const hours = timed.reduce((sum, event) => sum + Math.max(0, Date.parse(event.end_time) - Date.parse(event.start_time)), 0) / 3600_000;
   if (timed.length >= 4 || hours >= 5) return `Ein dichter Tag mit ${timed.length} Terminen und wenig Luft dazwischen.`;

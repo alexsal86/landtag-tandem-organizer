@@ -34,6 +34,7 @@ import { STALE_TIME } from "@/lib/query-cache";
 interface Props {
   data: DashboardData;
   now: Date;
+  focusAppointmentId?: string;
 }
 
 interface ParticipantItem {
@@ -56,7 +57,7 @@ interface AppointmentRequestItem {
   myHasResponded: boolean;
 }
 
-export const DashboardAppointments = ({ data, now }: Props) => {
+export const DashboardAppointments = ({ data, now, focusAppointmentId }: Props) => {
   const navigate = useNavigate();
   const { currentTenant } = useTenant();
   const { data: changeAlerts = [] } = useChangeAlerts();
@@ -512,7 +513,7 @@ export const DashboardAppointments = ({ data, now }: Props) => {
   </>;
 
   const fallbackNext = isDeputyView ? upcoming.appointment ?? data.nextAppointment : data.nextAppointment;
-  const nextAppointmentHint = fallbackNext && (
+  const nextAppointmentHint = fallbackNext && fallbackNext.id !== focusAppointmentId && (
     <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
       <p className="text-sm font-semibold">{nextAppointmentLabel(fallbackNext)}</p>
       {conflict && upcoming.after && <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} />}

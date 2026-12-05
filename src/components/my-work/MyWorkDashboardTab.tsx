@@ -1,3 +1,4 @@
+import { isWithinFocusWindow, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
 import { DeputyAppointmentFocus } from "./DeputyAppointmentFocus";
 import { TodayPrioritiesCard } from "./TodayPrioritiesCard";
 import { DashboardTimeQuickCard } from "./time/DashboardTimeQuickCard";
@@ -119,6 +120,13 @@ function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
   isDeputyView: boolean; dashboardData: ReturnType<typeof useDashboardAppointmentsData>; now: Date;
 }) {
   const { data: changeAlerts = [] } = useChangeAlerts();
+  const focusCandidate = isDeputyView ? pickFocusAppointment([
+    ...dashboardData.appointments,
+    ...dashboardData.tomorrowAppointments,
+    ...(dashboardData.nextTimedAppointments ?? []),
+  ].map(appointment => applyReportedStart(appointment, summarizeReportedChanges(changeAlerts, appointment.id).newStartTime)), now).appointment : undefined;
+  const focusAppointmentId = focusCandidate && isWithinFocusWindow(focusCandidate.start_time, now)
+    ? focusCandidate.id : undefined;
   const noAppointmentsToday = dashboardData.isShowingTomorrow || dashboardData.appointments.length === 0;
   const allDone = !noAppointmentsToday && !dashboardData.isLoading && !dashboardData.tenantLoading && !dashboardData.isError
     && dashboardData.hasTenant
@@ -153,7 +161,7 @@ function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
             />
           : undefined}
       >
-        <DashboardAppointments data={dashboardData} now={now} />
+        <DashboardAppointments data={dashboardData} now={now} focusAppointmentId={focusAppointmentId} />
       </DashboardWidgetContainer>
     </>
   );
