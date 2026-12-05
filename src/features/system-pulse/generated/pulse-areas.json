@@ -3282,6 +3282,10 @@
               "label": "Endgültiges Löschen nur für archivierte oder nie veröffentlichte Akten"
             },
             {
+              "id": "soft-delete-selftest",
+              "label": "Soft Delete blendet aus und behält Büro-Daten"
+            },
+            {
               "id": "import-after-purge-selftest",
               "label": "Erneuter Import nach endgültigem Löschen"
             },

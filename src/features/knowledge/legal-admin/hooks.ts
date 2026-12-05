@@ -16,6 +16,8 @@ import {
   archiveAdminAct,
   restoreAdminAct,
   purgeAdminAct,
+  softDeleteAdminAct,
+  restoreSoftDeletedAdminAct,
   updateAdminAct,
   editAdminVersion,
   createAdminCorrection,
@@ -233,6 +235,30 @@ export function usePurgeAdminAct() {
   return useMutation({
     mutationFn: (input: { actId: string; revision: number; acknowledgeUsage: boolean }) =>
       purgeAdminAct(input.actId, input.revision, input.acknowledgeUsage),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
+  });
+}
+
+export function useSoftDeleteAdminAct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { actId: string; revision: number; reason: string }) =>
+      softDeleteAdminAct(input.actId, input.revision, input.reason),
+    onSuccess: async () => {
+      await invalidateLegalAdmin(queryClient);
+      await invalidateLawCatalog(queryClient);
+    },
+  });
+}
+
+export function useRestoreSoftDeletedAdminAct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { actId: string; revision: number }) =>
+      restoreSoftDeletedAdminAct(input.actId, input.revision),
     onSuccess: async () => {
       await invalidateLegalAdmin(queryClient);
       await invalidateLawCatalog(queryClient);

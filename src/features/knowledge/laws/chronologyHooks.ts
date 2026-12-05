@@ -56,9 +56,9 @@ export function useLawChronology(
           p_tenant: tenantId!,
           p_law: lawId!,
           p_kind: filters.kind,
-          p_from: filters.from || null,
-          p_to: filters.to || null,
-          p_provision: filters.provision || null,
+          p_from: filters.from || undefined,
+          p_to: filters.to || undefined,
+          p_provision: filters.provision || undefined,
           p_limit: limit,
           p_offset: offset,
         })

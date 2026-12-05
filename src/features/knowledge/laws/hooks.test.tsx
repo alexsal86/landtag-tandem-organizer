@@ -593,7 +593,7 @@ it("lädt die nächste Volltextseite über den opaken Cursor statt über einen O
   expect(state.rpc).toHaveBeenCalledWith("legal_fulltext_search", {
     p_query: "Schul",
     p_limit: 5,
-    p_cursor: null,
+    p_cursor: undefined,
   });
   expect(result.current.hasNextPage).toBe(true);
 
@@ -667,7 +667,7 @@ it("setzt bei einer neuen Volltextsuche den alten Cursor zurück", async () => {
   expect(state.rpc).toHaveBeenLastCalledWith("legal_fulltext_search", {
     p_query: "Bau",
     p_limit: 5,
-    p_cursor: null,
+    p_cursor: undefined,
   });
   expect(result.current.hasNextPage).toBe(false);
   unmount();

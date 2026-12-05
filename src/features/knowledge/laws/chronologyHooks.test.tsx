@@ -160,9 +160,9 @@ it("übergibt leere Filter als NULL und übersetzt RPC-Fehler", async () => {
     "law_chronology",
     expect.objectContaining({
       p_kind: "all",
-      p_from: null,
-      p_to: null,
-      p_provision: null,
+      p_from: undefined,
+      p_to: undefined,
+      p_provision: undefined,
     }),
   );
   unmount();

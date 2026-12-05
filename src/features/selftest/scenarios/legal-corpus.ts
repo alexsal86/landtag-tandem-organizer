@@ -297,6 +297,48 @@ export const legalCorpusScenario: TestScenario = {
       },
     },
     {
+      id: "soft-delete-selftest",
+      label: "Soft Delete blendet aus und behält Büro-Daten",
+      kind: "db",
+      critical: true,
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const response = await call("legal_corpus_soft_delete_selftest");
+        if (response.error) {
+          return {
+            ok: false,
+            message: response.error.message ?? response.error.code ?? "Soft-Delete-Selbsttest nicht ausführbar",
+          };
+        }
+        const result = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+          ? response.data as {
+              ok?: boolean;
+              skipped?: string;
+              message?: string;
+              mode?: string;
+              checks?: Record<string, boolean>;
+              unverified?: string[];
+            }
+          : null;
+        const checks = result?.checks ?? {};
+        const failed = Object.entries(checks).filter(([, value]) => value !== true).map(([key]) => key);
+        const ok = result?.ok === true && failed.length === 0;
+        return {
+          ok,
+          skipped: result?.skipped,
+          message: ok
+            ? result?.skipped ?? "Der Soft Delete blendet die Akte aus, behält ihre Zähler und Büro-Daten, sperrt die Archiv-Wiederherstellung und lässt sich aufheben; die Daten wurden zurückgerollt."
+            : result?.message ?? `Soft-Delete-Selbsttest nicht bestanden: ${failed.join(", ") || "kein Ergebnis"}`,
+          details: {
+            mode: result?.mode ?? null,
+            failed,
+            unverified: result?.unverified ?? [],
+            checks,
+          },
+        };
+      },
+    },
+    {
       id: "import-after-purge-selftest",
       label: "Erneuter Import nach endgültigem Löschen",
       kind: "db",

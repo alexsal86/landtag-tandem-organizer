@@ -10,14 +10,15 @@ import type {
   RawArtifact,
 } from "../types";
 import { detectMetadata } from "../structure/metadata";
-import { normalizeWhitespace } from "../structure/normalize";
+import { joinContinuation, normalizeWhitespace } from "../structure/normalize";
 
 /**
  * PDF-Adapter für PDFs mit eingebettetem Text.
  *
  * - erkennt wiederkehrende Kopf- und Fußzeilen und entfernt sie aus dem Text,
  * - ordnet zweispaltige Seiten spaltenweise,
- * - führt Seitenumbrüche mit Bindestrich zusammen,
+ * - führt eine Worttrennung am Zeilen- und Seitennende wieder zu einem Wort
+ *   zusammen (ohne Leerzeichen),
  * - behält die Seitenzahl je Norm für den Herkunftsnachweis,
  * - kennzeichnet OCR-Ergebnisse ausdrücklich als prüfungsbedürftig.
  *
@@ -28,17 +29,68 @@ import { normalizeWhitespace } from "../structure/normalize";
 const FOOTNOTE_LINE = /^(?:[¹²³⁴⁵⁶⁷⁸⁹⁰]+|[*†‡]{1,3}|\d{1,3}\))\s+\S/;
 const PAGE_NUMBER = /^(?:[-–—]\s*)?(?:seite|page|s\.)?\s*\d{1,4}\s*(?:[-–—])?$/i;
 
-const normalizeLine = (value: string): string =>
-  normalizeWhitespace(value)
-    .replace(/\s+/g, " ")
-    .replace(/(\p{Ll})-\s*$/u, "$1");
+/**
+ * „Seite 3“, „- 12 -“ und „S. 5“ sind eindeutig Seitennummern. Eine nackte
+ * Zahl gilt nur ganz am Blattrand als Seitennummer, damit ein Jahr oder eine
+ * Listennummer im Text nicht stillschweigend verschwindet.
+ */
+const isPageNumber = (text: string, page: PreparedPage, y: number): boolean => {
+  if (!PAGE_NUMBER.test(text)) return false;
+  if (/seite|page|s\.|[-–—]/i.test(text)) return true;
+  return y <= page.height * 0.06 || y >= page.height * 0.94;
+};
 
+/**
+ * Der Zeilenend-Bindestrich bleibt erhalten: Er ist der einzige Beleg dafür,
+ * dass ein Wort getrennt wurde, und wird erst beim Zusammenführen ausgewertet.
+ * Ein früheres Entfernen machte jede Worttrennung unkenntlich und erzeugte
+ * anschließend ein Leerzeichen mitten im Wort.
+ */
+const normalizeLine = (value: string): string =>
+  normalizeWhitespace(value).replace(/\s+/g, " ");
+
+/** Vergleichsschlüssel für wiederkehrende Kopf-/Fußzeilen (ohne Trennzeichen). */
 const lineKey = (value: string): string =>
   normalizeLine(value)
     .toLowerCase()
+    .replace(/(\p{Ll})-$/u, "$1")
     .replace(/\d+/g, "#")
     .replace(/\s+/g, " ")
     .trim();
+
+const LOWER_CONTINUATION = /^[a-zäöüß]/;
+const STRUCTURAL_CONTINUATION = /^(?:§|Art\.|Artikel|\d+\.)/;
+
+/**
+ * Entscheidet, ob eine Zeile die vorherige fortsetzt, und liefert den
+ * zusammengeführten Text.
+ *
+ * - Worttrennung („Verfassungsän-“ + „derung“): der Bindestrich entfällt, es
+ *   wird ohne Leerzeichen angehängt — am Zeilen- wie am Seitenende.
+ * - gewöhnlicher Umbruch: Verbindung mit einem Leerzeichen; ein
+ *   Kleinbuchstabe am Anfang belegt im Deutschen eine Fortsetzung, denn ein
+ *   neuer Satz beginnt groß. Das gilt am Seitenende wie mitten auf der Seite.
+ * - echter Bindestrich vor einem großen Wort („Baden-“ + „Württemberg“) bleibt
+ *   unverbunden, weil daraus kein neues Wort entsteht.
+ *
+ * Ein Trennstrich, der eine Zusammensetzung nur trennt („Anti-“ + „diskriminierung“),
+ * wird bewusst wie eine Silbentrennung behandelt; aus dem PDF ist nicht
+ * entscheidbar, ob der Bindestrich zur Schreibweise gehört.
+ */
+const continuedLineText = (
+  previous: ExtractedBlock,
+  text: string,
+  pageNumber: number,
+): string | null => {
+  if (previous.kind !== "text") return null;
+  if (!LOWER_CONTINUATION.test(text) || STRUCTURAL_CONTINUATION.test(text)) {
+    return null;
+  }
+  if (PAGE_NUMBER.test(text) || PAGE_NUMBER.test(previous.text)) return null;
+  if (/\p{L}-$/u.test(previous.text)) return joinContinuation(previous.text, text);
+  if (previous.page !== pageNumber && previous.page !== pageNumber - 1) return null;
+  return `${previous.text} ${text}`.replace(/\s+/g, " ");
+};
 
 type PreparedPage = {
   pageNumber: number;
@@ -56,20 +108,25 @@ const preparePage = (page: PdfPageInput): PreparedPage => ({
     .filter((line) => line.text.length > 0),
 });
 
-/** Entfernt Zeilen, die auf mindestens der Hälfte der Seiten im Kopf/Fuß stehen. */
+/**
+ * Entfernt Seitennummern im Kopf/Fuß immer und wiederkehrende Kopf-/Fußzeilen
+ * ab drei Seiten. Bisher blieben Seitennummern ohne wiederkehrende Zeile im
+ * Text stehen und wurden dann mitten in die Norm hinein fortgeschrieben.
+ */
 export const stripRepeatedMargins = (pages: readonly PreparedPage[]): { pages: PreparedPage[]; removed: string[] } => {
-  if (pages.length < 3) return { pages: [...pages], removed: [] };
   const counts = new Map<string, number>();
-  for (const page of pages) {
-    const seen = new Set<string>();
-    for (const line of page.lines) {
-      const inMargin = line.y <= page.height * 0.12 || line.y >= page.height * 0.86;
-      if (!inMargin) continue;
-      const key = lineKey(line.text);
-      if (!key || PAGE_NUMBER.test(line.text)) continue;
-      if (!seen.has(key)) {
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-        seen.add(key);
+  if (pages.length >= 3) {
+    for (const page of pages) {
+      const seen = new Set<string>();
+      for (const line of page.lines) {
+        const inMargin = line.y <= page.height * 0.12 || line.y >= page.height * 0.86;
+        if (!inMargin) continue;
+        const key = lineKey(line.text);
+        if (!key || PAGE_NUMBER.test(line.text)) continue;
+        if (!seen.has(key)) {
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+          seen.add(key);
+        }
       }
     }
   }
@@ -78,16 +135,15 @@ export const stripRepeatedMargins = (pages: readonly PreparedPage[]): { pages: P
       .filter(([, count]) => count / pages.length >= 0.5)
       .map(([key]) => key),
   );
-  if (repeated.size === 0) return { pages: [...pages], removed: [] };
   const removed: string[] = [];
   const cleaned = pages.map((page) => ({
     ...page,
     lines: page.lines.filter((line) => {
       const inMargin = line.y <= page.height * 0.12 || line.y >= page.height * 0.86;
       if (!inMargin) return true;
-      const key = lineKey(line.text);
-      const drop = repeated.has(key) || PAGE_NUMBER.test(line.text);
-      if (drop && !PAGE_NUMBER.test(line.text)) removed.push(line.text);
+      if (isPageNumber(line.text, page, line.y)) return false;
+      const drop = repeated.has(lineKey(line.text));
+      if (drop) removed.push(line.text);
       return !drop;
     }),
   }));
@@ -141,28 +197,40 @@ export const reconstructPdfBlocks = (input: readonly PdfPageInput[]): PdfLayoutR
 
   const blocks: ExtractedBlock[] = [];
   let pagesWithText = 0;
+  // Der Vorgängerblock bleibt über die Seitengrenze erhalten. Ein Rücksetzen je
+  // Seite verhinderte bisher jede Zusammenführung über einen Seitenumbruch —
+  // eine Worttrennung am Seitenende blieb dadurch dauerhaft getrennt.
+  let previous: ExtractedBlock | null = null;
   for (const page of stripped.pages) {
     const lines = orderPageLines(page);
     if (lines.some((line) => line.text.trim().length > 0)) pagesWithText += 1;
-    let previous: ExtractedBlock | null = null;
+    const columnStart = isTwoColumn(page)
+      ? lines.find((line) => line.x >= page.width * 0.48)
+      : undefined;
     for (const line of lines) {
       const text = line.text.trim();
       if (!text) continue;
+      const margin = line.y <= page.height * 0.12 || line.y >= page.height * 0.86;
+      const startsColumn = line === columnStart;
       const bottom = line.y >= page.height * 0.86;
       const kind: ExtractedBlock["kind"] = bottom && FOOTNOTE_LINE.test(text) ? "footnote" : "text";
-      if (
-        kind === "text" &&
-        previous &&
-        previous.kind === "text" &&
-        previous.page === page.pageNumber &&
-        /-$/.test(previous.text) === false &&
-        /^[a-zäöüß]/.test(text) &&
-        !/^(§|Art\.|Artikel|\d+\.)/.test(text)
-      ) {
-        previous.text = `${previous.text} ${text}`.replace(/\s+/g, " ");
+      // Kopf-/Fußzeilen und Spaltengrenzen trennen: Eine Fortsetzung darf
+      // nicht über sie hinweg zusammengeführt werden.
+      const continued =
+        kind === "text" && previous && !margin && !startsColumn && previous.margin !== true
+          ? continuedLineText(previous, text, page.pageNumber)
+          : null;
+      if (previous && continued !== null) {
+        previous.text = continued;
         continue;
       }
-      const block: ExtractedBlock = { kind, text, page: page.pageNumber };
+      const block: ExtractedBlock = {
+        kind,
+        text,
+        page: page.pageNumber,
+        margin,
+        startsColumn,
+      };
       blocks.push(block);
       previous = block;
     }

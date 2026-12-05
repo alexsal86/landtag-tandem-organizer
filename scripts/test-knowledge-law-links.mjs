@@ -312,7 +312,41 @@ try {
   ))[0].result;
   assert.equal(again.ok, true, JSON.stringify(again));
 
-  console.log('Wissensbezüge bestanden: legal_act_id statt lokalem Gesetz, atomare Frage mit Bezug, Duplikat- und Eingabegrenzen, Umhängen mit Revisionen, Entfernen, atomare Sammelzuordnung, mandantenbezogene Lese- und Filterpfade, gesperrte Direktschreibpfade, Rechte- und Mandantengrenzen sowie zurückgerollte Selbsttests.');
+  // 11. Archivierte Fragen halten ihre Gesetzesbezüge entfernbar; nur
+  //     zusammengeführte Fragen und übernommene Zuordnungen bleiben gesperrt.
+  await actor(alice);
+  const archivedQuestion = await ask(officeA, 'Archivierte Frage mit Bezug');
+  const archivedLink = await createLink(archivedQuestion, act, null, null);
+  const archivedBefore = await reload(archivedQuestion.id);
+  await owner();
+  await db.query(
+    `UPDATE public.knowledge_questions
+     SET archived_at = now(),
+         archived_by = $2,
+         archive_reason = 'F-05: archiviert',
+         metadata_event = 'question_archived',
+         metadata_revision = metadata_revision + 1,
+         revision = revision + 1
+     WHERE id = $1`,
+    [archivedQuestion.id, alice],
+  );
+  await actor(alice);
+  const archivedAfter = await reload(archivedQuestion.id);
+  assert.notEqual(archivedAfter.revision, archivedBefore.revision);
+  await read('SELECT public.knowledge_law_link_remove($1,$2)', [
+    archivedLink.id,
+    archivedAfter.revision,
+  ]);
+  assert.equal(
+    (await read(
+      'SELECT count(*)::int AS n FROM public.knowledge_law_links WHERE id=$1',
+      [archivedLink.id],
+    ))[0].n,
+    0,
+    'Archivierte Fragen halten Gesetzesbezüge entfernbar',
+  );
+
+  console.log('Wissensbezüge bestanden: legal_act_id statt lokalem Gesetz, atomare Frage mit Bezug, Duplikat- und Eingabegrenzen, Umhängen mit Revisionen, Entfernen, atomare Sammelzuordnung, mandantenbezogene Lese- und Filterpfade, gesperrte Direktschreibpfade, Rechte- und Mandantengrenzen, entfernbare Bezüge an archivierten Fragen sowie zurückgerollte Selbsttests.');
 } catch (error) {
   console.error(error.message, error.code ?? '', error.query ?? '', error.stack);
   process.exitCode = 1;

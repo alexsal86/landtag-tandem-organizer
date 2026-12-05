@@ -165,6 +165,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `legal-corpus` | `edit-selftest` | Stammdaten, Normtexte und Korrekturfassungen | db | — |
 | `legal-corpus` | `archive-selftest` | Archivieren und Wiederherstellen von Rechtsvorschriften | db | — |
 | `legal-corpus` | `purge-selftest` | Endgültiges Löschen nur für archivierte oder nie veröffentlichte Akten | db | — |
+| `legal-corpus` | `soft-delete-selftest` | Soft Delete blendet aus und behält Büro-Daten | db | — |
 | `legal-corpus` | `import-after-purge-selftest` | Erneuter Import nach endgültigem Löschen | db | — |
 | `legal-corpus` | `global-read` | Globaler Bestand ist für angemeldete Personen lesbar | db | — |
 | `legal-corpus` | `universal-import` | Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff | logic | — |
@@ -709,7 +710,7 @@ Durchsucht Fragen, Kurzantworten und Langantworten mit gepflegtem Suchindex und 
 - **Tabellen:** `knowledge_questions`, `knowledge_question_summaries`, `legal_acts`, `knowledge_law_links`, `topics`
 - **Abhängigkeiten:** `knowledge.ask`
 - **Selbsttests:** `knowledge-lifecycle`, `laws-links`
-- **Unit-Tests:** `src/features/knowledge/logic.test.ts`, `src/features/knowledge/hooks/useKnowledgeQuestions.test.tsx`, `src/features/knowledge/components/KnowledgeLawFilter.test.tsx`
+- **Unit-Tests:** `src/features/knowledge/logic.test.ts`, `src/features/knowledge/hooks/useKnowledgeQuestions.test.tsx`, `src/features/knowledge/components/KnowledgeLawFilter.test.tsx`, `src/features/knowledge/components/KnowledgeWorkspace.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** `e2e/knowledge.spec.ts`, `e2e/knowledge-workspace.spec.ts`
 - **Dokumentation:** `docs/legislative-memory.md`
@@ -1053,7 +1054,7 @@ Quellunabhängiger Import für Rechtsvorschriften: Das versionierte JSON-Format 
 - Keine.
 
 ### `knowledge.legal-admin` — Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen
-Superadmin-Verwaltung „Rechtsdatenbestand“ mit sechs Reitern: Übersicht, Rechtsvorschriften, Import, Importhistorie, Nutzung und Datenquellen. Der Reiter „Nutzung“ zeigt ausschließlich aggregierte Kennzahlen zur Verwendung des Bestands, ohne Fragetexte, Notizinhalte oder Zuordnung zu einzelnen Büros; nach Akte und offenen Fragen lässt sich die Pflege priorisieren. Die Übersicht zeigt serverseitig aggregierte Kennzahlen zu Akten, veröffentlichten, unveröffentlichten, historischen, zukünftigen und unvollständigen Fassungen sowie fehlgeschlagenen Importen, dazu die letzten Importe und offenen Fassungen. Die Aktenliste ist durchsuchbar und serverseitig paginiert; die Detailansicht zeigt alle Fassungen mit Gültigkeitszeitraum, Fundstelle, Quelle, Prüf- und Veröffentlichungsstatus und öffnet eine administrative Vorschau auch unveröffentlichter Fassungen über die bestehende Reader-Struktur. Der Import-Assistent prüft Dateityp und -größe, nutzt den vorhandenen Validator und die Adapterpipeline, führt einen Dry Run aus, verlangt ausdrückliche Bestätigung aller Hinweise und übernimmt transaktional und idempotent über legal_corpus_import; die Fassung bleibt unveröffentlicht. Ein separater Schritt dokumentiert fachliche Prüfung (Prüfer, Zeitpunkt, Notiz) und Veröffentlichung (Veröffentlicher, Zeitpunkt); veröffentlichte Fassungen bleiben unveränderlich. Stammdaten einer Akte sowie unveröffentlichte Fassungen und ihre Normtexte lassen sich mit Revisionsschutz nachträglich berichtigen; eine Änderung setzt die fachliche Prüfung zurück. Für veröffentlichte Fassungen wird eine neue, unveröffentlichte Korrekturfassung mit Begründung geklont, die erneut geprüft und veröffentlicht werden muss. Veröffentlichte Fassungen lassen sich depublizieren und anschließend wieder bearbeiten. Rechtsvorschriften lassen sich in der Aktenansicht auch mit veröffentlichten Fassungen archivieren; dafür ist eine Begründung erforderlich. Die Akte wird aus Katalog und Auswahl für neue Verknüpfungen ausgeblendet, bleibt aber mit allen Fassungen, Normen, Fragen, Anmerkungen, Mandantenverknüpfungen und append-only-Protokollen vollständig bestehen und kann jederzeit wiederhergestellt werden. Neue oder geänderte Fassungen sind während der Archivierung gesperrt; der Vorgang schützt die Aktenrevision. Endgültiges Löschen ist davon getrennt und nur als ausdrücklich bestätigter Purge für archivierte oder nie veröffentlichte Akten möglich. Veröffentlichte, nicht archivierte Akten müssen zuerst archiviert werden; eine nur depublizierte Akte gilt weiterhin als veröffentlicht. Der Purge zählt bestehende Fragen, Anmerkungen, Wissensbezüge, Vorgänge, private Norm-Notizen und Fraktionsvermerke, verlangt bei Bedarf eine zusätzliche Bestätigung und entfernt Wissensbezüge sowie Vorgangszuordnungen; Notizen und Fraktionsvermerke werden mit der Akte endgültig gelöscht, Fragen und Anmerkungen der Büros bleiben erhalten. Ein durch den Purge entwerteter Importlauf blockiert einen späteren identischen Import nicht: Er wird als ersetzt markiert, der neue Lauf legt die Akte erneut an. Die Importhistorie ist filterbar und unveränderlich, Datenquellen werden aus dem typisierten Register und legal_sources angezeigt. Synthetische Testdaten bleiben dauerhaft gekennzeichnet; eine Freigabe in der Oberfläche ersetzt keine Nutzungsrechte.
+Superadmin-Verwaltung „Rechtsdatenbestand“ mit sechs Reitern: Übersicht, Rechtsvorschriften, Import, Importhistorie, Nutzung und Datenquellen. Der Reiter „Nutzung“ zeigt ausschließlich aggregierte Kennzahlen zur Verwendung des Bestands, ohne Fragetexte, Notizinhalte oder Zuordnung zu einzelnen Büros; nach Akte und offenen Fragen lässt sich die Pflege priorisieren. Die Übersicht zeigt serverseitig aggregierte Kennzahlen zu Akten, veröffentlichten, unveröffentlichten, historischen, zukünftigen und unvollständigen Fassungen sowie fehlgeschlagenen Importen, dazu die letzten Importe und offenen Fassungen. Die Aktenliste ist durchsuchbar und serverseitig paginiert; die Detailansicht zeigt alle Fassungen mit Gültigkeitszeitraum, Fundstelle, Quelle, Prüf- und Veröffentlichungsstatus und öffnet eine administrative Vorschau auch unveröffentlichter Fassungen über die bestehende Reader-Struktur. Der Import-Assistent prüft Dateityp und -größe, nutzt den vorhandenen Validator und die Adapterpipeline, führt einen Dry Run aus, verlangt ausdrückliche Bestätigung aller Hinweise und übernimmt transaktional und idempotent über legal_corpus_import; die Fassung bleibt unveröffentlicht. Ein separater Schritt dokumentiert fachliche Prüfung (Prüfer, Zeitpunkt, Notiz) und Veröffentlichung (Veröffentlicher, Zeitpunkt); veröffentlichte Fassungen bleiben unveränderlich. Stammdaten einer Akte sowie unveröffentlichte Fassungen und ihre Normtexte lassen sich mit Revisionsschutz nachträglich berichtigen; eine Änderung setzt die fachliche Prüfung zurück. Für veröffentlichte Fassungen wird eine neue, unveröffentlichte Korrekturfassung mit Begründung geklont, die erneut geprüft und veröffentlicht werden muss. Veröffentlichte Fassungen lassen sich depublizieren und anschließend wieder bearbeiten. Rechtsvorschriften lassen sich in der Aktenansicht auch mit veröffentlichten Fassungen archivieren; dafür ist eine Begründung erforderlich. Die Akte wird aus Katalog und Auswahl für neue Verknüpfungen ausgeblendet, bleibt aber mit allen Fassungen, Normen, Fragen, Anmerkungen, Mandantenverknüpfungen und append-only-Protokollen vollständig bestehen und kann jederzeit wiederhergestellt werden. Neue oder geänderte Fassungen sind während der Archivierung gesperrt; der Vorgang schützt die Aktenrevision. Endgültiges Löschen ist davon getrennt und nur als ausdrücklich bestätigter Purge für archivierte oder nie veröffentlichte Akten möglich. Veröffentlichte, nicht archivierte Akten müssen zuerst archiviert werden; eine nur depublizierte Akte gilt weiterhin als veröffentlicht. Der Purge zählt bestehende Fragen, Anmerkungen, Wissensbezüge, Vorgänge, private Norm-Notizen und Fraktionsvermerke, verlangt bei Bedarf eine zusätzliche Bestätigung und entfernt Wissensbezüge sowie Vorgangszuordnungen; Notizen und Fraktionsvermerke werden mit der Akte endgültig gelöscht, Fragen und Anmerkungen der Büros bleiben erhalten. Seit F-03 zählt er zusätzlich Textmarkierungen, private Notizen, Aufgabenbezüge und Beobachtungen der Büros und verlangt deren ausdrückliche Bestätigung, bevor er sie mit der Akte löscht. Alternativ blendet ein Soft Delete die Akte nur aus und lässt alle Büro-Daten bei den Büros; die Archiv-Wiederherstellung ist dann gesperrt und der Soft Delete lässt sich aufheben, während der Purge der endgültige Schritt bleibt. Bereits archivierte Akten sind vom Soft Delete ausgenommen, damit ihr Archivgrund nicht überschrieben wird; dort bleibt der Purge der endgültige Weg. Ein durch den Purge entwerteter Importlauf blockiert einen späteren identischen Import nicht: Er wird als ersetzt markiert, der neue Lauf legt die Akte erneut an. Die Importhistorie ist filterbar und unveränderlich, Datenquellen werden aus dem typisierten Register und legal_sources angezeigt. Synthetische Testdaten bleiben dauerhaft gekennzeichnet; eine Freigabe in der Oberfläche ersetzt keine Nutzungsrechte.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1066,12 +1067,12 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit sechs Reitern: Übersicht, Re
 - **Services:** —
 - **Hooks:** `src/features/knowledge/legal-admin/hooks.ts`
 - **Edge Functions:** —
-- **Datenbankfunktionen:** `legal_corpus_admin_overview`, `legal_corpus_admin_acts`, `legal_corpus_admin_act`, `legal_corpus_admin_version`, `legal_corpus_admin_identity`, `legal_corpus_admin_imports`, `legal_corpus_admin_verify`, `legal_corpus_admin_act_update`, `legal_corpus_admin_act_archive`, `legal_corpus_admin_act_restore`, `legal_corpus_admin_act_purge`, `legal_corpus_admin_act_usage`, `legal_corpus_admin_version_unpublish`, `legal_corpus_admin_version_edit`, `legal_corpus_admin_correction_create`, `legal_corpus_edit_selftest`, `legal_corpus_archive_selftest`, `legal_corpus_purge_selftest`, `legal_corpus_import_after_purge_selftest`, `legal_admin_provision_hash`, `legal_act_version_publish`, `legal_corpus_import`, `legal_corpus_import_read`, `legal_act_classify`, `legal_corpus_admin_sources`, `legal_corpus_admin_usage`
-- **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`, `legal_sources`, `law_provision_notes`, `law_fraktion_notes`
+- **Datenbankfunktionen:** `legal_corpus_admin_overview`, `legal_corpus_admin_acts`, `legal_corpus_admin_act`, `legal_corpus_admin_version`, `legal_corpus_admin_identity`, `legal_corpus_admin_imports`, `legal_corpus_admin_verify`, `legal_corpus_admin_act_update`, `legal_corpus_admin_act_archive`, `legal_corpus_admin_act_restore`, `legal_corpus_admin_act_purge`, `legal_corpus_admin_act_soft_delete`, `legal_corpus_admin_act_soft_delete_restore`, `legal_corpus_admin_act_usage`, `legal_corpus_admin_version_unpublish`, `legal_corpus_admin_version_edit`, `legal_corpus_admin_correction_create`, `legal_corpus_edit_selftest`, `legal_corpus_archive_selftest`, `legal_corpus_purge_selftest`, `legal_corpus_soft_delete_selftest`, `legal_corpus_import_after_purge_selftest`, `legal_admin_provision_hash`, `legal_act_version_publish`, `legal_corpus_import`, `legal_corpus_import_read`, `legal_act_classify`, `legal_corpus_admin_sources`, `legal_corpus_admin_usage`
+- **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `legal_import_runs`, `legal_import_findings`, `legal_sources`, `law_provision_notes`, `law_fraktion_notes`, `law_text_highlights`, `law_private_notes`, `law_task_links`, `legal_watchlist`
 - **Abhängigkeiten:** `knowledge.legal-corpus`, `knowledge.legal-import`, `knowledge.law-text-reader`
 - **Selbsttests:** `legal-corpus`
 - **Unit-Tests:** `src/features/knowledge/legal-admin/__tests__/logic.test.ts`, `src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx`, `src/features/knowledge/legal-admin/__tests__/api.test.ts`
-- **Integrationstests:** `scripts/test-legal-security-hardening.mjs`
+- **Integrationstests:** `scripts/test-legal-security-hardening.mjs`, `scripts/test-legal-purge-soft-delete.mjs`
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/legal-import-administration.md`
 
@@ -1103,7 +1104,10 @@ Superadmin-Verwaltung „Rechtsdatenbestand“ mit sechs Reitern: Übersicht, Re
 - src/features/knowledge/legal-admin/__tests__/logic.test.ts
 - src/features/knowledge/legal-admin/__tests__/LegalCorpusAdmin.test.tsx
 - scripts/test-legal-base-migration.mjs
+- scripts/test-legal-security-hardening.mjs
 - supabase/migrations/20261203920000_unified_legal_base.sql
+- supabase/migrations/20261204009500_legal_act_purge_usage_soft_delete.sql
+- supabase/migrations/20261204009700_legal_soft_delete_selftest.sql
 - src/features/selftest/scenarios/legal-corpus.ts
 - src/components/administration/AdminSidebar.tsx
 - src/pages/Administration.tsx
@@ -1143,7 +1147,7 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 - **Tabellen:** `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`, `knowledge_law_links`, `tasks`
 - **Abhängigkeiten:** `knowledge.legal-corpus`, `knowledge.laws-catalog`, `tasks.create`
 - **Selbsttests:** `law-text-reader`
-- **Unit-Tests:** `src/features/knowledge/laws/reader.test.ts`, `src/features/knowledge/laws/compare.test.ts`, `src/features/knowledge/laws/provisionActions.test.ts`, `src/features/knowledge/laws/provisionPicker.test.ts`, `src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx`, `src/features/knowledge/laws/components/LawTextComparison.test.tsx`, `src/features/knowledge/laws/components/LawTextReader.test.tsx`, `src/features/knowledge/legal-import/schgPilot.test.ts`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/laws/selection.test.ts`, `src/features/knowledge/laws/components/LawSelectionTaskDialog.test.tsx`
+- **Unit-Tests:** `src/features/knowledge/laws/reader.test.ts`, `src/features/knowledge/laws/compare.test.ts`, `src/features/knowledge/laws/provisionActions.test.ts`, `src/features/knowledge/laws/provisionPicker.test.ts`, `src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx`, `src/features/knowledge/laws/components/LawTextComparison.test.tsx`, `src/features/knowledge/laws/components/LawTextReader.test.tsx`, `src/features/knowledge/legal-import/schgPilot.test.ts`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/laws/selection.test.ts`, `src/features/knowledge/laws/components/LawSelectionTaskDialog.test.tsx`, `src/utils/shareNotifications.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/law-text-reader.md`
@@ -1190,6 +1194,7 @@ Reiter „Gesetzestext“ in der Gesetzesakte mit einem digitalen Reader für ve
 - src/features/knowledge/laws/selection.test.ts
 - src/features/knowledge/laws/components/LawSelectionTaskDialog.tsx
 - src/features/knowledge/laws/components/LawSelectionTaskDialog.test.tsx
+- src/utils/shareNotifications.ts
 
 **Bekannte Einschränkungen**
 
@@ -1436,7 +1441,7 @@ Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem zentralen 
 - **Tabellen:** `knowledge_law_links`, `knowledge_questions`, `knowledge_question_events`, `legal_acts`, `legal_act_versions`, `legal_provisions`, `legal_provision_versions`
 - **Abhängigkeiten:** —
 - **Selbsttests:** `laws-links`, `legislative-memory`
-- **Unit-Tests:** `src/features/knowledge/laws/logic.test.ts`, `src/features/knowledge/laws/provisionActions.test.ts`, `src/features/knowledge/laws/provisionPicker.test.ts`, `src/features/knowledge/laws/components/LegalProvisionPicker.test.tsx`, `src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/components/KnowledgeLawLinksPanel.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx`, `src/features/knowledge/components/AskQuestionDialog.test.tsx`, `src/features/selftest/scenarios/legislative-memory.test.ts`, `src/features/knowledge/laws/selection.test.ts`
+- **Unit-Tests:** `src/features/knowledge/laws/logic.test.ts`, `src/features/knowledge/laws/provisionActions.test.ts`, `src/features/knowledge/laws/provisionPicker.test.ts`, `src/features/knowledge/laws/components/LegalProvisionPicker.test.tsx`, `src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx`, `src/features/knowledge/laws/hooks.test.tsx`, `src/features/knowledge/components/KnowledgeLawLinksPanel.test.tsx`, `src/features/knowledge/laws/components/LawDetail.test.tsx`, `src/features/knowledge/laws/components/LawKnowledgeAssignDialog.test.tsx`, `src/features/knowledge/components/AskQuestionDialog.test.tsx`, `src/features/selftest/scenarios/legislative-memory.test.ts`, `src/features/knowledge/laws/selection.test.ts`, `src/features/knowledge/components/KnowledgeLawLinkDialog.test.tsx`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/legislative-memory.md`
@@ -1484,6 +1489,7 @@ Mandantenbezogene Junction zwischen bestehenden Wissensfragen und dem zentralen 
 - src/features/knowledge/laws/components/LawKnowledgeOverview.tsx
 - src/features/knowledge/laws/components/CentralLawDetail.tsx
 - src/features/selftest/scenarios/law-text-reader.ts
+- supabase/migrations/20261204009600_knowledge_law_link_remove_archived.sql
 
 **Bekannte Einschränkungen**
 
@@ -1813,7 +1819,7 @@ Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat ko
 - **Tabellen:** `law_text_highlights`, `law_private_notes`, `law_provision_notes`, `law_provision_note_events`, `law_provision_note_mentions`, `law_task_links`, `legal_provisions`, `legal_provision_versions`, `tasks`, `notifications`
 - **Abhängigkeiten:** `knowledge.law-text-reader`, `knowledge.law-provision-notes`, `tasks.create`
 - **Selbsttests:** `law-text-reader`
-- **Unit-Tests:** `src/features/knowledge/laws/annotations.test.ts`, `src/features/knowledge/laws/components/LawTextReader.test.tsx`, `src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx`
+- **Unit-Tests:** `src/features/knowledge/laws/annotations.test.ts`, `src/features/knowledge/laws/components/LawTextReader.test.tsx`, `src/features/knowledge/laws/components/LawProvisionKnowledge.test.tsx`, `src/features/knowledge/laws/components/LawSelectionTaskDialog.test.tsx`, `src/utils/shareNotifications.test.ts`
 - **Integrationstests:** —
 - **Browser-Tests:** —
 - **Dokumentation:** `docs/law-notes.md`, `docs/law-search.md`
@@ -1835,6 +1841,7 @@ Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat ko
 - src/features/selftest/scenarios/law-text-reader.ts
 - src/integrations/supabase/types.ts
 - docs/law-notes.md
+- src/utils/shareNotifications.ts
 
 **Bekannte Einschränkungen**
 

@@ -12,6 +12,7 @@ import type {
   AdminActArchiveResult,
   AdminActDetail,
   AdminActPurgeResult,
+  AdminActSoftDeleteResult,
   AdminActUsage,
   AdminActUpdateInput,
   AdminUsage,
@@ -258,6 +259,26 @@ export const purgeAdminAct = (
     p_act: actId,
     p_revision: revision,
     p_acknowledge_usage: acknowledgeUsage,
+  });
+
+export const softDeleteAdminAct = (
+  actId: string,
+  revision: number,
+  reason: string,
+): Promise<AdminActSoftDeleteResult> =>
+  call("legal_corpus_admin_act_soft_delete", {
+    p_act: actId,
+    p_revision: revision,
+    p_reason: reason,
+  });
+
+export const restoreSoftDeletedAdminAct = (
+  actId: string,
+  revision: number,
+): Promise<{ id: string; deleted_at: string | null; archived_at: string | null; revision: number }> =>
+  call("legal_corpus_admin_act_soft_delete_restore", {
+    p_act: actId,
+    p_revision: revision,
   });
 
 export const unpublishAdminVersion = (

@@ -317,3 +317,27 @@ it("zeigt einen Revisionskonflikt im Dialog und lässt die Eingaben stehen", asy
     "Gesetzesbezug hinzufügen",
   );
 });
+
+it("hält Gesetzesbezüge an archivierten Fragen entfernbar", async () => {
+  state.mutateAsync.mockResolvedValue(undefined);
+  state.links = [makeLink()];
+  renderPanel(true, {
+    archived_at: "2026-02-01T00:00:00Z",
+  } as Partial<KnowledgeCard>);
+
+  expect(
+    screen.queryByRole("button", { name: /Gesetzesbezug hinzufügen/ }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Gesetzesbezug Schulgesetz Baden-Württemberg entfernen",
+    }),
+  );
+
+  await waitFor(() =>
+    expect(state.mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "knowledge_law_link_remove" }),
+    ),
+  );
+});

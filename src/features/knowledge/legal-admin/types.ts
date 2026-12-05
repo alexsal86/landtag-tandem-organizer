@@ -131,6 +131,9 @@ export type AdminActDetail = {
   archived_at: string | null;
   archived_by: string | null;
   archive_reason: string | null;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  delete_reason: string | null;
   ever_published: boolean;
   revision: number;
   versions: AdminVersion[];
@@ -177,6 +180,10 @@ export type AdminActUsage = {
   proceedings: number;
   provision_notes: number;
   faction_notes: number;
+  text_highlights: number;
+  private_notes: number;
+  task_links: number;
+  watchlist: number;
 };
 
 export type AdminUsageAct = {
@@ -370,6 +377,25 @@ export type AdminActPurgeResult = {
   proceedings: number;
   provision_notes: number;
   faction_notes: number;
+  text_highlights: number;
+  private_notes: number;
+  task_links: number;
+  watchlist: number;
+};
+
+export type AdminActSoftDeleteResult = {
+  id: string;
+  canonical_key: string;
+  title: string;
+  deleted_at: string;
+  deleted_by: string | null;
+  delete_reason: string | null;
+  archived_at: string | null;
+  revision: number;
+  text_highlights: number;
+  private_notes: number;
+  task_links: number;
+  watchlist: number;
 };
 
 export type AdminActUpdateInput = {
