@@ -579,9 +579,10 @@ function DayDivider({ label, date, first = false }: { label: string; date: Date;
   );
 }
 
-function AppointmentConflictLink({ conflict, appointment }: {
+function AppointmentConflictLink({ conflict, appointment, className }: {
   conflict: FocusCardConflict;
   appointment: DashboardData["appointments"][number];
+  className?: string;
 }) {
   const formatTime = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const detail = conflict.kind === "overlap"
@@ -592,7 +593,7 @@ function AppointmentConflictLink({ conflict, appointment }: {
       <TooltipTrigger asChild>
         <Link to={`/calendar?date=${berlinDayKey(appointment.start_time)}&highlight=${encodeURIComponent(appointment.external ? `external-${appointment.id}` : appointment.id)}`}
           aria-label={`Konflikt: ${label}. Anschlusstermin im Kalender öffnen`}
-          className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline">
+          className={cn("pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline", className)}>
           <CircleAlert className="size-3" aria-hidden="true" />
           Konflikt
         </Link>
