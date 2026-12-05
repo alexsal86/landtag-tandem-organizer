@@ -9,6 +9,7 @@ import { useMyWorkDecisionsData } from "@/hooks/useMyWorkDecisionsData";
 import { useDashboardRealtime } from "@/hooks/useDashboardRealtime";
 import { STALE_TIME } from "@/lib/query-cache";
 import { supabase } from "@/integrations/supabase/client";
+import { useNextJourFixeDate, useOpenAppointmentRequests } from "@/features/appointment-requests/useAppointmentRequests";
 import { dayContextLine } from "@/utils/dashboard/dayContextLine";
 import { useAlerts as useAppointmentChangeAlerts } from "@/features/appointments/change-alerts/AppointmentChangeAlerts";
 import { useTodayBriefings } from "@/features/briefings/hooks/useTodayBriefings";
@@ -21,6 +22,8 @@ export function DashboardDaySummary() {
   const now = useSharedNow();
   const briefings = useTodayBriefings();
   const decisions = useMyWorkDecisionsData(user?.id);
+  const requests = useOpenAppointmentRequests();
+  const nextJourFixe = useNextJourFixeDate();
   const alerts = useAppointmentChangeAlerts();
   const changeAlerts = alerts.data ?? [];
   useDashboardRealtime(user?.id, currentTenant?.id);
@@ -54,16 +57,18 @@ export function DashboardDaySummary() {
     [schedule.data, changeAlerts],
   );
   if (!user || !currentTenant) return null;
-  if (schedule.isPending || decisions.loading || briefings.isPending || alerts.isPending) return null;
+  if (schedule.isPending || decisions.loading || briefings.isPending || alerts.isPending || requests.isPending || nextJourFixe.isPending) return null;
   if (briefings.data?.length) return null;
-  const hasError = schedule.isError || Boolean(decisions.error) || briefings.isError || alerts.isError;
+  const hasError = schedule.isError || Boolean(decisions.error) || briefings.isError || alerts.isError || requests.isError || nextJourFixe.isError;
   const retryAll = () => {
     void schedule.refetch();
     void decisions.refetch();
     void briefings.refetch();
     void alerts.refetch();
+    void requests.refetch();
+    void nextJourFixe.refetch();
   };
-  const line = !hasError ? dayContextLine(scheduleEvents, changeAlerts, decisions.decisions, now) : null;
+  const line = !hasError ? dayContextLine(scheduleEvents, changeAlerts, decisions.decisions, now, requests.data ?? [], nextJourFixe.data ?? null) : null;
   if (!line && !hasError) return null;
   return <div className="max-w-5xl text-xl/7 font-normal text-muted-foreground" aria-live="polite">
     {line && <p>{line}</p>}

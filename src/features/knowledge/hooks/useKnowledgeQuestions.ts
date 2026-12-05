@@ -10,6 +10,8 @@ import { useTenant } from "@/hooks/useTenant";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenantProfiles } from "@/hooks/useTenantProfiles";
 import type { Database } from "@/integrations/supabase/types";
+import { hasQueryId, invalidateKnowledgeRoots, knowledgeKey } from "../queryRoots";
+export { knowledgeKey } from "../queryRoots";
 import type {
   KnowledgeView,
   KnowledgeSummary,
@@ -20,12 +22,15 @@ import type {
   KnowledgeEvent,
 } from "../types";
 
-export const knowledgeKey = (userId?: string, tenantId?: string) =>
-  ["knowledge-qa", userId, tenantId] as const;
 export function useKnowledgeScope() {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  return { userId: user?.id, tenantId: currentTenant?.id };
+  const activeTenant =
+    hasQueryId(currentTenant?.id) && currentTenant?.is_active !== false;
+  return {
+    userId: hasQueryId(user?.id) ? user.id : undefined,
+    tenantId: activeTenant ? currentTenant?.id : undefined,
+  };
 }
 export function useKnowledgePeople() {
   const profiles = useTenantProfiles();
@@ -74,11 +79,7 @@ export function useKnowledgeQuestions(
           table: "knowledge_questions",
           filter: `tenant_id=eq.${tenantId}`,
         },
-        () => {
-          void client.invalidateQueries({
-            queryKey: knowledgeKey(userId, tenantId),
-          });
-        },
+        () => invalidateKnowledgeRoots(client, userId, tenantId),
       )
       .subscribe();
     return () => {
@@ -99,7 +100,9 @@ export function useKnowledgeQuestions(
       questionId,
       filters,
     ],
-    enabled: Boolean(enabled && userId && tenantId && !questionId),
+    enabled: Boolean(
+      enabled && userId && tenantId && !hasQueryId(questionId),
+    ),
     initialPageParam: null as
       import("@/integrations/supabase/types").Json | null,
     getNextPageParam: (last: KnowledgePage) => last.next_cursor ?? undefined,
@@ -189,15 +192,14 @@ export function useKnowledgeWrite() {
       if (error) throw new Error(error.message);
       return data as unknown as KnowledgeQuestion;
     },
-    onSettled: () =>
-      client.invalidateQueries({ queryKey: knowledgeKey(userId, tenantId) }),
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }
 export function useKnowledgeAttachments(questionId: string) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "attachments", questionId],
-    enabled: Boolean(userId && tenantId),
+    enabled: Boolean(userId && tenantId && hasQueryId(questionId)),
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .from("knowledge_question_attachments")
@@ -218,7 +220,9 @@ export function useKnowledgeHistory(questionId: string, enabled: boolean) {
   const { userId, tenantId } = useKnowledgeScope();
   return useInfiniteQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "history", questionId],
-    enabled: Boolean(enabled && userId && tenantId),
+    enabled: Boolean(
+      enabled && userId && tenantId && hasQueryId(questionId),
+    ),
     initialPageParam: null as number | null,
     getNextPageParam: (last: {
       items: KnowledgeEvent[];
@@ -251,7 +255,7 @@ export function useKnowledgeQuestion(id: string | null) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: [...knowledgeKey(userId, tenantId), "detail", id],
-    enabled: Boolean(id && userId && tenantId),
+    enabled: Boolean(hasQueryId(id) && userId && tenantId),
     staleTime: 60_000,
     refetchOnWindowFocus: true,
     queryFn: async ({ signal }) => {

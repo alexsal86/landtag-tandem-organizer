@@ -1,0 +1,1 @@
+- "Meine Arbeit" holds only personal work tabs; the team cockpit lives in /employee and time tracking in /time, with MY_WORK_RELOCATED_TABS forwarding old ?tab=team/time links so no deep link breaks.

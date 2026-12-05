@@ -4,7 +4,12 @@ import { expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
 const state = vi.hoisted(() => ({
-  tenant: { id: "office-a" },
+  tenant: {
+    id: "office-a",
+    name: "Büro A",
+    tenant_type: "buero" as "buero" | "fraktion",
+    is_active: true,
+  },
   user: { id: "user-a" },
   rpc: vi.fn(),
   from: vi.fn(),
@@ -26,15 +31,19 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { knowledgeKey } from "../hooks/useKnowledgeQuestions";
 import {
   knowledgeLawLinksKey,
+  lawFactionContextKey,
+  lawFactionNoteKey,
   lawKnowledgeKey,
   lawsKey,
   lawsListKey,
-  legalWatchlistKey,
   legalActVersionKey,
   legalActVersionsKey,
   useKnowledgeLawBulkAssign,
   useKnowledgeLawLinks,
   useKnowledgeLawMutations,
+  useLawFactionNote,
+  useLawChangeImpacts,
+  useLawFactionNoteMutations,
   useLawKnowledgeExistingLinks,
   useLawKnowledge,
   useLawFullTextSearch,
@@ -61,6 +70,8 @@ it("requests a bounded central catalog page with the active tenant and search", 
           {
             items: [{ id: "legal-act-1", tenant_id: "office-a" }],
             total_count: 1,
+            next_cursor: null,
+            limit_cap: 50,
           },
         ],
         error: null,
@@ -83,10 +94,11 @@ it("requests a bounded central catalog page with the active tenant and search", 
       p_pinned: true,
       p_watched: true,
       p_limit: 50,
-      p_offset: 0,
+      p_cursor: undefined,
     }),
   );
   expect(result.current.totalCount).toBe(1);
+  expect(result.current.pageSizeMax).toBe(50);
   expect(
     client.getQueryData(
       lawsListKey("user-a", "office-a", "Bau", true, true, 50),
@@ -94,6 +106,99 @@ it("requests a bounded central catalog page with the active tenant and search", 
   ).toBeDefined();
   unmount();
   client.clear();
+});
+
+it("pages the catalog with the opaque cursor of the previous page", async () => {
+  const cursor = {
+    pinned: false,
+    title: "bauordnung",
+    id: "11111111-1111-4111-8111-111111111111",
+  };
+  state.rpc
+    .mockImplementationOnce(() => ({
+      abortSignal: () =>
+        Promise.resolve({
+          data: [
+            {
+              items: [
+                { id: "11111111-1111-4111-8111-111111111111" },
+                { id: "22222222-2222-4222-8222-222222222222" },
+              ],
+              total_count: 3,
+              next_cursor: cursor,
+              limit_cap: 50,
+            },
+          ],
+          error: null,
+        }),
+    }))
+    .mockImplementationOnce(() => ({
+      abortSignal: () =>
+        Promise.resolve({
+          data: [
+            {
+              items: [{ id: "33333333-3333-4333-8333-333333333333" }],
+              total_count: 3,
+              next_cursor: null,
+              limit_cap: 50,
+            },
+          ],
+          error: null,
+        }),
+    }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(() => useLaws({ pageSize: 2 }), {
+    wrapper: wrapperFor(client),
+  });
+
+  await waitFor(() => expect(result.current.items).toHaveLength(2));
+  expect(result.current.hasNextPage).toBe(true);
+  expect(result.current.pageSizeMax).toBe(50);
+  expect(state.rpc).toHaveBeenCalledWith(
+    "law_catalog_list",
+    expect.objectContaining({ p_limit: 2, p_cursor: undefined }),
+  );
+
+  await result.current.fetchNextPage();
+  await waitFor(() => expect(result.current.items).toHaveLength(3));
+  expect(state.rpc).toHaveBeenLastCalledWith(
+    "law_catalog_list",
+    expect.objectContaining({ p_limit: 2, p_cursor: cursor }),
+  );
+  const ids = result.current.items.map((item) => item.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(result.current.hasNextPage).toBe(false);
+  unmount();
+  client.clear();
+});
+
+it("starts no legal query without an active office or a valid legal-act id", async () => {
+  state.from.mockClear();
+  state.tenant.is_active = false;
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { unmount } = renderHook(() => useLegalAct("legal-act-1"), {
+    wrapper: wrapperFor(client),
+  });
+  await Promise.resolve();
+  expect(state.from).not.toHaveBeenCalled();
+  unmount();
+  client.clear();
+
+  state.tenant.is_active = true;
+  const invalidClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const invalid = renderHook(() => useLegalAct("   "), {
+    wrapper: wrapperFor(invalidClient),
+  });
+  await Promise.resolve();
+  expect(state.from).not.toHaveBeenCalled();
+  invalid.unmount();
+  invalidClient.clear();
 });
 
 it("loads one public legal act by id for the linked detail view", async () => {
@@ -321,7 +426,7 @@ it("loads visible law knowledge and its distinct counters through the RPC", asyn
       p_tenant: "office-a",
       p_law: "law-1",
       p_limit: 50,
-      p_offset: 0,
+      p_cursor: undefined,
     }),
   );
   expect(result.current.totalCount).toBe(2);
@@ -373,7 +478,7 @@ it("passes detail filters and returns their distinct counters", async () => {
       p_tenant: "office-a",
       p_law: "law-1",
       p_limit: 10,
-      p_offset: 0,
+      p_cursor: undefined,
       p_provision_mode: "exact",
       p_provision: "§ 1",
       p_status: "verified",
@@ -495,6 +600,9 @@ it("pins a central legal act for the active tenant", async () => {
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: lawsKey("user-a", "office-a"),
   });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: knowledgeKey("user-a", "office-a"),
+  });
   unmount();
   client.clear();
 });
@@ -523,10 +631,10 @@ it("hält nach dem Beobachten Katalog und Beobachtungsliste aktuell", async () =
     p_watch: true,
   });
   expect(invalidate).toHaveBeenCalledWith({
-    queryKey: legalWatchlistKey("user-a", "office-a"),
+    queryKey: lawsKey("user-a", "office-a"),
   });
   expect(invalidate).toHaveBeenCalledWith({
-    queryKey: [...lawsKey("user-a", "office-a"), "list"],
+    queryKey: knowledgeKey("user-a", "office-a"),
   });
   unmount();
   client.clear();
@@ -674,7 +782,149 @@ it("setzt bei einer neuen Volltextsuche den alten Cursor zurück", async () => {
   client.clear();
 });
 
+it("fragt ohne sichtbare Fraktion nur den leichten Kontext ab und lädt keine Note", async () => {
+  state.tenant = {
+    id: "office-a",
+    name: "Büro A",
+    tenant_type: "buero",
+    is_active: true,
+  };
+  state.rpc.mockImplementation((fn: string) => ({
+    abortSignal: () =>
+      Promise.resolve({
+        data:
+          fn === "law_fraktion_note_context"
+            ? { faction_id: null, faction_name: null, can_write: false }
+            : null,
+        error: null,
+      }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLawFactionNote("act-1", "prov-1"),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() =>
+    expect(state.rpc).toHaveBeenCalledWith("law_fraktion_note_context", {
+      p_tenant: "office-a",
+    }),
+  );
+  await waitFor(() => expect(result.current.data?.faction_id).toBeNull());
+  expect(
+    state.rpc.mock.calls.some(([fn]) => fn === "law_fraktion_note_get"),
+  ).toBe(false);
+  expect(
+    client.getQueryData(lawFactionContextKey("user-a", "office-a")),
+  ).toEqual({ faction_id: null, faction_name: null, can_write: false });
+  unmount();
+  client.clear();
+});
+
+it("nutzt im Fraktionsmandanten den bekannten Kontext ohne zusätzlichen RPC und ohne Polling", async () => {
+  state.tenant = {
+    id: "faction-a",
+    name: "Fraktion A",
+    tenant_type: "fraktion",
+    is_active: true,
+  };
+  state.rpc.mockImplementation((fn: string) => ({
+    abortSignal: () =>
+      Promise.resolve({
+        data:
+          fn === "law_fraktion_note_get"
+            ? {
+                faction_id: "faction-a",
+                faction_name: "Fraktion A",
+                can_write: true,
+                note: null,
+              }
+            : null,
+        error: null,
+      }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLawFactionNote("act-1", "prov-1"),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.data?.faction_id).toBe("faction-a"));
+  expect(state.rpc).toHaveBeenCalledTimes(1);
+  expect(state.rpc).toHaveBeenCalledWith("law_fraktion_note_get", {
+    p_tenant: "faction-a",
+    p_act: "act-1",
+    p_provision: "prov-1",
+  });
+  expect(
+    state.rpc.mock.calls.some(([fn]) => fn === "law_fraktion_note_context"),
+  ).toBe(false);
+  const query = client
+    .getQueryCache()
+    .find({ queryKey: lawFactionNoteKey("user-a", "faction-a", "act-1", "prov-1") });
+  expect(query?.options.refetchInterval).toBe(false);
+  expect(query?.options.refetchOnMount).not.toBe("always");
+  expect(query?.options.gcTime).toBe(300_000);
+  unmount();
+  client.clear();
+});
+
+it("invalidiert nach dem Speichern des Fraktionsvermerks nur den gezielten Eintrag", async () => {
+  state.tenant = {
+    id: "faction-a",
+    name: "Fraktion A",
+    tenant_type: "fraktion",
+    is_active: true,
+  };
+  state.rpc.mockResolvedValue({
+    data: { id: "note-1", revision: 1 },
+    error: null,
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const { result, unmount } = renderHook(
+    () => useLawFactionNoteMutations(),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await act(async () => {
+    await result.current.save.mutateAsync({
+      lawId: "act-1",
+      provisionId: "prov-1",
+      body: "Aktualisierte Fraktionslinie.",
+      expectedRevision: 1,
+    });
+  });
+
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: lawFactionNoteKey(
+      "user-a",
+      "faction-a",
+      "act-1",
+      "prov-1",
+    ),
+  });
+  expect(invalidate).not.toHaveBeenCalledWith({ queryKey: lawsKey("user-a", "faction-a") });
+  expect(invalidate).not.toHaveBeenCalledWith({
+    queryKey: knowledgeKey("user-a", "faction-a"),
+  });
+  unmount();
+  client.clear();
+});
+
 it("removes a knowledge-law link and invalidates link and law caches", async () => {
+  state.tenant = {
+    id: "office-a",
+    name: "Büro A",
+    tenant_type: "buero",
+    is_active: true,
+  };
   state.rpc.mockImplementation(() =>
     Promise.resolve({ data: null, error: null }),
   );
@@ -700,6 +950,109 @@ it("removes a knowledge-law link and invalidates link and law caches", async () 
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: knowledgeKey("user-a", "office-a"),
   });
+  unmount();
+  client.clear();
+});
+
+it("reads the change impacts of a published version only from confirmed IDs", async () => {
+  state.tenant = {
+    id: "office-a",
+    name: "Büro A",
+    tenant_type: "buero",
+    is_active: true,
+  };
+  state.rpc.mockImplementation(() => ({
+    abortSignal: () =>
+      Promise.resolve({
+        data: {
+          selected_version_id: "version-2",
+      selected_version_label: "Fassung 2027",
+      selected_valid_from: "2027-01-01",
+      previous_version_id: "version-1",
+      previous_version_label: "Fassung 2020",
+      comparison_available: true,
+      affected_norm_count: 1,
+      knowledge_impact_count: 1,
+      knowledge_link_count: 1,
+      knowledge_impacts: [
+        {
+          link_id: "link-1",
+          question_id: "question-1",
+          question_title: "Frage zum Schulrecht",
+          question_status: "verified",
+          provision_id: "provision-1",
+          canonical_key: "de-bw/schg/paragraph-1",
+          provision_label: "§ 1",
+          change: "changed",
+          linked_version_id: null,
+          linked_version_label: null,
+          version_scope: "norm",
+        },
+      ],
+          faction_note_impact_count: 0,
+          faction_note_impacts: [],
+        },
+        error: null,
+      }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLawChangeImpacts("act-1", "version-2"),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(state.rpc).toHaveBeenCalledWith("law_change_impact_list", {
+    p_tenant: "office-a",
+    p_law: "act-1",
+    p_version: "version-2",
+  });
+  expect(result.current.data?.knowledge_impacts).toHaveLength(1);
+  expect(result.current.data?.affected_norm_count).toBe(1);
+  unmount();
+  client.clear();
+});
+
+it("omits the optional version so the newest published version is compared", async () => {
+  state.tenant = {
+    id: "office-a",
+    name: "Büro A",
+    tenant_type: "buero",
+    is_active: true,
+  };
+  state.rpc.mockImplementation(() => ({
+    abortSignal: () =>
+      Promise.resolve({
+        data: {
+          selected_version_id: "version-2",
+      selected_version_label: "Fassung 2027",
+      comparison_available: false,
+      affected_norm_count: 0,
+      knowledge_impact_count: 0,
+      knowledge_link_count: 0,
+      knowledge_impacts: [],
+          faction_note_impact_count: 0,
+          faction_note_impacts: [],
+        },
+        error: null,
+      }),
+  }));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const { result, unmount } = renderHook(
+    () => useLawChangeImpacts("act-1"),
+    { wrapper: wrapperFor(client) },
+  );
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(state.rpc).toHaveBeenCalledWith("law_change_impact_list", {
+    p_tenant: "office-a",
+    p_law: "act-1",
+  });
+  expect(result.current.data?.comparison_available).toBe(false);
   unmount();
   client.clear();
 });

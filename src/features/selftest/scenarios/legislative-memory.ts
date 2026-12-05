@@ -164,13 +164,11 @@ export const legislativeMemoryScenario: TestScenario = {
           p_query: "",
           p_pinned: false,
           p_limit: 5,
-          p_offset: 0,
         });
         const foreignKnowledge = await call("law_knowledge_list", {
           p_tenant: ctx.tenantId,
           p_law: crypto.randomUUID(),
           p_limit: 5,
-          p_offset: 0,
         });
         const directLaw = await dbTable("legal_acts").insert({
           jurisdiction: "land",

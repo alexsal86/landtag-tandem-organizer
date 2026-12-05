@@ -912,6 +912,20 @@ export const daySlipLifecycleScenario: TestScenario = {
         };
         const oldAges = carryAgesForDay(oldStore, "2026-11-13");
         const oldStale = staleCarryAgeLines(oldStore["2026-11-13"], oldAges);
+        const freshStore: DaySlipStore = {
+          ...oldStore,
+          "2026-11-13": {
+            ...oldStore["2026-11-13"],
+            html: toParagraphHtml({ id: "old-4", text: oldText }) + toParagraphHtml({ id: "fresh", text: "Neuer Punkt" }) + toParagraphHtml({ id: "fresh-same", text: oldText }),
+            carriedTo: undefined,
+            lineTimestamps: {
+              fresh: { addedAt: "2026-11-13T09:00:00.000Z" },
+              "fresh-same": { addedAt: "2026-11-13T09:00:00.000Z" },
+            },
+          },
+        };
+        freshStore["2026-11-12"] = { ...freshStore["2026-11-12"], carriedTo: { "old-3": "2026-11-13" } };
+        const freshAges = carryAgesForDay(freshStore, "2026-11-13");
         const { day: without, removed } = removeLineFromDay(sheet, id);
         const restored = removed ? restoreLineToDay(without, removed) : without;
         const merged = mergeDaySlipsWithBase(sheet, sheet, { ...sheet, carryCount: undefined }).day;
@@ -937,6 +951,7 @@ export const daySlipLifecycleScenario: TestScenario = {
           alterAusVortagen: oldAges["old-4"]?.count === 3 && oldAges["old-4"].derived === true,
           alterNenntHerkunft: oldAges["old-4"]?.sinceDayKey === "2026-11-10" && oldAges["old-4"].evidence === "text",
           alterLoestFrageAus: oldStale.length === 1 && oldStale[0].count === 3 && oldStale[0].derived === true,
+          neueZeilenErbenKeinAlter: !freshAges.fresh && !freshAges["fresh-same"],
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length

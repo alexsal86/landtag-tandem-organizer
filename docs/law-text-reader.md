@@ -32,16 +32,40 @@ nicht verändert.
 Der Reiterzustand liegt in der URL:
 
 ```text
-/wissen/gesetze/<lawId>?reiter=gesetzestext&fassung=<versionId>&norm=<canonicalKey>&stichtag=YYYY-MM-DD
+/wissen/gesetze/<lawId>?reiter=gesetzestext&fassung=<versionId>&norm=<canonicalKey>&stichtag=YYYY-MM-DD&vergleich=<linke-versionId>
 ```
 
 - `fassung` enthält die UUID der Fassung.
 - `norm` enthält den kanonischen, über Fassungen stabilen Normschlüssel.
+- `vergleich` öffnet den Änderungsvergleich mit der genannten linken Fassung
+  gegen die aktive Fassung aus `fassung`; die erste betroffene Norm aus
+  `norm` wird ausgewählt. Ein Fassungs- oder Stichtagswechsel entfernt den
+  Parameter.
 - `stichtag` hält die Auswahl über ein Datum fest. Eine explizite `fassung`
   hat Vorrang; beim manuellen Fassungswechsel wird der Stichtag entfernt.
 - Das Inhaltsverzeichnis und die Suchtreffer verlinken direkt auf die Norm.
 - Der Reader zeigt einen kopierbaren Link auf die aktuell ausgewählte Fassung
   und Norm. Ungültige UUIDs oder Normschlüssel werden verworfen.
+
+## Absatz-Anker
+
+Absatz-Anker werden im Browser aus dem gespeicherten Label erzeugt, nicht in
+der Datenbank. Ein einfaches Label behält den bisherigen Anker, zum Beispiel
+`#law-abs-2`. Wiederholte gleiche Labels derselben geöffneten Norm werden mit
+`~2`, `~3` usw. eindeutig fortgeschrieben; der erste Absatz bleibt unter
+`#law-abs-2` kompatibel. Unsichere Zeichen werden als sechsstellige
+Unicode-Escape-Sequenz kodiert, zum Beispiel `#law-abs-2~00002f3` für `2/3`.
+Dadurch erhalten unterschiedliche Labels nie denselben Anker. Frühere, aus
+dem Prozentzeichen entfernte Anker wie `#law-abs-22F3` bleiben als
+Kompatibilitätsziel erhalten; neue Links verwenden die eindeutige Form. Hat
+die frühere Prozent-Entfernung mehrere verschiedene Labels auf denselben
+Altanker abgebildet, bleibt nur die erste Fundstelle erreichbar; ohne
+gespeicherte Absatzidentität ist dort keine exakte Zuordnung möglich.
+
+Deep Links springen beim Laden und bei `hashchange` genau einmal an, ohne
+eigenes Scrollen zu überschreiben. Fehlt der exakte Anker, sucht der Reader
+den alten Kompatibilitätsanker; fehlt auch dieser, bleibt die Fundstelle ohne
+Sprung lesbar.
 
 ## Bestandsweite Suche
 
@@ -58,8 +82,10 @@ Details stehen in `docs/law-fulltext-search.md`.
   getrennt angezeigt. Die Normart erscheint auf Deutsch (Teil, Kapitel,
   Abschnitt, Unterabschnitt, Titel, Artikel, Paragraph, Satz, Überschrift,
   Anlage, Präambel, Sonstige Norm); die englischen Importschlüssel werden
-  nicht angezeigt. Die Standardfassung ist die heute geltende; fehlt eine
-  solche, wird die jüngste veröffentlichte Fassung verwendet.
+  nicht angezeigt. Die Standardfassung ist die heute geltende (`in_force` und
+  Gültigkeitsintervall enthält heute); fehlt eine solche, wird die jüngste
+  veröffentlichte, bereits begonnene Fassung mit Status `in_force`, `repealed`
+  oder `unknown` verwendet. Entwürfe und zukünftige Fassungen sind nie Standard.
 - Amtliche Fundstelle und Verkündungsdatum stehen getrennt vom Quellenlink der
   digitalen Fassung.
 - Verifizierung und Vollständigkeit verwenden die Werte der Fassung. Die
@@ -209,6 +235,16 @@ Aufgaben-RLS. Die Aktion `tasks.create` wird mit
 allen aktiven Bürorollen freigegeben; eine ausdrücklich eingeschränkte
 Berechtigungsregel bleibt erhalten. Ohne `tasks.create` erscheint die
 Aufgabenaktion nicht, die Wissensfrage bleibt bei `knowledge.write` verfügbar.
+
+### Gespeicherte Markierungen
+
+Persönliche Markierungen prüfen Client und Datenbank mit demselben Vertrag:
+1 bis 1000 Zeichen im Zitat, je höchstens 400 Zeichen Kontext vor und nach
+der Markierung und höchstens 40 Zeichen im Absatzlabel. Tab, Zeilenumbruch und
+Wagenrücklauf sind erlaubt; alle übrigen C0-, DEL- und C1-Kontrollzeichen
+werden abgelehnt. Die Zählung erfolgt in Unicode-Codepunkten. Überlange
+Eingaben werden nicht gekürzt, sondern mit einer sichtbaren Fehlermeldung
+abgelehnt; auch die Reader-Auswahl wird nicht vor der Prüfung beschnitten.
 
 Escape, ein Klick außerhalb des Menüs oder Scrollen blendet es aus. Es gibt
 keine zweite Aufgaben- oder Wissensdatenbank: Frage und Aufgabe landen in den

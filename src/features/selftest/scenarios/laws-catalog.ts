@@ -136,7 +136,6 @@ export const lawsCatalogScenario: TestScenario = {
           p_query: "",
           p_pinned: false,
           p_limit: 5,
-          p_offset: 0,
         });
         if (page.error) {
           return {
@@ -171,7 +170,6 @@ export const lawsCatalogScenario: TestScenario = {
           p_query: "__selftest_kein_treffer__",
           p_pinned: false,
           p_limit: 5,
-          p_offset: 0,
         });
         const emptyRow = Array.isArray(empty.data) && empty.data[0] && typeof empty.data[0] === "object"
           ? empty.data[0] as { total_count?: number }
@@ -182,7 +180,6 @@ export const lawsCatalogScenario: TestScenario = {
           p_query: "",
           p_pinned: false,
           p_limit: 5,
-          p_offset: 0,
         });
         const foreignDenied = foreign.error?.code === "42501";
         const watchedFiltered = await call("law_catalog_list", {
@@ -191,7 +188,6 @@ export const lawsCatalogScenario: TestScenario = {
           p_pinned: false,
           p_watched: true,
           p_limit: 5,
-          p_offset: 0,
         });
         const watchedRow = Array.isArray(watchedFiltered.data) &&
           watchedFiltered.data[0] &&
@@ -243,6 +239,91 @@ export const lawsCatalogScenario: TestScenario = {
             watchedNarrowed,
             watchedCount: watchedRow?.total_count ?? null,
             watchedError: watchedFiltered.error?.code ?? null,
+          },
+        };
+      },
+    },
+    {
+      id: "central-catalog-cursor",
+      label: "Katalogseiten über Cursor blättern und Seitengrenze offenlegen",
+      kind: "db",
+      run: async ctx => {
+        const call = (supabase.rpc as unknown as (
+          fn: string,
+          args?: Record<string, unknown>,
+        ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>).bind(supabase);
+        const rowOf = (value: unknown) =>
+          Array.isArray(value) && value[0] && typeof value[0] === "object"
+            ? (value[0] as {
+                items?: Array<{ id?: string }>;
+                total_count?: number;
+                next_cursor?: unknown;
+                limit_cap?: unknown;
+              })
+            : null;
+        const first = await call("law_catalog_list", {
+          p_tenant: ctx.tenantId,
+          p_query: "",
+          p_pinned: false,
+          p_limit: 2,
+        });
+        const row = rowOf(first.data);
+        const firstIds = (row?.items ?? []).flatMap(item =>
+          typeof item.id === "string" ? [item.id] : [],
+        );
+        const total = Number(row?.total_count ?? 0);
+        const bounded = (row?.items?.length ?? 0) <= 2;
+        const capTransparent = row?.limit_cap === 50;
+        const hasMore = row?.next_cursor != null;
+        let overlap = 0;
+        let cursorStable: boolean;
+        if (hasMore) {
+          const next = await call("law_catalog_list", {
+            p_tenant: ctx.tenantId,
+            p_query: "",
+            p_pinned: false,
+            p_limit: 2,
+            p_cursor: row?.next_cursor,
+          });
+          const nextIds = (rowOf(next.data)?.items ?? []).flatMap(item =>
+            typeof item.id === "string" ? [item.id] : [],
+          );
+          overlap = nextIds.filter(id => firstIds.includes(id)).length;
+          cursorStable = !next.error && overlap === 0;
+        } else {
+          // Ohne Folgeseite muss die erste Seite die ganze Liste enthalten.
+          cursorStable = firstIds.length === total;
+        }
+        const invalid = await call("law_catalog_list", {
+          p_tenant: ctx.tenantId,
+          p_query: "",
+          p_pinned: false,
+          p_limit: 2,
+          p_cursor: {},
+        });
+        const invalidRejected = invalid.error?.code === "22023";
+        const ok =
+          !first.error &&
+          bounded &&
+          capTransparent &&
+          cursorStable &&
+          invalidRejected;
+        return {
+          ok,
+          message: ok
+            ? "Die Katalogliste blättert über den Cursor ohne Überschneidung, meldet die Seitengrenze als limit_cap und weist einen ungültigen Cursor ab."
+            : "Cursor, Seitengrenze oder Ablehnung eines ungültigen Cursors entsprechen nicht der Erwartung.",
+          details: {
+            totalCount: row?.total_count ?? null,
+            pageSize: row?.items?.length ?? 0,
+            bounded,
+            capTransparent,
+            limitCap: row?.limit_cap ?? null,
+            hasMore,
+            overlap,
+            cursorStable,
+            invalidRejected,
+            invalidError: invalid.error?.code ?? null,
           },
         };
       },
@@ -400,6 +481,17 @@ export const lawsCatalogScenario: TestScenario = {
           p_provision: crypto.randomUUID(),
         });
         const validatesIdentity = missingNorm.error?.code === "22023";
+        const context = await call("law_fraktion_note_context", {
+          p_tenant: ctx.tenantId,
+        });
+        const contextData = (context.data ?? null) as Record<string, unknown> | null;
+        const lightweightContext =
+          !context.error &&
+          contextData !== null &&
+          "faction_id" in contextData &&
+          "can_write" in contextData &&
+          !("note" in contextData) &&
+          !("revision" in contextData);
 
         const direct = await supabase
           .from("law_fraktion_notes" as never)
@@ -413,16 +505,18 @@ export const lawsCatalogScenario: TestScenario = {
           } as never);
         const directDenied = Boolean(direct.error) && direct.data === null;
 
-        const ok = validatesIdentity && directDenied;
+        const ok = validatesIdentity && lightweightContext && directDenied;
         return {
           ok,
           message: ok
-            ? "Der Fraktions-Fachvermerk prüft die dauerhafte Norm serverseitig; direkte Tabellenschreibzugriffe sind gesperrt."
+            ? "Der Fraktions-Fachvermerk prüft die dauerhafte Norm serverseitig, liefert einen leichten Sichtbarkeitskontext und sperrt direkte Tabellenschreibzugriffe."
             : "Der Vertrag für den Fraktions-Fachvermerk ist nicht erfüllt.",
           details: {
             validatesIdentity,
+            lightweightContext,
             directDenied,
             getError: missingNorm.error?.code ?? null,
+            contextError: context.error?.code ?? null,
             directError: direct.error?.code ?? null,
           },
         };

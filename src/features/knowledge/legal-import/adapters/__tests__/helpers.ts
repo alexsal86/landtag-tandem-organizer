@@ -30,5 +30,8 @@ export const contextFor = (source: SourceDescriptor = manualSource): ExtractCont
     maxArchiveEntries: 200,
     maxArchiveEntryBytes: 10 * 1024 * 1024,
     maxArchiveTotalBytes: 50 * 1024 * 1024,
+    maxDocuments: 50,
+    maxArchiveDepth: 0,
+    maxImportBytes: 50 * 1024 * 1024,
   },
 });

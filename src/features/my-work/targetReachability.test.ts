@@ -30,6 +30,13 @@ describe("Ziel-Erreichbarkeit", () => {
     }
   });
 
+  it("bindet die Zeiterfassung an die Mitarbeiterrollen", () => {
+    expect(canReachTarget("/time", "abgeordneter")).toBe(false);
+    expect(canReachTarget("/time", "bueroleitung")).toBe(true);
+    expect(canReachTarget("/time", "mitarbeiter")).toBe(true);
+    expect(canReachTarget("/time", "praktikant")).toBe(true);
+  });
+
   it("bindet die Urlaubs-Freigabe an die Rolle, die sie erteilen kann", () => {
     expect(canReachTarget(LEAVE_APPROVAL_HREF, "abgeordneter")).toBe(true);
     expect(canReachTarget(LEAVE_APPROVAL_HREF, "bueroleitung")).toBe(false);

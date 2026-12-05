@@ -4,7 +4,10 @@ import { expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
 const state = vi.hoisted(() => ({
-  tenant: { id: "office-a" },
+  tenant: { id: "office-a" } as {
+    id: string;
+    is_active?: boolean;
+  } | null,
   rpc: vi.fn(),
   from: vi.fn(),
 }));
@@ -30,11 +33,18 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 import {
+  useKnowledgeAttachments,
   useKnowledgeQuestions,
   useSimilarKnowledgeQuestions,
   useKnowledgeHistory,
   useKnowledgeWrite,
 } from "./useKnowledgeQuestions";
+import {
+  useKnowledgeComments,
+  useKnowledgeExtraWrite,
+  useKnowledgeFollow,
+} from "./useKnowledgeExtras";
+import { knowledgeKey, lawsKey } from "../queryRoots";
 
 it("does not display a delayed result from the previous office after switching offices", async () => {
   let finishOld!: (value: unknown) => void;
@@ -73,6 +83,54 @@ it("does not display a delayed result from the previous office after switching o
     await old;
   });
   expect(result.current.data?.[0]?.id).toBe("question-b");
+  unmount();
+  client.clear();
+});
+
+it("starts no knowledge query without an active office", async () => {
+  state.rpc.mockClear();
+  state.tenant = { id: "office-a", is_active: false };
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { unmount } = renderHook(
+    () => useKnowledgeQuestions("", "answers", null),
+    { wrapper },
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(state.rpc).not.toHaveBeenCalled();
+  state.tenant = { id: "office-a" };
+  unmount();
+  client.clear();
+});
+
+it("starts no matter or resource query for missing or whitespace ids", async () => {
+  state.rpc.mockClear();
+  state.from.mockClear();
+  state.tenant = { id: "office-a" };
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { unmount } = renderHook(
+    () => ({
+      attachments: useKnowledgeAttachments("   "),
+      follow: useKnowledgeFollow(""),
+      comments: useKnowledgeComments("   ", true),
+    }),
+    { wrapper },
+  );
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(state.from).not.toHaveBeenCalled();
   unmount();
   client.clear();
 });
@@ -295,6 +353,60 @@ it("loads older history by revision with a bounded extra row instead of truncati
   expect(result.current.data?.pages.flatMap((page) => page.items)).toHaveLength(
     21,
   );
+  unmount();
+  client.clear();
+});
+
+it("invalidates both knowledge and laws roots after a write", async () => {
+  state.rpc.mockImplementation(() => ({
+    single: () => Promise.resolve({ data: { id: "question" }, error: null }),
+  }));
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useKnowledgeWrite(), {
+    wrapper,
+  });
+  await act(async () => {
+    await result.current.mutateAsync({
+      name: "knowledge_qa_set_assignee",
+      args: {
+        p_question: "question",
+        p_expected_revision: 1,
+        p_assigned_to: null,
+      },
+    });
+  });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: knowledgeKey("user", "office-a"),
+  });
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: lawsKey("user", "office-a"),
+  });
+  unmount();
+  client.clear();
+});
+
+it("blocks extra writes without a selected office", async () => {
+  state.tenant = null;
+  state.rpc.mockClear();
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useKnowledgeExtraWrite(), {
+    wrapper,
+  });
+  await expect(
+    result.current.mutateAsync({
+      name: "knowledge_qa_follow",
+      args: { p_question: "question", p_follow: true },
+    }),
+  ).rejects.toThrow("Bitte anmelden und ein Büro wählen.");
+  expect(state.rpc).not.toHaveBeenCalled();
+  state.tenant = { id: "office-a" };
   unmount();
   client.clear();
 });

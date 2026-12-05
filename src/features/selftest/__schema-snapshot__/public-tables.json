@@ -246,6 +246,7 @@
   "legal_act_topics",
   "legal_act_versions",
   "legal_acts",
+  "legal_hyphenation_reports",
   "legal_import_conflict_events",
   "legal_import_conflicts",
   "legal_import_findings",

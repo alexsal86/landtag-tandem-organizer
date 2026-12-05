@@ -1,7 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import {
   isKnowledgeCalendarDate,
+  knowledgeLawLinkActions,
   knowledgeLawLinkPayload,
+  knowledgeLawLinkRemoveArgs,
   lawDetailPath,
   lawKnowledgeAssignPayload,
   lawProvisionLabel,
@@ -10,6 +12,12 @@ import {
   normalizeLawQuestionIds,
   validateKnowledgeLawLinkDraft,
 } from "@/features/knowledge/laws/logic";
+import {
+  lawChangeImpactSummary,
+  lawChangeKnowledgeHint,
+  lawChangeLabel,
+  parseLawChangeImpacts,
+} from "@/features/knowledge/laws/changeImpacts";
 import type { TestScenario } from "../types";
 
 /**
@@ -21,7 +29,7 @@ export const lawsLinksScenario: TestScenario = {
   id: "laws-links",
   title: "Gesetzeszuordnungen",
   description:
-    "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Für zentrale veröffentlichte Rechtsakte gelten dieselben Wissenslisten, Normzähler und Chronikzugänge ohne lokale Aktenkopie; die Datenbankprüfung deckt diesen Scope mit einem synthetischen Rechtsakt ab.",
+    "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Für zentrale veröffentlichte Rechtsakte gelten dieselben Wissenslisten, Normzähler und Chronikzugänge ohne lokale Aktenkopie; die Datenbankprüfung deckt diesen Scope mit einem synthetischen Rechtsakt ab. Ein bestehender Bezug bleibt auch dann über seine stabile Link-ID entfernbar, wenn der eingebettete Rechtsakt in der Datenantwort fehlt; Bearbeiten braucht weiterhin den Rechtsakt.",
   touches: [
     "knowledge_law_links",
     "knowledge_questions",
@@ -50,6 +58,7 @@ export const lawsLinksScenario: TestScenario = {
     "Ein Gesetzesfilter in der Wissensliste liefert jeden Eintrag nur einmal, auch bei mehreren Normen desselben Gesetzes, und hält Kennzahlen und Pagination konsistent",
     "Bestehendes aktives Wissen – auch unbeantwortet – wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen",
     "Unbeantwortete aktive Fragen erhalten, ändern und entfernen Gesetzesbezüge über dieselben revisionsgeprüften RPCs; answer_revision und Prüfstatus bleiben unverändert",
+    "Ein Gesetzesbezug bleibt auch ohne eingebetteten Rechtsakt über seine stabile Link-ID entfernbar; Bearbeiten braucht weiterhin den Rechtsakt",
     "Beim Zusammenführen werden fehlende Gesetzesbezüge auf die Zielfrage kopiert und identische Kombinationen dedupliziert; die Quellzeilen bleiben mit superseded_at und Zielverweis nachvollziehbar",
     "Beim Wiederherstellen werden die Zuordnungen der Quelle reaktiviert; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen, bearbeitete Kopien bleiben erhalten",
     "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
@@ -70,6 +79,7 @@ export const lawsLinksScenario: TestScenario = {
     "Die Wissensliste mit Gesetzesfilter wird zusätzlich im separaten PGlite-Datenbanktest gegen RLS, private Fragen, unscharfe Suche und doppelte Bezüge geprüft.",
     "Die Sammelzuordnung verarbeitet höchstens 50 ausgewählte Einträge pro Aufruf; die Oberfläche begrenzt die Auswahl entsprechend.",
     "Die zentrale Wissensliste, Normzähler und Chronik werden im PGlite-Datenbanktest mit einem synthetischen veröffentlichten Rechtsakt geprüft; der Server-Selbsttest legt keine globalen Rechtsdaten an.",
+    "Der Zustand „fehlender eingebetteter Rechtsakt“ entsteht nicht über den Fremdschlüssel der Datenbank (ON DELETE RESTRICT); der Selbsttest prüft deshalb die Aktions- und Löschregeln ohne eingebetteten Rechtsakt, nicht einen künstlich herbeigeführten Datenbankzustand.",
   ],
   writes: [
     {
@@ -132,6 +142,65 @@ export const lawsLinksScenario: TestScenario = {
         return {
           ok: checks.every(Boolean),
           message: `${checks.filter(Boolean).length}/${checks.length} Dialogregeln bestanden.`,
+          details: checks,
+        };
+      },
+    },
+    {
+      id: "law-link-action-rules",
+      label: "Gesetzesbezug-Aktionen: Entfernen über die stabile Link-ID ohne eingebetteten Rechtsakt",
+      kind: "logic",
+      run: async () => {
+        const active = knowledgeLawLinkActions({
+          canWrite: true,
+          legalActAvailable: true,
+        });
+        const archived = knowledgeLawLinkActions({
+          canWrite: true,
+          isArchived: true,
+          legalActAvailable: true,
+        });
+        const missingAct = knowledgeLawLinkActions({
+          canWrite: true,
+          legalActAvailable: false,
+        });
+        const archivedWithoutAct = knowledgeLawLinkActions({
+          canWrite: true,
+          isArchived: true,
+          legalActAvailable: false,
+        });
+        const superseded = knowledgeLawLinkActions({
+          canWrite: true,
+          isSuperseded: true,
+          legalActAvailable: true,
+        });
+        const merged = knowledgeLawLinkActions({
+          canWrite: true,
+          isMerged: true,
+          legalActAvailable: true,
+        });
+        const readOnly = knowledgeLawLinkActions({
+          canWrite: false,
+          legalActAvailable: true,
+        });
+        const args = knowledgeLawLinkRemoveArgs(" link-1 ", 7);
+        const checks = [
+          active.canCreate && active.canEdit && active.canRemove,
+          !archived.canCreate && !archived.canEdit && archived.canRemove,
+          missingAct.canEdit === false &&
+            missingAct.canCreate === true &&
+            missingAct.canRemove === true,
+          archivedWithoutAct.canRemove &&
+            !archivedWithoutAct.canCreate &&
+            !archivedWithoutAct.canEdit,
+          superseded.canRemove === false && superseded.canEdit === true,
+          !merged.canCreate && !merged.canEdit && !merged.canRemove,
+          !readOnly.canRemove,
+          args.p_link === "link-1" && args.p_expected_revision === 7,
+        ];
+        return {
+          ok: checks.every(Boolean),
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln zu den Gesetzesbezug-Aktionen bestanden.`,
           details: checks,
         };
       },
@@ -354,7 +423,6 @@ export const lawsLinksScenario: TestScenario = {
           p_query: "",
           p_pinned: false,
           p_limit: 1,
-          p_offset: 0,
         });
         if (catalog.error) {
           return {
@@ -373,7 +441,6 @@ export const lawsLinksScenario: TestScenario = {
           p_tenant: ctx.tenantId,
           p_law: law.id,
           p_limit: 5,
-          p_offset: 0,
           p_provision_mode: "all",
           p_status: "",
         });
@@ -381,7 +448,6 @@ export const lawsLinksScenario: TestScenario = {
           p_tenant: ctx.tenantId,
           p_law: law.id,
           p_limit: 5,
-          p_offset: 0,
           p_provision_mode: "none",
           p_status: "open",
         });
@@ -410,7 +476,6 @@ export const lawsLinksScenario: TestScenario = {
           p_tenant: ctx.tenantId,
           p_law: crypto.randomUUID(),
           p_limit: 5,
-          p_offset: 0,
         });
         const foreignDenied = foreign.error?.code === "42501";
         return {
@@ -449,7 +514,7 @@ export const lawsLinksScenario: TestScenario = {
           .select("id,tenant_id")
           .eq("tenant_id", ctx.tenantId);
         const foreign = await call("law_knowledge_list", {
-          p_tenant: crypto.randomUUID(), p_law: crypto.randomUUID(), p_limit: 5, p_offset: 0,
+          p_tenant: crypto.randomUUID(), p_law: crypto.randomUUID(), p_limit: 5,
         });
         const direct = await supabase.from("knowledge_law_links").insert({
           tenant_id: ctx.tenantId,
@@ -475,6 +540,70 @@ export const lawsLinksScenario: TestScenario = {
             foreignError: foreign.error?.code ?? null,
             writeError: direct.error?.code ?? null,
           },
+        };
+      },
+    },
+    {
+      id: "change-impact-rules",
+      label: "Normänderung: Prüfhinweise nur aus bestätigten Norm- und Fassungs-IDs",
+      kind: "logic",
+      run: async () => {
+        const response = {
+          selected_version_id: "version-2",
+          selected_version_label: "Fassung 2027",
+          selected_valid_from: "2027-01-01",
+          previous_version_id: "version-1",
+          previous_version_label: "Fassung 2020",
+          comparison_available: true,
+          affected_norm_count: 1,
+          knowledge_impact_count: 1,
+          knowledge_link_count: 1,
+          knowledge_impacts: [
+            {
+              link_id: "link-1",
+              question_id: "question-1",
+              question_title: "Frage zum Schulrecht",
+              question_status: "verified",
+              provision_id: "provision-1",
+              canonical_key: "de-bw/schg/paragraph-1",
+              provision_label: "§ 1",
+              change: "changed",
+              linked_version_id: null,
+              linked_version_label: null,
+              version_scope: "norm",
+            },
+          ],
+          faction_note_impact_count: 0,
+          faction_note_impacts: [],
+        };
+        const parsed = parseLawChangeImpacts(response);
+        const malformed = parseLawChangeImpacts({
+          ...response,
+          knowledge_impacts: [...response.knowledge_impacts, { question_title: "ohne IDs" }],
+        });
+        const comparisonless = parseLawChangeImpacts({
+          ...response,
+          comparison_available: false,
+          affected_norm_count: 0,
+          knowledge_impacts: [],
+        });
+        const checks = [
+          parsed !== null,
+          parsed?.affected_norm_count === 1,
+          parsed?.knowledge_impacts.length === 1,
+          malformed?.knowledge_impacts.length === 1,
+          lawChangeLabel("changed") === "geänderter Wortlaut",
+          lawChangeLabel("inserted") === "neu eingefügt",
+          lawChangeLabel("removed") === "aufgehoben",
+          lawChangeKnowledgeHint(parsed!.knowledge_impacts[0]) === "Bezug ohne Fassungsbindung",
+          lawChangeImpactSummary(parsed!).includes("1 betroffene Norm"),
+          lawChangeImpactSummary(comparisonless!).includes("Kein Fassungsvergleich"),
+          parseLawChangeImpacts({ ...response, selected_version_id: "" }) === null,
+        ];
+        return {
+          ok: checks.every(Boolean),
+          message: `${checks.filter(Boolean).length}/${checks.length} Regeln zu Normänderungs-Auswirkungen bestanden.`,
+          details: checks,
         };
       },
     },

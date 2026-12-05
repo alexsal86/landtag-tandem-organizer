@@ -103,7 +103,7 @@ enthalten.
 | `legal-act-import/v1` | JSON-Objekt mit `format` und `schema_version` | alle Felder des Vertrags | wird unverändert übernommen und erneut validiert | ja |
 | Fremdes JSON | JSON mit Transformationsregel | explizite Feldzuordnung für Titel, Datum, Normen, Kinder | ohne Regel abgewiesen | ja |
 | DOCX | Endung/Medientyp, ZIP-Signatur | Überschriften, nummerierte Absätze, Listen, Tabellen | DOCM und VBA-Projekte werden abgewiesen | ja |
-| ZIP | `PK\x03\x04` oder Endung | mehrere unterstützte Dokumente, je Eintrag separat validiert | Größen-, Anzahl- und Tiefenlimits; verschachtelte Archive und Pfadausbrüche werden übersprungen | ja |
+| ZIP | `PK\x03\x04` oder Endung | mehrere unterstützte Dokumente, je Eintrag separat validiert | Signatur statt Endung; höchstens 50 Dokumente, 50 MB je Archiv, eine Archivebene; verschachtelte oder umbenannte Archive und Pfadausbrüche werden abgewiesen | ja |
 | Andere | – | – | verständliche Abweisung, keine Scheinunterstützung | ja |
 
 XML wird ausschließlich über den Browser-`DOMParser` ohne externe Entitäten
@@ -224,8 +224,9 @@ die diese Daten regelmäßig aktualisieren.
 - **robots.txt:** wird vor jedem Abruf ausgewertet; es gibt keinen
   Umgehungsschalter. Nicht erreichbare robots.txt führt zur Ablehnung.
 - **Grenzen:** Timeout, maximale Antwortgröße, maximale Weiterleitungen,
-  erlaubte Medientypen. ZIP: Anzahl, Einzelgröße, Gesamtgröße, Tiefe;
-  Pfadausbrüche und verschachtelte Archive werden übersprungen.
+  erlaubte Medientypen. ZIP: höchstens 50 Dokumente, 50 MB je Eintrag und
+  Archiv, 50 MB je Import und nur eine Archivebene; Pfadausbrüche,
+  verschachtelte oder umbenannte Archive werden anhand der Signatur abgewiesen.
 - **XML:** keine DTDs, keine externen Entitäten, keine Schemaverweise;
   Größenlimit und Wohlgeformtheitsprüfung.
 - **DOCX:** DOCM und VBA-Projekte werden abgewiesen; Makros werden nie

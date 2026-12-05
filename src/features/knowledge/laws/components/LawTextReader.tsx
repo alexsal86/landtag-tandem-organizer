@@ -1,8 +1,10 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -13,6 +15,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Copy,
   ExternalLink,
@@ -21,6 +24,8 @@ import {
   Link2,
   ListTodo,
   Loader2,
+  Maximize2,
+  Minimize2,
   NotebookPen,
   Plus,
   Search,
@@ -29,10 +34,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LawListLimitHint } from "./LawListLimitHint";
+import { LawTextHighlightMarks } from "./LawTextHighlightMarks";
 import {
   useLawProvisionKnowledgeCounts,
   useLawTaskLink,
   useLawTextHighlightMutations,
+  useLawTextHighlights,
   useLegalActVersion,
   useLegalActVersions,
 } from "../hooks";
@@ -62,20 +70,39 @@ import {
   legalVerificationLabel,
   parseLegalProvisionParagraphs,
   promulgatedFutureVersions,
+  readLawTextComparisonVersionId,
   readLawTextCutoffDate,
   readLawTextUrl,
   searchLawTextProvisions,
+  withLawTextComparison,
   withLawTextCutoffDate,
   withLawTextUrlParams,
   type LawTextSearchMatch,
   type LawTextTreeNode,
 } from "../reader";
+import {
+  lawTextKeyboardShortcut,
+  lawTextNavigationProvisions,
+  lawTextProvisionPosition,
+  neighborLawTextProvision,
+} from "../lawTextNavigation";
 import { compareLawTextDocuments } from "../compare";
 import {
   lawProvisionActionContext,
   lawProvisionKnowledgeCountLabel,
 } from "../provisionActions";
 import { knowledgeQuestionPath } from "../../logic";
+import {
+  LAW_READING_DEFAULT_SETTINGS,
+  LAW_READING_FONT_SIZE_MAX,
+  LAW_READING_FONT_SIZE_MIN,
+  LAW_READING_FONT_SIZE_STEP,
+  lawReadingTextWidthCh,
+  lawReadingTextWidthOptions,
+  normalizeLawReadingSettings,
+  normalizeLawReadingTextWidth,
+  type LawReadingSettings,
+} from "../readingMode";
 import { AskQuestionDialog } from "../../components/AskQuestionDialog";
 import { LawFactionNote } from "./LawFactionNote";
 import { LawPersonalAnnotations } from "./LawPersonalAnnotations";
@@ -90,6 +117,8 @@ import {
 } from "../selection";
 import {
   lawParagraphAnchorId,
+  lawParagraphAnchorIds,
+  lawParagraphLegacyAnchorId,
   lawQuoteCopyText,
   validateLawHighlightInput,
 } from "../annotations";
@@ -110,6 +139,9 @@ interface LawTextReaderProps {
   params: URLSearchParams;
   onParamsChange: (params: URLSearchParams) => void;
   knowledgeEnabled?: boolean;
+  /** Kontrollierter Lesemodus; ohne Prop hält der Reader ihn selbst. */
+  readingMode?: boolean;
+  onReadingModeChange?: (reading: boolean) => void;
 }
 
 function treeContainsKey(node: LawTextTreeNode, key: string): boolean {
@@ -366,10 +398,13 @@ export function LawTextReader({
   params,
   onParamsChange,
   knowledgeEnabled = true,
+  readingMode,
+  onReadingModeChange,
 }: LawTextReaderProps) {
   const routerNavigate = useNavigate();
   const urlState = readLawTextUrl(params);
   const cutoffDate = readLawTextCutoffDate(params);
+  const urlCompareLeftId = readLawTextComparisonVersionId(params);
   const versions = useLegalActVersions(legalActId);
   const fallbackVersion = defaultLawTextVersion(versions.data ?? []);
   const cutoffVersion = cutoffDate
@@ -383,6 +418,24 @@ export function LawTextReader({
   // Beim Öffnen eines Volltexttreffers ist der Suchbegriff bereits belegt.
   const [searchQuery, setSearchQuery] = useState(urlState.searchQuery);
   const [tocOpen, setTocOpen] = useState(false);
+  const [internalReading, setInternalReading] = useState(false);
+  const [readingSettings, setReadingSettings] = useState<LawReadingSettings>(
+    LAW_READING_DEFAULT_SETTINGS,
+  );
+  const reading = readingMode ?? internalReading;
+  const changeReading = useCallback(
+    (next: boolean) => {
+      setInternalReading(next);
+      if (next) setTocOpen(false);
+      onReadingModeChange?.(next);
+    },
+    [onReadingModeChange],
+  );
+  const changeReadingSettings = (next: Partial<LawReadingSettings>) => {
+    setReadingSettings((current) =>
+      normalizeLawReadingSettings({ ...current, ...next }),
+    );
+  };
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [comparisonOpen, setComparisonOpen] = useState(false);
   const showVersionDetails = detailsOpen || comparisonOpen;
@@ -453,6 +506,34 @@ export function LawTextReader({
   );
   const requestedProvision = findLawTextProvision(flat, urlState.normKey);
   const selectedProvision = requestedProvision ?? defaultProvision;
+  const personalHighlights = useLawTextHighlights(
+    lawId,
+    selectedProvision?.provision_id ?? null,
+    version?.id ?? null,
+  );
+  const inlineHighlights = personalHighlights.data ?? [];
+  const navigationProvisions = useMemo(
+    () => lawTextNavigationProvisions(flat),
+    [flat],
+  );
+  const navigationPosition = lawTextProvisionPosition(
+    navigationProvisions,
+    selectedProvision?.canonical_key ?? null,
+  );
+  const previousProvision = selectedProvision
+    ? neighborLawTextProvision(
+        navigationProvisions,
+        selectedProvision.canonical_key,
+        "previous",
+      )
+    : null;
+  const nextProvision = selectedProvision
+    ? neighborLawTextProvision(
+        navigationProvisions,
+        selectedProvision.canonical_key,
+        "next",
+      )
+    : null;
   const recordedNormViewRef = useRef<string | null>(null);
 
   // Anonymer Tageszähler für gezielt geöffnete Normen (Deep-Link, Suche,
@@ -521,14 +602,39 @@ export function LawTextReader({
       range.startContainer instanceof Element
         ? range.startContainer
         : range.startContainer.parentElement;
-    const paragraphLabel = startElement?.closest("[data-paragraph-label]")
-      ?.getAttribute("data-paragraph-label") ?? null;
+    const paragraphElement = startElement?.closest("[data-paragraph-label]");
+    const paragraphLabel =
+      paragraphElement?.getAttribute("data-paragraph-label") ?? null;
+    const paragraphAnchorId = paragraphElement?.id || null;
+    const textSegment = startElement?.closest<HTMLElement>("[data-law-text]");
+    let contextBefore = beforeRange.toString();
+    let contextAfter = afterRange.toString();
+    let quoteStart: number | null = null;
+    let quoteEnd: number | null = null;
+    if (textSegment && textSegment.contains(range.endContainer)) {
+      const segmentBefore = range.cloneRange();
+      segmentBefore.selectNodeContents(textSegment);
+      segmentBefore.setEnd(range.startContainer, range.startOffset);
+      const segmentAfter = range.cloneRange();
+      segmentAfter.selectNodeContents(textSegment);
+      segmentAfter.setStart(range.endContainer, range.endOffset);
+      contextBefore = segmentBefore.toString();
+      contextAfter = segmentAfter.toString();
+      quoteStart = contextBefore.length;
+      quoteEnd = quoteStart + range.toString().length;
+    }
     const excerpt = buildLawSelectionExcerpt({
-      text: text.slice(0, 4000),
+      text,
       before: beforeRange.toString(),
       after: afterRange.toString(),
       provisionLabel: selectedProvision.label,
       paragraphLabel,
+      paragraphAnchorId,
+      quoteText: range.toString(),
+      contextBefore,
+      contextAfter,
+      quoteStart,
+      quoteEnd,
     });
     if (!excerpt) {
       setSelectionExcerpt(null);
@@ -580,8 +686,12 @@ export function LawTextReader({
   };
 
   // Teilbare Fundstelle: Fassung und Norm stecken im Pfad, der Absatz im Anker.
-  const shareUrlForParagraph = (paragraph: string | null) => {
-    const anchor = lawParagraphAnchorId(paragraph);
+  const shareUrlForParagraph = (
+    paragraph: string | null,
+    anchorId?: string | null,
+  ) => {
+    const anchor =
+      lawTextParagraphAnchor(anchorId) ?? lawParagraphAnchorId(paragraph);
     return anchor ? `${shareUrl.split("#")[0]}#${anchor}` : shareUrl;
   };
 
@@ -591,8 +701,12 @@ export function LawTextReader({
   ) => {
     if (!version || !selectedProvision) return;
     const problem = validateLawHighlightInput({
-      quote: excerpt.text,
+      quote: excerpt.quoteText,
       paragraphLabel: paragraph,
+      contextBefore: excerpt.contextBefore,
+      contextAfter: excerpt.contextAfter,
+      quoteStart: excerpt.quoteStart,
+      quoteEnd: excerpt.quoteEnd,
     });
     if (problem) {
       notify.error(problem);
@@ -603,8 +717,12 @@ export function LawTextReader({
         lawId,
         provisionId: selectedProvision.provision_id,
         versionId: version.id,
-        quote: excerpt.text,
+        quote: excerpt.quoteText,
         paragraphLabel: paragraph,
+        contextBefore: excerpt.contextBefore,
+        contextAfter: excerpt.contextAfter,
+        quoteStart: excerpt.quoteStart,
+        quoteEnd: excerpt.quoteEnd,
       });
       notify.success("Markierung gespeichert");
       setActionNotice("Markierung zur Fassung gespeichert.");
@@ -625,6 +743,30 @@ export function LawTextReader({
     setCompareRightId(null);
     setSelectedCompareProvisionId(null);
   }, [activeVersionId]);
+
+  useEffect(() => {
+    // Ein Deep-Link auf einen Fassungsvergleich öffnet die linke Fassung aus
+    // der URL und vergleicht sie mit der aktiven rechten Fassung. Die
+    // Titelbox entfernt den Parameter bei einem Fassungswechsel, deshalb
+    // öffnet dieser Effekt nicht bei jeder neuen aktiven Fassung erneut.
+    if (!urlCompareLeftId || !activeVersionId) return;
+    if (urlCompareLeftId === activeVersionId) return;
+    setCompareLeftId(urlCompareLeftId);
+    setCompareRightId(activeVersionId);
+    setComparisonOpen(true);
+  }, [activeVersionId, urlCompareLeftId]);
+
+  useEffect(() => {
+    // Der Deep-Link nennt optional eine betroffene Norm. Der Vergleich zeigt
+    // sie hervorgehoben, sobald beide Fassungen geladen sind.
+    if (!comparison || !urlState.normKey) return;
+    const entry = comparison.entries.find(
+      (item) =>
+        item.previous?.canonical_key === urlState.normKey ||
+        item.next?.canonical_key === urlState.normKey,
+    );
+    if (entry) setSelectedCompareProvisionId(entry.provisionId);
+  }, [comparison, urlState.normKey]);
 
   useEffect(() => {
     setSelectionExcerpt(null);
@@ -671,7 +813,12 @@ export function LawTextReader({
     const scrollToAnchor = () => {
       const anchor = lawTextParagraphAnchor(window.location.hash);
       if (!anchor || scrolledAnchorRef.current === anchor) return;
-      const node = document.getElementById(anchor);
+      const node =
+        document.getElementById(anchor) ??
+        Array.from(
+          document.querySelectorAll<HTMLElement>("[data-law-legacy-anchor]"),
+        ).find((element) => element.dataset.lawLegacyAnchor === anchor) ??
+        null;
       if (!node) return;
       scrolledAnchorRef.current = anchor;
       node.scrollIntoView?.({ block: "start", behavior: "smooth" });
@@ -681,37 +828,78 @@ export function LawTextReader({
     return () => window.removeEventListener("hashchange", scrollToAnchor);
   }, [flat, selectedProvision?.provision_id]);
 
-  const navigate = (
-    selection: {
-      versionId: string | null;
-      normKey: string | null;
+  const navigate = useCallback(
+    (
+      selection: {
+        versionId: string | null;
+        normKey: string | null;
+      },
+      options: {
+        cutoffDate?: string | null;
+        clearCutoff?: boolean;
+        closeComparison?: boolean;
+      } = {},
+    ) => {
+      let next = withLawTextUrlParams(params, selection);
+      if (options.cutoffDate !== undefined) {
+        next = withLawTextCutoffDate(next, options.cutoffDate);
+      } else if (options.clearCutoff) {
+        next = withLawTextCutoffDate(next, null);
+      }
+      if (options.closeComparison) {
+        setComparisonOpen(false);
+        // Ohne URL-Bereinigung würde der direkte Fassungsvergleich beim
+        // nächsten Fassungswechsel erneut geöffnet.
+        next = withLawTextComparison(next, null);
+      }
+      setTocOpen(false);
+      onParamsChange(next);
     },
-    options: {
-      cutoffDate?: string | null;
-      clearCutoff?: boolean;
-      closeComparison?: boolean;
-    } = {},
-  ) => {
-    let next = withLawTextUrlParams(params, selection);
-    if (options.cutoffDate !== undefined) {
-      next = withLawTextCutoffDate(next, options.cutoffDate);
-    } else if (options.clearCutoff) {
-      next = withLawTextCutoffDate(next, null);
-    }
-    if (options.closeComparison) setComparisonOpen(false);
-    setTocOpen(false);
-    onParamsChange(next);
-  };
+    [params, onParamsChange],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const shortcut = lawTextKeyboardShortcut(event);
+      if (!shortcut) return;
+      if (shortcut === "toggle-reading") {
+        event.preventDefault();
+        changeReading(!reading);
+        return;
+      }
+      if (!version) return;
+      const targetProvision =
+        shortcut === "previous-norm" ? previousProvision : nextProvision;
+      if (!targetProvision) return;
+      event.preventDefault();
+      navigate(
+        { versionId: version.id, normKey: targetProvision.canonical_key },
+        { closeComparison: true },
+      );
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    changeReading,
+    navigate,
+    nextProvision,
+    previousProvision,
+    reading,
+    version,
+  ]);
 
   const openComparison = () => {
     const candidates = versions.data ?? [];
     if (!activeVersionId || candidates.length < 2) return;
     const other = candidates.find((candidate) => candidate.id !== activeVersionId);
     if (!other) return;
-    setCompareLeftId(activeVersionId);
-    setCompareRightId(other.id);
+    setCompareLeftId(other.id);
+    setCompareRightId(activeVersionId);
     setSelectedCompareProvisionId(null);
     setComparisonOpen(true);
+    // Die linke Fassung steht in der URL, die rechte bleibt die aktive
+    // Fassung. Damit ist der Vergleich direkt teilbar.
+    onParamsChange(withLawTextComparison(params, other.id));
   };
 
   const closeComparison = () => {
@@ -719,6 +907,9 @@ export function LawTextReader({
     setCompareLeftId(null);
     setCompareRightId(null);
     setSelectedCompareProvisionId(null);
+    if (readLawTextComparisonVersionId(params)) {
+      onParamsChange(withLawTextComparison(params, null));
+    }
   };
 
   const openProvisionKnowledge = () => {
@@ -899,14 +1090,26 @@ export function LawTextReader({
   const paragraphs = selectedProvision
     ? parseLegalProvisionParagraphs(selectedProvision.paragraphs)
     : [];
+  const paragraphAnchorIds = lawParagraphAnchorIds(
+    paragraphs.map((paragraph) => paragraph.label),
+  );
   const hasNormText = Boolean(
     selectedProvision?.text_content?.trim() ||
       paragraphs.some((item) => item.text.trim()),
   );
 
+  const readingStyle = reading
+    ? ({
+        "--law-reading-font-size": `${readingSettings.fontSize}px`,
+        "--law-reading-line-height": readingSettings.lineHeight,
+        "--law-reading-width": `${lawReadingTextWidthCh(readingSettings.textWidth)}ch`,
+      } as CSSProperties)
+    : undefined;
+
   return (
-    <div className={styles.reader}>
-      {futureVersions.length > 0 && (
+    <div className={styles.reader} data-reading={reading ? "true" : undefined}>
+      <LawListLimitHint limitKey="text.versions" />
+      {!reading && futureVersions.length > 0 && (
         <div className={styles.futureVersions} aria-live="polite">
           <span>Bereits verkündet, noch nicht in Kraft:</span>
           {futureVersions.map((future) => (
@@ -916,7 +1119,10 @@ export function LawTextReader({
               className={styles.futureVersionButton}
               onClick={() =>
                 navigate(
-                  { versionId: future.id, normKey: null },
+                  {
+                    versionId: future.id,
+                    normKey: selectedProvision?.canonical_key ?? null,
+                  },
                   { clearCutoff: true, closeComparison: true },
                 )
               }
@@ -927,6 +1133,7 @@ export function LawTextReader({
         </div>
       )}
 
+      {!reading && (
       <button
         type="button"
         className={styles.detailsToggle}
@@ -949,8 +1156,9 @@ export function LawTextReader({
           ? "Fassungsdetails für den Vergleich geöffnet"
           : `Fassungsdetails ${showVersionDetails ? "ausblenden" : "anzeigen"}`}
       </button>
+      )}
 
-      {showVersionDetails && (
+      {!reading && showVersionDetails && (
         <div id="law-text-details" className={styles.detailsPanel}>
           <div className={styles.metaGrid} aria-label="Fassungsdaten">
             <div className={styles.metaCard}>
@@ -1121,6 +1329,84 @@ export function LawTextReader({
         )}
       </div>
 
+      {!comparisonOpen && (
+        <div className={styles.readingToolbar} role="group" aria-label="Lesemodus">
+          <Button
+            className={workspaceStyles.button}
+            type="button"
+            variant={reading ? "default" : "outline"}
+            aria-pressed={reading}
+            onClick={() => changeReading(!reading)}
+          >
+            {reading ? (
+              <Minimize2 aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <Maximize2 aria-hidden="true" className="h-4 w-4" />
+            )}
+            {reading ? "Lesemodus beenden" : "Ablenkungsfreier Lesemodus"}
+          </Button>
+          {reading && (
+            <>
+              <label className={styles.readingField} htmlFor="law-reading-font-size">
+                <span>Schriftgröße</span>
+                <input
+                  id="law-reading-font-size"
+                  type="range"
+                  min={LAW_READING_FONT_SIZE_MIN}
+                  max={LAW_READING_FONT_SIZE_MAX}
+                  step={LAW_READING_FONT_SIZE_STEP}
+                  value={readingSettings.fontSize}
+                  onChange={(event) =>
+                    changeReadingSettings({ fontSize: Number(event.target.value) })
+                  }
+                />
+                <span className={styles.readingValue} aria-live="polite">
+                  {readingSettings.fontSize} px
+                </span>
+              </label>
+              <label className={styles.readingField} htmlFor="law-reading-line-height">
+                <span>Zeilenabstand</span>
+                <input
+                  id="law-reading-line-height"
+                  type="range"
+                  min={140}
+                  max={220}
+                  step={5}
+                  value={Math.round(readingSettings.lineHeight * 100)}
+                  onChange={(event) =>
+                    changeReadingSettings({
+                      lineHeight: Number(event.target.value) / 100,
+                    })
+                  }
+                />
+                <span className={styles.readingValue} aria-live="polite">
+                  {readingSettings.lineHeight.toFixed(2)}
+                </span>
+              </label>
+              <label className={styles.readingField} htmlFor="law-reading-text-width">
+                <span>Textbreite</span>
+                <select
+                  id="law-reading-text-width"
+                  className={styles.readingSelect}
+                  value={readingSettings.textWidth}
+                  onChange={(event) =>
+                    changeReadingSettings({
+                      textWidth: normalizeLawReadingTextWidth(event.target.value),
+                    })
+                  }
+                >
+                  {lawReadingTextWidthOptions().map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+        </div>
+      )}
+
       {comparisonOpen ? (
         <div className={styles.readerComparison}>
           {comparisonError ? (
@@ -1180,22 +1466,27 @@ export function LawTextReader({
         </div>
       ) : (
         <>
-      <button
-        type="button"
-        className={styles.tocToggle}
-        aria-expanded={tocOpen}
-        aria-controls="law-text-toc"
-        onClick={() => setTocOpen((open) => !open)}
-      >
-        {tocOpen ? (
-          <ChevronDown aria-hidden="true" className="h-4 w-4" />
-        ) : (
-          <ChevronRight aria-hidden="true" className="h-4 w-4" />
-        )}
-        Inhaltsverzeichnis {tocOpen ? "ausblenden" : "anzeigen"}
-      </button>
+      {!reading && (
+        <button
+          type="button"
+          className={styles.tocToggle}
+          aria-expanded={tocOpen}
+          aria-controls="law-text-toc"
+          onClick={() => setTocOpen((open) => !open)}
+        >
+          {tocOpen ? (
+            <ChevronDown aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <ChevronRight aria-hidden="true" className="h-4 w-4" />
+          )}
+          Inhaltsverzeichnis {tocOpen ? "ausblenden" : "anzeigen"}
+        </button>
+      )}
 
-      <div className={styles.readerGrid}>
+      <div
+        className={`${styles.readerGrid} ${reading ? styles.readerGridReading : ""}`}
+      >
+        {!reading && (
         <aside
           id="law-text-toc"
           className={`${styles.tocPanel} ${tocOpen ? styles.tocPanelOpen : ""}`}
@@ -1266,8 +1557,14 @@ export function LawTextReader({
             )}
           </nav>
         </aside>
+        )}
 
-        <article className={styles.textPanel} aria-label="Gesetzestext">
+        <article
+          className={`${styles.textPanel} ${reading ? styles.textPanelReading : ""}`}
+          style={readingStyle}
+          data-reading={reading ? "true" : undefined}
+          aria-label="Gesetzestext"
+        >
           {!selectedProvision ? (
             <div className={styles.textEmpty}>
               <BookOpen aria-hidden="true" className="h-6 w-6" />
@@ -1279,6 +1576,62 @@ export function LawTextReader({
             </div>
           ) : (
             <>
+              <nav className={styles.normSticky} aria-label="Normnavigation">
+                <Button
+                  className={workspaceStyles.button}
+                  type="button"
+                  variant="outline"
+                  disabled={!previousProvision}
+                  aria-label="Vorherige Norm"
+                  aria-keyshortcuts="Alt+ArrowLeft"
+                  title="Vorherige Norm (Alt+←)"
+                  onClick={() => {
+                    if (!previousProvision) return;
+                    navigate(
+                      {
+                        versionId: version.id,
+                        normKey: previousProvision.canonical_key,
+                      },
+                      { closeComparison: true },
+                    );
+                  }}
+                >
+                  <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                  <span className={styles.normNavLabel}>Vorherige Norm</span>
+                </Button>
+                <span className={styles.normStickyTitle}>
+                  <strong>{lawTextProvisionTitle(selectedProvision)}</strong>
+                  {navigationPosition && (
+                    <span className={styles.normPosition}>
+                      Norm {navigationPosition.index} von{" "}
+                      {navigationPosition.count} · Alt+←/→
+                    </span>
+                  )}
+                </span>
+                <Button
+                  className={workspaceStyles.button}
+                  type="button"
+                  variant="outline"
+                  disabled={!nextProvision}
+                  aria-label="Nächste Norm"
+                  aria-keyshortcuts="Alt+ArrowRight"
+                  title="Nächste Norm (Alt+→)"
+                  onClick={() => {
+                    if (!nextProvision) return;
+                    navigate(
+                      {
+                        versionId: version.id,
+                        normKey: nextProvision.canonical_key,
+                      },
+                      { closeComparison: true },
+                    );
+                  }}
+                >
+                  <span className={styles.normNavLabel}>Nächste Norm</span>
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                </Button>
+              </nav>
+
               <header className={styles.normHeader}>
                 <div>
                   <p className={styles.normType}>
@@ -1299,6 +1652,7 @@ export function LawTextReader({
                 </div>
               </header>
 
+              {!reading && (
               <div
                 className={styles.normActions}
                 aria-label="Wissensaktionen zur ausgewählten Norm"
@@ -1347,8 +1701,9 @@ export function LawTextReader({
                     : ""}
                 </Button>
               </div>
+              )}
 
-              {actionNotice && (
+              {!reading && actionNotice && (
                 <p className={styles.actionNotice} role="status">
                   {actionNotice}
                 </p>
@@ -1361,33 +1716,56 @@ export function LawTextReader({
                 onKeyUp={captureTextSelection}
               >
                 {selectedProvision.text_content?.trim() && (
-                  <div className={styles.normText} data-norm-text>
-                    {selectedProvision.text_content}
+                  <div className={styles.normText} data-norm-text data-law-text>
+                    <LawTextHighlightMarks
+                      text={selectedProvision.text_content}
+                      highlights={inlineHighlights}
+                      versionId={version.id}
+                      paragraphLabel={null}
+                    />
                   </div>
                 )}
 
                 {paragraphs.length > 0 && (
                   <ol className={styles.paragraphList}>
-                    {paragraphs.map((paragraph, index) => (
+                    {paragraphs.map((paragraph, index) => {
+                    const anchor = paragraphAnchorIds[index] ?? null;
+                    const legacyAnchor = lawParagraphLegacyAnchorId(
+                      paragraph.label,
+                    );
+                    return (
                       <li
                         key={`${paragraph.label}-${index}`}
-                        id={lawParagraphAnchorId(paragraph.label) ?? undefined}
-                        className={styles.paragraph}
+                        id={anchor ?? undefined}
                         data-paragraph-label={paragraph.label || undefined}
+                        data-law-legacy-anchor={
+                          legacyAnchor && legacyAnchor !== anchor
+                            ? legacyAnchor
+                            : undefined
+                        }
+                        className={styles.paragraph}
                       >
                         {paragraph.label && (
                           <span className={styles.paragraphLabel}>
                             {paragraph.label}
                           </span>
                         )}
-                        <span>{paragraph.text}</span>
+                        <span data-law-text>
+                          <LawTextHighlightMarks
+                            text={paragraph.text}
+                            highlights={inlineHighlights}
+                            versionId={version.id}
+                            paragraphLabel={paragraph.label}
+                          />
+                        </span>
                       </li>
-                    ))}
+                    );
+                  })}
                   </ol>
                 )}
               </div>
 
-              {knowledgeEnabled && (
+              {!reading && knowledgeEnabled && (
                 <LawFactionNote
                   key={selectedProvision.provision_id}
                   lawId={lawId}
@@ -1405,7 +1783,7 @@ export function LawTextReader({
                 </div>
               )}
 
-              {knowledgeEnabled && (
+              {!reading && knowledgeEnabled && (
                 <LawProvisionKnowledge
                   lawId={lawId}
                   provisionId={selectedProvision.provision_id}
@@ -1414,13 +1792,15 @@ export function LawTextReader({
                 />
               )}
 
-              <LawPersonalAnnotations
+              {!reading && (
+                <LawPersonalAnnotations
                 key={`${selectedProvision.provision_id}-${version.id}`}
                 lawId={lawId}
                 provisionId={selectedProvision.provision_id}
                 versionId={version.id}
                 versionLabel={version.version_label}
               />
+              )}
             </>
           )}
         </article>
@@ -1446,7 +1826,10 @@ export function LawTextReader({
                   lawTitle: lawTitle || act.title,
                   provisionReference: selectionExcerpt.provisionReference,
                   versionLabel: version?.version_label ?? null,
-                  url: shareUrlForParagraph(selectionExcerpt.paragraphLabel),
+                  url: shareUrlForParagraph(
+                    selectionExcerpt.paragraphLabel,
+                    selectionExcerpt.paragraphAnchorId,
+                  ),
                 }),
                 "Zitat mit Fundstelle kopiert",
               );
@@ -1484,7 +1867,10 @@ export function LawTextReader({
             className={styles.selectionMenuButton}
             onClick={() => {
               void copyText(
-                shareUrlForParagraph(selectionExcerpt.paragraphLabel),
+                shareUrlForParagraph(
+                  selectionExcerpt.paragraphLabel,
+                  selectionExcerpt.paragraphAnchorId,
+                ),
                 "Fundstelle kopiert",
               );
               setSelectionMenu(null);
@@ -1543,7 +1929,10 @@ export function LawTextReader({
           provisionReference={taskExcerpt.provisionReference}
           lawTitle={lawTitle || act.title}
           lawShortTitle={lawShortTitle || legalAct?.short_title || ""}
-          lawUrl={shareUrlForParagraph(taskExcerpt.paragraphLabel)}
+          lawUrl={shareUrlForParagraph(
+            taskExcerpt.paragraphLabel,
+            taskExcerpt.paragraphAnchorId,
+          )}
           linkTask={
             selectedProvision && version
               ? (taskId) =>

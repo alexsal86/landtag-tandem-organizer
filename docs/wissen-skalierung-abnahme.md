@@ -23,6 +23,10 @@ Die Umsetzung baut auf dem Q&A-Stand von `main` auf. `KnowledgeBaseView.tsx`, di
 - Selbsttest-Center: zusätzliche Szenarioschritte für kompakte Seiten, URL-Filter, Benachrichtigungszustellung samt Wiederholungs-/Einstellungsprüfung und Pflegeablauf. Server-Selbsttests rollen alle Geschäftsdaten, Zustellungen und Benachrichtigungen zurück.
 - Selbsttest-Coverage-Bericht und Schema-Snapshot aktualisiert.
 
+## Einheitliche Invalidierung
+
+Jede Schreibaktion an Fragen, Antworten, Prüfungen, Gesetzesbezügen, Textmarkierungen, Notizen, Beobachtungen und Anhängen invalidiert dieselbe Wissenswurzel `knowledgeKey` und ausdrücklich den Gesetzeszweig `lawsKey`. Damit aktualisieren sich die Fragenlisten und globalen Tab-Zähler (`knowledge_qa_counts`, `knowledge_qa_list`), das Normwissen unter dem Normtext sowie die gebündelten Wissenszähler je Norm in einem Schritt; kein Pfad invalidiert nur einen der beiden Schlüssel. Fehlt beim Schreiben eine Anmeldung oder ein aktives Büro, bricht der Client vor der RPC ab.
+
 ## Grenzen und Betrieb
 
 - Der gemessene Browse-Pfad verwendet den Index. Der FTS-Pfad verwendet unter RLS in der isolierten Messung weiterhin einen Sequential Scan trotz GIN-Index. Es wurde kein RLS-Bypass und keine Änderung an PostgreSQL-Systemoperatoren eingeführt, um einen Indexplan zu erzwingen. Produktionspläne müssen nach Anwendung der Migrationen mit repräsentativen Daten geprüft werden. Exakte Gesamtzahlen erfordern weiterhin die Zählung aller passenden Zeilen.

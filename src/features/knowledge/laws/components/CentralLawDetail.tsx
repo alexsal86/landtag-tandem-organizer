@@ -74,6 +74,7 @@ export function CentralLawDetail({
   const [asking, setAsking] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [actionNotice, setActionNotice] = useState("");
+  const [readingMode, setReadingMode] = useState(false);
   const askButton = useRef<HTMLButtonElement>(null);
   const assignButton = useRef<HTMLButtonElement>(null);
 
@@ -117,7 +118,11 @@ export function CentralLawDetail({
   };
 
   return (
-    <section className={styles.detail} aria-label="Zentrales Gesetz">
+    <section
+      className={styles.detail}
+      data-reading={readingMode ? "true" : undefined}
+      aria-label="Zentrales Gesetz"
+    >
       <Link
         className={styles.back}
         to="/wissen?ansicht=gesetze"
@@ -183,7 +188,9 @@ export function CentralLawDetail({
         </div>
       </header>
 
-      <LawTopicsPanel lawId={lawId} canWrite={canContribute} />
+      {!readingMode && (
+        <LawTopicsPanel lawId={lawId} canWrite={canContribute} />
+      )}
 
       <div className={styles.centralActions}>
         {canContribute && (
@@ -272,7 +279,9 @@ export function CentralLawDetail({
         </button>
       </div>
 
-      {tab === "fachwissen" && <LawKnowledgeOverview lawId={act.id} />}
+      {tab === "fachwissen" && (
+        <LawKnowledgeOverview lawId={act.id} params={params} />
+      )}
 
       {tab === "gesetzestext" && (
         <div
@@ -292,6 +301,8 @@ export function CentralLawDetail({
             canWrite={canContribute}
             canCreateTask={canCreateTask}
             knowledgeEnabled
+            readingMode={readingMode}
+            onReadingModeChange={setReadingMode}
           />
         </div>
       )}

@@ -401,6 +401,7 @@ try {
       and tstzrange(link.valid_from, link.valid_until, '[)') @> statement_timestamp();
   `);
   await db.exec(await sql('20261204000600_law_fraktion_notes.sql'));
+  await db.exec(await sql('20261204010200_law_fraktion_note_polling.sql'));
 
   const factionAct = uuid(41);
   const factionProvision = uuid(42);
@@ -429,6 +430,11 @@ try {
       'select public.law_fraktion_note_get($1,$2,$3) as page',
       [tenant, factionAct, factionProvision],
     ))[0].page;
+  const factionContext = async (tenant) =>
+    (await query(
+      'select public.law_fraktion_note_context($1) as context',
+      [tenant],
+    ))[0].context;
   const saveFactionNote = (tenant, body, revision = null) =>
     query(
       'select public.law_fraktion_note_save($1,$2,$3,$4,$5) as note',
@@ -441,6 +447,11 @@ try {
   assert.equal(emptyNote.faction_name, 'Testfraktion');
   assert.equal(emptyNote.can_write, true);
   assert.equal(emptyNote.note, null);
+  const advisingContext = await factionContext(officeB);
+  assert.equal(advisingContext.faction_id, faction);
+  assert.equal(advisingContext.faction_name, 'Testfraktion');
+  assert.equal(advisingContext.can_write, true);
+  assert.equal(advisingContext.note, undefined);
 
   const body =
     'Achtung: § 8 Abs. 2 wird im kommenden Haushaltsbegleitgesetz geändert; ' +
@@ -458,6 +469,9 @@ try {
   const visibleInOfficeA = await factionPage(officeA);
   assert.equal(visibleInOfficeA.note.body, body);
   assert.equal(visibleInOfficeA.can_write, false);
+  const managingContext = await factionContext(officeA);
+  assert.equal(managingContext.faction_id, faction);
+  assert.equal(managingContext.can_write, false);
   await reject(
     saveFactionNote(officeA, 'Nicht erlaubte Änderung'),
     '42501',
@@ -474,6 +488,11 @@ try {
     factionPage(faction),
     '42501',
     'Ohne Fraktionsmitgliedschaft ist der Fachvermerk nicht lesbar',
+  );
+  await reject(
+    factionContext(officeA),
+    '42501',
+    'Ohne Mitgliedschaft ist auch der leichte Kontext nicht lesbar',
   );
 
   await as(advising);
@@ -523,6 +542,9 @@ try {
   const withoutLink = await factionPage(officeA);
   assert.equal(withoutLink.faction_id, null);
   assert.equal(withoutLink.note, null);
+  const contextWithoutLink = await factionContext(officeA);
+  assert.equal(contextWithoutLink.faction_id, null);
+  assert.equal(contextWithoutLink.can_write, false);
   await db.exec('reset role');
   await query(
     'update public.fraktion_buero_links set valid_until=null where buero_tenant_id=$1',

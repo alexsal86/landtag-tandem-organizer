@@ -8,9 +8,10 @@ import {
 } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
-import { knowledgeKey, useKnowledgeScope } from "../hooks/useKnowledgeQuestions";
+import { useKnowledgeScope } from "../hooks/useKnowledgeQuestions";
+import { hasQueryId, invalidateKnowledgeRoots } from "../queryRoots";
 import { lawsKey } from "./hooks";
-import { nextLawOffset } from "./logic";
+import { LAW_LIST_PAGE_CAP } from "./limits";
 import {
   chunkLawProceedingTargets,
   clampLawProceedingPageSize,
@@ -163,13 +164,12 @@ export function useLawProceedingPage(
       relationType,
       pageSize,
     ),
-    enabled: Boolean(userId && tenantId && lawId),
-    initialPageParam: 0,
+    enabled: Boolean(userId && tenantId && hasQueryId(lawId)),
+    initialPageParam: null as Json | null,
     getNextPageParam: (last: LawProceedingPage) =>
-      last.next_offset ?? undefined,
+      last.next_cursor ?? undefined,
     staleTime: 60_000,
     queryFn: async ({ signal, pageParam }) => {
-      const offset = pageParam ?? 0;
       const { data, error } = await supabase
         .rpc("law_proceeding_list", {
           p_tenant: tenantId!,
@@ -177,7 +177,9 @@ export function useLawProceedingPage(
           p_legislature: legislature ?? undefined,
           p_relation_type: relationType ?? undefined,
           p_limit: pageSize,
-          p_offset: offset,
+          // Keyset auf Vorgangsdatum und Wahlperiode; ein neuer Vorgang
+          // verschiebt keine bereits ausgelieferte Seite.
+          p_cursor: pageParam ?? undefined,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
@@ -190,7 +192,8 @@ export function useLawProceedingPage(
         visible_count: Number(row?.visible_count ?? total),
         legislature_counts: asLegislatureCounts(row?.legislature_counts),
         relation_counts: asRelationCounts(row?.relation_counts),
-        next_offset: nextLawOffset(offset, items.length, total),
+        next_cursor: (row?.next_cursor ?? null) as Json | null,
+        limit_cap: Number(row?.limit_cap ?? LAW_LIST_PAGE_CAP),
       } satisfies LawProceedingPage;
     },
   });
@@ -198,6 +201,8 @@ export function useLawProceedingPage(
   return {
     ...query,
     items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    /** Vom Server gemeldete harte Seitengrenze für die Anzeige. */
+    pageSizeMax: query.data?.pages[0]?.limit_cap ?? LAW_LIST_PAGE_CAP,
     totalCount: query.data?.pages[0]?.total_count ?? 0,
     visibleCount: query.data?.pages[0]?.visible_count ?? 0,
     legislatureCounts: query.data?.pages[0]?.legislature_counts ?? [],
@@ -210,7 +215,7 @@ export function useLawProceedingHistory(lawId: string | null | undefined) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawProceedingHistoryKey(userId, tenantId, lawId),
-    enabled: Boolean(userId && tenantId && lawId),
+    enabled: Boolean(userId && tenantId && hasQueryId(lawId)),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -255,15 +260,6 @@ export type LawProceedingWriteRequest =
       args: { p_link: string; p_expected_revision: number };
     };
 
-function invalidateProceedingRoots(
-  client: ReturnType<typeof useQueryClient>,
-  userId?: string,
-  tenantId?: string,
-) {
-  void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
-  void client.invalidateQueries({ queryKey: knowledgeKey(userId, tenantId) });
-}
-
 /**
  * Anlegen, Ändern und Entfernen laufen ausschließlich über die
  * berechtigungsgeprüften RPCs. Revisionskonflikte kommen als PT409 zurück.
@@ -305,6 +301,6 @@ export function useLawProceedingMutations() {
         }
       }
     },
-    onSettled: () => invalidateProceedingRoots(client, userId, tenantId),
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }

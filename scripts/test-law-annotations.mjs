@@ -88,7 +88,8 @@ try {
   )[0].r;
   assert.equal(aliceList.total, 0, "Fremde Markierungen bleiben unsichtbar");
 
-  await actor(clara);
+  // alice gehört nur zu officeA; ein Schreibversuch in officeB bleibt gesperrt.
+  await actor(alice);
   await rejectsWith(
     read(
       "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL)",
@@ -96,6 +97,205 @@ try {
     ),
     "42501",
     "Markieren in einem fremden Büro",
+  );
+
+  // Dieselbe Person in zwei Büros: die identische Markierung bleibt je Büro
+  // eine eigene Zeile. Der Upsert darf die Zeile des anderen Büros weder
+  // treffen noch verändern, und das Löschen im einen Büro darf das andere
+  // nicht berühren.
+  await owner();
+  await read(
+    "INSERT INTO public.user_tenant_memberships (tenant_id,user_id,role,is_active) VALUES ($1,$2,'mitarbeiter',true)",
+    [officeB, clara],
+  );
+  await actor(clara);
+
+  const secondOffice = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
+      [officeB, actId, provision.id, version.id, "Selbsttestnorm"],
+    )
+  )[0].r;
+  assert.ok(
+    secondOffice.id && secondOffice.id !== first.id,
+    "Gleiche Markierung in einem zweiten Büro wird nicht in die Zeile des ersten Büros umgeschrieben",
+  );
+
+  const officeARepeat = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
+      [officeA, actId, provision.id, version.id, "Selbsttestnorm"],
+    )
+  )[0].r;
+  assert.equal(officeARepeat.id, first.id);
+  const officeBRepeat = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
+      [officeB, actId, provision.id, version.id, "Selbsttestnorm"],
+    )
+  )[0].r;
+  assert.equal(officeBRepeat.id, secondOffice.id);
+
+  const perOfficeRows = await read(
+    "SELECT tenant_id, count(*)::int AS n FROM public.law_text_highlights WHERE user_id = $1 AND quote = $2 GROUP BY tenant_id ORDER BY tenant_id",
+    [clara, "Selbsttestnorm"],
+  );
+  assert.deepEqual(
+    perOfficeRows.map((row) => row.n),
+    [2, 1],
+    "Je Büro genau eine Markierung je Absatz; das erste Büro behält beide Absätze",
+  );
+  assert.deepEqual(
+    perOfficeRows.map((row) => row.tenant_id).sort(),
+    [officeA, officeB].sort(),
+    "Beide Bürozeilen bleiben erhalten",
+  );
+
+  const officeBList = (
+    await read("SELECT public.law_text_highlights_list($1,$2,$3,$4) AS r", [
+      officeB,
+      actId,
+      provision.id,
+      version.id,
+    ])
+  )[0].r;
+  assert.equal(officeBList.total, 1);
+  assert.equal(officeBList.items[0].id, secondOffice.id);
+
+  const officeAList = (
+    await read("SELECT public.law_text_highlights_list($1,$2,$3,$4) AS r", [
+      officeA,
+      actId,
+      provision.id,
+      version.id,
+    ])
+  )[0].r;
+  assert.equal(officeAList.total, 2);
+  assert.equal(
+    officeAList.items.some((item) => item.id === secondOffice.id),
+    false,
+    "Die Markierung des zweiten Büros bleibt im ersten Büro unsichtbar",
+  );
+
+  // Einheitlicher Textvertrag: Grenzen werden abgelehnt, nie gekürzt.
+  await rejectsWith(
+    read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,$6,NULL)",
+      [officeA, actId, provision.id, version.id, "Kontext zu lang", "v".repeat(401)],
+    ),
+    "22023",
+    "Kontext vor der Markierung über 400 Zeichen",
+  );
+  const rejectedContextRows = await read(
+    "SELECT count(*)::integer AS n FROM public.law_text_highlights WHERE user_id = $1 AND quote = $2",
+    [clara, "Kontext zu lang"],
+  );
+  assert.equal(
+    rejectedContextRows[0].n,
+    0,
+    "Ein abgelehnter Kontext wird nicht gekürzt gespeichert",
+  );
+
+  const maxContext = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,$6,$7,$8) AS r",
+      [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+        "Kontextgrenze",
+        "(3)",
+        "v".repeat(400),
+        "n".repeat(400),
+      ],
+    )
+  )[0].r;
+  const storedContext = (
+    await read(
+      "SELECT char_length(context_before)::integer AS before, char_length(context_after)::integer AS after FROM public.law_text_highlights WHERE id = $1",
+      [maxContext.id],
+    )
+  )[0];
+  assert.deepEqual(storedContext, { before: 400, after: 400 });
+
+  const emojiQuote = "😀".repeat(1000);
+  const emojiHighlight = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL) AS r",
+      [officeA, actId, provision.id, version.id, emojiQuote],
+    )
+  )[0].r;
+  assert.equal(
+    (
+      await read(
+        "SELECT char_length(quote)::integer AS n FROM public.law_text_highlights WHERE id = $1",
+        [emojiHighlight.id],
+      )
+    )[0].n,
+    1000,
+    "Die Datenbank zählt Unicode-Codepunkte wie der Client",
+  );
+
+  await rejectsWith(
+    read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL)",
+      [officeA, actId, provision.id, version.id, "Satz\u0085Text"],
+    ),
+    "22023",
+    "C1-Kontrollzeichen in der Markierung",
+  );
+  await rejectsWith(
+    read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,$6,NULL)",
+      [officeA, actId, provision.id, version.id, "Kontrollzeichen im Kontext", "x\u000b"],
+    ),
+    "22023",
+    "C0-Kontrollzeichen im Kontext",
+  );
+
+  // Die erfolgreichen Grenzprüfungen hinterlassen keine zusätzlichen Zeilen,
+  // damit die späteren Aussagen zur Bürotrennung unverändert bleiben.
+  await read("SELECT public.law_text_highlight_delete($1,$2) AS r", [
+    officeA,
+    maxContext.id,
+  ]);
+  await read("SELECT public.law_text_highlight_delete($1,$2) AS r", [
+    officeA,
+    emojiHighlight.id,
+  ]);
+
+  assert.equal(
+    (
+      await read("SELECT public.law_text_highlight_delete($1,$2) AS r", [
+        officeB,
+        secondOffice.id,
+      ])
+    )[0].r,
+    true,
+  );
+  assert.equal(
+    (
+      await read("SELECT public.law_text_highlights_list($1,$2,$3,$4) AS r", [
+        officeB,
+        actId,
+        provision.id,
+        version.id,
+      ])
+    )[0].r.total,
+    0,
+  );
+  assert.equal(
+    (
+      await read("SELECT public.law_text_highlights_list($1,$2,$3,$4) AS r", [
+        officeA,
+        actId,
+        provision.id,
+        version.id,
+      ])
+    )[0].r.total,
+    2,
+    "Das Löschen im zweiten Büro lässt die Markierungen des ersten Büros stehen",
   );
 
   // Übernahme nur bei vorhandenem Wortlaut
@@ -340,6 +540,63 @@ try {
     "42501",
     "Fremde Aufgabe verknüpfen",
   );
+
+  // Wiederholte identische Textstellen bleiben über Zeichenoffsets getrennt.
+  await actor(clara);
+  const repeatedFirst = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7) AS r",
+      [officeA, actId, provision.id, version.id, "Wiederholung", 4, 15],
+    )
+  )[0].r;
+  const repeatedSecond = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7) AS r",
+      [officeA, actId, provision.id, version.id, "Wiederholung", 24, 35],
+    )
+  )[0].r;
+  assert.ok(repeatedFirst.id && repeatedSecond.id);
+  assert.notEqual(
+    repeatedFirst.id,
+    repeatedSecond.id,
+    "Wiederholte Textstellen bleiben getrennte Markierungen",
+  );
+  assert.equal(repeatedFirst.quote_start, 4);
+  assert.equal(repeatedSecond.quote_end, 35);
+
+  const repeatedAgain = (
+    await read(
+      "SELECT public.law_text_highlight_save($1,$2,$3,$4,$5,NULL,NULL,NULL,$6,$7) AS r",
+      [officeA, actId, provision.id, version.id, "Wiederholung", 4, 15],
+    )
+  )[0].r;
+  assert.equal(
+    repeatedAgain.id,
+    repeatedFirst.id,
+    "Dieselbe Zeichenposition aktualisiert dieselbe Markierung",
+  );
+
+  const repeatedList = (
+    await read("SELECT public.law_text_highlights_list($1,$2,$3,$4) AS r", [
+      officeA,
+      actId,
+      provision.id,
+      version.id,
+    ])
+  )[0].r;
+  assert.equal(
+    repeatedList.items.filter((item) => item.quote === "Wiederholung").length,
+    2,
+    "Beide wiederholten Stellen erscheinen in der Fassungsliste",
+  );
+  await read("SELECT public.law_text_highlight_delete($1,$2) AS r", [
+    officeA,
+    repeatedFirst.id,
+  ]);
+  await read("SELECT public.law_text_highlight_delete($1,$2) AS r", [
+    officeA,
+    repeatedSecond.id,
+  ]);
 
   await owner();
   await read("UPDATE public.tasks SET status = 'completed' WHERE id = $1", [task.id]);

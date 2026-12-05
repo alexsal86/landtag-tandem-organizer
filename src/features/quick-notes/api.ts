@@ -110,11 +110,15 @@ export async function sendWrite(scope: NoteScope, write: NoteWrite, signal?: Abo
   }
   const args = {
     p_actor_id: scope.userId, p_tenant_id: scope.tenantId, p_note_id: write.noteId, p_operation_id: write.id,
-    p_title: write.title, p_content: write.content, p_create: write.kind === "create",
+    p_content: write.content, p_create: write.kind === "create",
     // PostgREST verlangt jeden Parameter ohne SQL-Standardwert. Beim Anlegen gibt es
     // keinen Basisstand (die Datenbank ignoriert ihn im Create-Zweig), beim Bearbeiten ist er gesetzt.
-    p_base_revision: write.baseRevision ?? null,
-    p_color: write.color ?? null, p_is_pinned: write.isPinned ?? false,
+    // Die generierten RPC-Typen führen die SQL-Nullability nicht; NULL bleibt hier gültig.
+    p_base_revision: (write.baseRevision ?? null) as unknown as number,
+    p_color: (write.color ?? null) as unknown as string,
+    // NULL-Titel sind erlaubt; die generierten Typen führen die Nullability nicht.
+    p_title: write.title as unknown as string,
+    p_is_pinned: write.isPinned ?? false,
   } satisfies SaveQuickNoteArgs;
   let request = supabase.rpc("save_quick_note", args);
   if (signal) request = request.abortSignal(signal);

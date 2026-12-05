@@ -12,6 +12,9 @@ export const ZIP_LIMITS = {
   maxEntries: 200,
   maxEntryBytes: 10 * 1024 * 1024,
   maxTotalBytes: 50 * 1024 * 1024,
+  maxDocuments: 50,
+  /** Nur die oberste Archivebene; verschachtelte Archive werden abgewiesen. */
+  maxArchiveDepth: 0,
 } as const;
 
 export type ArchiveEntry = {
@@ -30,6 +33,29 @@ const UNSUPPORTED_EXTENSION = /\.(exe|dll|so|dylib|bat|cmd|sh|ps1|js|mjs|jar|cla
 const METADATA_ENTRY = /^(__MACOSX\/|\.DS_Store$|Thumbs\.db$)/i;
 
 export const isSafeArchivePath = (name: string): boolean => safePath(name) !== null;
+
+/**
+ * Erkennt ein Archiv an seiner tatsächlichen Signatur – unabhängig von Name
+ * und Dateiendung. Umbenannte Archive werden so nicht als Dokument gelesen.
+ */
+export const isArchiveContainer = (bytes: Uint8Array): boolean =>
+  bytes.length >= 4 &&
+  bytes[0] === 0x50 &&
+  bytes[1] === 0x4b &&
+  (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07);
+
+const mediaTypeFor = (format: LegalFormat): string =>
+  format === "pdf"
+    ? "application/pdf"
+    : format === "json"
+      ? "application/json"
+      : format === "xml"
+        ? "application/xml"
+        : format === "html"
+          ? "text/html"
+          : format === "docx"
+            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            : "text/plain";
 
 const safePath = (name: string): string | null => {
   if (!name || name.includes("\u0000")) return null;
@@ -57,7 +83,12 @@ const formatForEntry = (name: string, mediaType: string): LegalFormat | null => 
 export const expandArchive = async (
   artifact: RawArtifact,
   context: ExtractContext,
+  options: { depth?: number } = {},
 ): Promise<ArchiveExpansion> => {
+  const depth = options.depth ?? 0;
+  if (depth > context.limits.maxArchiveDepth) {
+    throw new Error("Verschachtelte Archive werden nicht verarbeitet.");
+  }
   const JSZipModule = (await import("jszip")) as unknown as {
     default?: { loadAsync: (input: Uint8Array) => Promise<ZipArchive> };
     loadAsync?: (input: Uint8Array) => Promise<ZipArchive>;
@@ -87,10 +118,13 @@ export const expandArchive = async (
     throw new Error(`Das Archiv enthält mehr als ${context.limits.maxArchiveEntries} Einträge.`);
   }
 
+  const documentLimit = Math.min(context.limits.maxDocuments, ZIP_LIMITS.maxDocuments);
+  const totalLimit = Math.min(context.limits.maxArchiveTotalBytes, context.limits.maxImportBytes);
   const entries: ArchiveEntry[] = [];
   const skipped: ArchiveExpansion["skipped"] = [];
   const hints: ImportHint[] = [];
   let total = 0;
+  let documents = 0;
 
   for (const originalName of names) {
     const file = archive.files[originalName];
@@ -120,23 +154,19 @@ export const expandArchive = async (
       skipped.push({ name, reason: "Eintrag zu groß" });
       continue;
     }
-    total += bytes.byteLength;
-    if (total > context.limits.maxArchiveTotalBytes) {
-      throw new Error("Das Archiv überschreitet die zulässige Gesamtgröße (Schutz vor ZIP-Bomben).");
+    if (isArchiveContainer(bytes)) {
+      skipped.push({ name, reason: "verschachteltes oder umbenanntes Archiv" });
+      continue;
     }
-    const extension = name.split(".").pop()?.toLowerCase() ?? "";
-    const mediaType =
-      format === "pdf"
-        ? "application/pdf"
-        : format === "json"
-          ? "application/json"
-          : format === "xml"
-            ? "application/xml"
-            : format === "html"
-              ? "text/html"
-              : format === "docx"
-                ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                : "text/plain";
+    if (documents >= documentLimit) {
+      throw new Error(`Der Import enthält mehr als ${documentLimit} Dokumente.`);
+    }
+    total += bytes.byteLength;
+    if (total > totalLimit) {
+      throw new Error("Der Import überschreitet die zulässige Gesamtgröße (Schutz vor ZIP-Bomben).");
+    }
+    documents += 1;
+    const mediaType = mediaTypeFor(format);
     const sha256 = await sha256Hex(bytes);
     const entryArtifact: RawArtifact = {
       bytes,
@@ -149,10 +179,18 @@ export const expandArchive = async (
       sha256,
     };
     const detected = detectFormat(entryArtifact)[0];
-    entries.push({ name, artifact: entryArtifact, format: detected?.format ?? format });
-    if (extension === "zip") skipped.push({ name, reason: "verschachteltes Archiv" });
+    // Das tatsächliche Format ersetzt eine falsche Endung; nur der Inhalt zählt.
+    const actual = detected?.format ?? format;
+    entries.push({
+      name,
+      artifact: { ...entryArtifact, mediaType: mediaTypeFor(actual) },
+      format: actual,
+    });
   }
 
+  if (documents > documentLimit) {
+    throw new Error(`Der Import enthält mehr als ${documentLimit} Dokumente.`);
+  }
   if (skipped.length > 0) {
     hints.push({
       code: "archive_entries_skipped",

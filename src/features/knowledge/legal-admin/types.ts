@@ -552,3 +552,65 @@ export type AdminIdentityResult = {
   preparation: import("../legal-import/adapters/types").LegalImportPreparation;
   identity: ExistingActSnapshot | null;
 };
+
+/** Prüffall aus dem Bestandsscan der Worttrennung. */
+export type AdminHyphenationIssue =
+  | "hyphenation_space"
+  | "hyphenation_missing"
+  | "hyphenation_split_word"
+  | "hyphenation_dangling";
+
+export type AdminHyphenationFinding = {
+  version_id: string;
+  act_id: string;
+  act_title: string;
+  act_short_title: string | null;
+  version_label: string;
+  is_published: boolean;
+  provision_version_id: string;
+  provision_id: string;
+  canonical_key: string;
+  label: string;
+  heading: string | null;
+  issue: AdminHyphenationIssue;
+  matched: string;
+  snippet: string;
+};
+
+export type AdminHyphenationProvision = {
+  provision_version_id: string;
+  version_id: string;
+  version_label: string;
+  is_published: boolean;
+  provision_id: string;
+  canonical_key: string;
+  label: string;
+  heading: string | null;
+  text_content: string;
+  content_hash: string;
+  revision: number;
+};
+
+export type AdminHyphenationResult = {
+  applied: boolean;
+  unchanged: boolean;
+  published_source: boolean;
+  version_id: string;
+  correction_version_id: string | null;
+  provision_version_id: string;
+  provision_id: string;
+  canonical_key: string;
+  revision: number;
+  requires_review: boolean;
+};
+
+export type AdminHyphenationHistoryRow = {
+  report_id: string;
+  act_title: string;
+  act_short_title: string | null;
+  provision_label: string;
+  note: string;
+  correction_version_id: string | null;
+  actor: string | null;
+  created_at: string;
+};

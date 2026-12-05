@@ -517,10 +517,13 @@ async function seedNotes(ctx: SeedContext): Promise<void> {
       p_note_id: noteId,
       p_operation_id: crypto.randomUUID(),
       p_actor_id: ctx.userId,
+      // @ts-expect-error Generated RPC types omit SQL nullability; NULL titles are supported.
       p_title: (note.title as string | null) ?? null,
       p_content: String(note.content ?? ""),
+      // @ts-expect-error Generated RPC types omit SQL nullability; creates have no base revision.
       p_base_revision: null,
       p_create: true,
+      // @ts-expect-error Generated RPC types omit SQL nullability; NULL means default color.
       p_color: (note.color as string | null) ?? null,
       p_is_pinned: Boolean(note.is_pinned),
     } satisfies SaveQuickNoteArgs);

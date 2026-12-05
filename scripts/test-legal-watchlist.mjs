@@ -151,6 +151,15 @@ try {
     [actA.id, version2.id, provision.id, 'b'.repeat(64), alice],
   );
 
+  const initialVersion = (
+    await read(
+      `SELECT id FROM public.legal_act_versions
+       WHERE act_id = $1 AND is_published
+       ORDER BY valid_from DESC, id DESC LIMIT 1`,
+      [actA.id],
+    )
+  )[0];
+
   await actor(alice);
   await read('SELECT public.legal_act_version_publish($1)', [version2.id]);
 
@@ -168,6 +177,46 @@ try {
   assert.equal(published.data.legal_act_version_id, version2.id);
   assert.ok(!('search_term' in published.data));
   assert.ok(!('user_id' in published.data));
+  assert.equal(
+    published.data.affected_norm_count,
+    1,
+    'Die Meldung nennt eine betroffene Norm',
+  );
+  assert.equal(published.data.affected_norms[0].provision_id, provision.id);
+  assert.equal(
+    published.data.affected_norms[0].canonical_key,
+    'selftest.paragraph-1',
+  );
+  assert.equal(published.data.affected_norms[0].change, 'changed');
+  assert.equal(published.data.previous_version_id, initialVersion.id);
+  assert.equal(published.data.comparison_available, true);
+
+  // Ein zweiter Trigger auf demselben Ereignis simuliert den wiederholten
+  // Aufruf. Die Zustellmarke verhindert eine zweite Meldung je Empfänger.
+  await owner();
+  await read(
+    `CREATE TRIGGER trg_test_duplicate_watch_notification
+       AFTER UPDATE OF is_published ON public.legal_act_versions
+       FOR EACH ROW EXECUTE FUNCTION public.legal_watch_notify_version()`,
+  );
+  await actor(alice);
+  assert.equal(await notificationCount(alice, officeA), 1, 'Keine Doppelmeldung');
+  assert.equal(await notificationCount(clara, officeA), 1, 'Keine Doppelmeldung bei Clara');
+  await owner();
+  const deliveries = (
+    await read(
+      `SELECT count(*)::integer AS n
+       FROM private.law_watch_notification_deliveries
+       WHERE version_id = $1 AND watch_event = 'published'`,
+      [version2.id],
+    )
+  )[0].n;
+  assert.equal(deliveries, 2, 'Genau eine Zustellmarke je Empfänger');
+
+  await read(
+    'DROP TRIGGER IF EXISTS trg_test_duplicate_watch_notification ON public.legal_act_versions',
+  );
+  await actor(alice);
 
   // 4. Rückzug meldet ohne Fassungsverweis -----------------------------------
   const revision = (
@@ -184,6 +233,11 @@ try {
   assert.equal(withdrawn.data.watch_event, 'unpublished');
   assert.equal(withdrawn.data.legal_act_version_id, null);
   assert.equal(withdrawn.data.legal_act_id, actA.id);
+  assert.equal(withdrawn.data.affected_norm_count, 1);
+  assert.equal(withdrawn.data.affected_norms[0].provision_id, provision.id);
+  assert.equal(withdrawn.data.affected_norms[0].change, 'removed');
+  assert.equal(withdrawn.data.previous_version_id, null);
+  assert.equal(withdrawn.data.comparison_available, false);
 
   // 5. Mandantentrennung ----------------------------------------------------
   await actor(bob);

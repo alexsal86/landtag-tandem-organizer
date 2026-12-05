@@ -372,12 +372,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -1415,12 +1417,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -2308,12 +2312,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -3410,12 +3416,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -3700,12 +3708,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -3797,12 +3807,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -3901,12 +3913,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -4004,8 +4018,6 @@ export type Database = {
       }
       contacts: {
         Row: {
-          industry: string | null
-          main_contact_person: string | null
           address: string | null
           archive_reason: string | null
           archived_at: string | null
@@ -4029,12 +4041,14 @@ export type Database = {
           gender: string | null
           geocoded_at: string | null
           id: string
+          industry: string | null
           instagram: string | null
           is_favorite: boolean | null
           last_contact: string | null
           last_name: string | null
           legal_basis: string | null
           linkedin: string | null
+          main_contact_person: string | null
           mobile_phone: string | null
           name: string
           notes: string | null
@@ -4077,12 +4091,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -4105,8 +4121,6 @@ export type Database = {
         }
         ComputedFields: "contacts_secured"
         Insert: {
-          industry?: string | null
-          main_contact_person?: string | null
           address?: string | null
           archive_reason?: string | null
           archived_at?: string | null
@@ -4130,12 +4144,14 @@ export type Database = {
           gender?: string | null
           geocoded_at?: string | null
           id?: string
+          industry?: string | null
           instagram?: string | null
           is_favorite?: boolean | null
           last_contact?: string | null
           last_name?: string | null
           legal_basis?: string | null
           linkedin?: string | null
+          main_contact_person?: string | null
           mobile_phone?: string | null
           name: string
           notes?: string | null
@@ -4156,8 +4172,6 @@ export type Database = {
           website?: string | null
         }
         Update: {
-          industry?: string | null
-          main_contact_person?: string | null
           address?: string | null
           archive_reason?: string | null
           archived_at?: string | null
@@ -4181,12 +4195,14 @@ export type Database = {
           gender?: string | null
           geocoded_at?: string | null
           id?: string
+          industry?: string | null
           instagram?: string | null
           is_favorite?: boolean | null
           last_contact?: string | null
           last_name?: string | null
           legal_basis?: string | null
           linkedin?: string | null
+          main_contact_person?: string | null
           mobile_phone?: string | null
           name?: string
           notes?: string | null
@@ -4556,11 +4572,11 @@ export type Database = {
         Row: {
           closing: string
           created_at: string
+          details_block_template: string
           greeting: string
           id: string
           instruction: string
           introduction: string
-          details_block_template: string
           question_prompt: string
           signature: string
           subject: string
@@ -4571,11 +4587,11 @@ export type Database = {
         Insert: {
           closing?: string
           created_at?: string
+          details_block_template?: string
           greeting?: string
           id?: string
           instruction?: string
           introduction?: string
-          details_block_template?: string
           question_prompt?: string
           signature?: string
           subject?: string
@@ -4585,11 +4601,11 @@ export type Database = {
         Update: {
           closing?: string
           created_at?: string
+          details_block_template?: string
           greeting?: string
           id?: string
           instruction?: string
           introduction?: string
-          details_block_template?: string
           question_prompt?: string
           signature?: string
           subject?: string
@@ -5081,12 +5097,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -5532,12 +5550,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -10035,12 +10055,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -11772,12 +11794,14 @@ export type Database = {
             gender: string | null
             geocoded_at: string | null
             id: string
+            industry: string | null
             instagram: string | null
             is_favorite: boolean | null
             last_contact: string | null
             last_name: string | null
             legal_basis: string | null
             linkedin: string | null
+            main_contact_person: string | null
             mobile_phone: string | null
             name: string
             notes: string | null
@@ -13942,7 +13966,6 @@ export type Database = {
       legal_act_versions: {
         Row: {
           act_id: string
-          archived_at: string | null
           change_kind: string
           completeness: string
           content_hash: string
@@ -13978,7 +14001,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           act_id: string
-          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash: string
@@ -14013,7 +14035,6 @@ export type Database = {
         }
         Update: {
           act_id?: string
-          archived_at?: string | null
           change_kind?: string
           completeness?: string
           content_hash?: string
@@ -14140,6 +14161,78 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      legal_hyphenation_reports: {
+        Row: {
+          act_id: string
+          actor: string | null
+          correction_version_id: string | null
+          created_at: string
+          id: string
+          new_hash: string
+          note: string
+          old_hash: string
+          provision_id: string
+          provision_version_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          act_id: string
+          actor?: string | null
+          correction_version_id?: string | null
+          created_at?: string
+          id?: string
+          new_hash: string
+          note: string
+          old_hash: string
+          provision_id: string
+          provision_version_id: string
+          version_id: string
+        }
+        Update: {
+          act_id?: string
+          actor?: string | null
+          correction_version_id?: string | null
+          created_at?: string
+          id?: string
+          new_hash?: string
+          note?: string
+          old_hash?: string
+          provision_id?: string
+          provision_version_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_hyphenation_reports_act_fkey"
+            columns: ["act_id"]
+            isOneToOne: false
+            referencedRelation: "legal_acts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_hyphenation_reports_version_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_act_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_hyphenation_reports_provision_fkey"
+            columns: ["provision_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "legal_hyphenation_reports_provision_version_fkey"
+            columns: ["provision_version_id"]
+            isOneToOne: false
+            referencedRelation: "legal_provision_versions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       legal_import_conflict_events: {
         Row: {
@@ -18430,6 +18523,8 @@ export type Database = {
           id: string
           matrix_homeserver_url: string | null
           matrix_user_id: string | null
+          mobile_phone: string | null
+          office_phone: string | null
           tenant_id: string
           updated_at: string
           user_id: string
@@ -18447,6 +18542,8 @@ export type Database = {
           id?: string
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
+          mobile_phone?: string | null
+          office_phone?: string | null
           tenant_id: string
           updated_at?: string
           user_id: string
@@ -18463,6 +18560,8 @@ export type Database = {
           id?: string
           matrix_homeserver_url?: string | null
           matrix_user_id?: string | null
+          mobile_phone?: string | null
+          office_phone?: string | null
           tenant_id?: string
           updated_at?: string
           user_id?: string
@@ -18968,6 +19067,7 @@ export type Database = {
           permanent_delete_at: string | null
           priority_level: number | null
           revision: number
+          search: unknown
           tags: string[] | null
           task_archived_info: Json | null
           task_id: string | null
@@ -19003,6 +19103,7 @@ export type Database = {
           permanent_delete_at?: string | null
           priority_level?: number | null
           revision?: number
+          search?: never
           tags?: string[] | null
           task_archived_info?: Json | null
           task_id?: string | null
@@ -19036,6 +19137,7 @@ export type Database = {
           permanent_delete_at?: string | null
           priority_level?: number | null
           revision?: number
+          search?: never
           tags?: string[] | null
           task_archived_info?: Json | null
           task_id?: string | null
@@ -24166,6 +24268,15 @@ export type Database = {
             }
             Returns: Json
           }
+      adopt_fraktion_decision_task: {
+        Args: {
+          _faellig_am?: string
+          _idempotency_key: string
+          _package_id: string
+          _tenant_id: string
+        }
+        Returns: Json
+      }
       advance_appointment_briefing: {
         Args: { _action: string; _appointment_id: string }
         Returns: undefined
@@ -24295,10 +24406,6 @@ export type Database = {
           _timezone: string
         }
         Returns: string
-      }
-      task_linked_access: {
-        Args: { p_task: string; p_user: string }
-        Returns: boolean
       }
       can_access_decision: {
         Args: { p_decision_id: string; p_user_id: string }
@@ -25939,6 +26046,19 @@ export type Database = {
         Args: { p_tenant_id: string }
         Returns: Json
       }
+      fraktion_decision_umsetzung_save: {
+        Args: {
+          _bezeichnung: string
+          _decision_id: string
+          _faellig_am?: string
+          _id?: string
+          _notiz?: string
+          _status?: string
+          _tenant_id: string
+          _verantwortlich_user_id?: string
+        }
+        Returns: string
+      }
       fraktion_fachvermerk_archivieren: {
         Args: { _tenant_id: string; _vermerk_id: string }
         Returns: undefined
@@ -26272,28 +26392,23 @@ export type Database = {
           workload: number
         }[]
       }
-      get_fraktion_decision_version: {
-        Args: { p_decision_id: string; p_tenant_id: string }
-        Returns: Json
-      }
-      adopt_fraktion_decision_task: {
-        Args: { _faellig_am?: string; _idempotency_key: string; _package_id: string; _tenant_id: string }
-        Returns: Json
-      }
-      fraktion_decision_umsetzung_save: {
-        Args: { _bezeichnung: string; _decision_id: string; _faellig_am?: string; _id?: string; _notiz?: string; _status?: string; _tenant_id: string; _verantwortlich_user_id?: string }
-        Returns: string
-      }
       get_fraktion_decision_register: {
-        Args: { p_bereich?: string; p_cursor?: string; p_filter?: Json; p_limit?: number; p_search?: string; p_tenant_id: string }
+        Args: {
+          p_bereich?: string
+          p_cursor?: string
+          p_filter?: Json
+          p_limit?: number
+          p_search?: string
+          p_tenant_id: string
+        }
         Returns: Json
       }
       get_fraktion_decision_start_overview: {
         Args: { p_tenant_id: string }
         Returns: Json
       }
-      list_fraktion_decision_adoptions: {
-        Args: { _decision_ids?: string[]; _tenant_id: string }
+      get_fraktion_decision_version: {
+        Args: { p_decision_id: string; p_tenant_id: string }
         Returns: Json
       }
       get_fraktion_decision_versions: {
@@ -26654,6 +26769,9 @@ export type Database = {
           canonical_key: string
           created_at: string
           created_by: string | null
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           ever_published: boolean
           external_identifiers: NonNullable<Json>
@@ -27258,8 +27376,8 @@ export type Database = {
       }
       law_catalog_list: {
         Args: {
+          p_cursor?: Json
           p_limit?: number
-          p_offset?: number
           p_pinned?: boolean
           p_query?: string
           p_tenant: string
@@ -27267,6 +27385,8 @@ export type Database = {
         }
         Returns: {
           items: Json
+          limit_cap: number
+          next_cursor: Json
           total_count: number
         }[]
       }
@@ -27274,21 +27394,35 @@ export type Database = {
         Args: { p_legal_act: string; p_pinned?: boolean; p_tenant: string }
         Returns: Json
       }
+      law_change_impact_list: {
+        Args: {
+          p_law: string
+          p_tenant: string
+          p_version?: string
+        }
+        Returns: Json
+      }
       law_chronology: {
         Args: {
-          p_from?: string | null
+          p_cursor?: Json
+          p_from?: string
           p_kind?: string
           p_law: string
           p_limit?: number
-          p_offset?: number
-          p_provision?: string | null
+          p_provision?: string
           p_tenant: string
-          p_to?: string | null
+          p_to?: string
         }
         Returns: {
           items: Json
+          limit_cap: number
+          next_cursor: Json
           total_count: number
         }[]
+      }
+      law_fraktion_note_context: {
+        Args: { p_tenant: string }
+        Returns: Json
       }
       law_fraktion_note_delete: {
         Args: { p_act: string; p_provision: string; p_tenant: string }
@@ -27310,9 +27444,9 @@ export type Database = {
       }
       law_knowledge_list: {
         Args: {
+          p_cursor?: Json
           p_law: string
           p_limit?: number
-          p_offset?: number
           p_provision?: string
           p_provision_mode?: string
           p_status?: string
@@ -27320,7 +27454,9 @@ export type Database = {
         }
         Returns: {
           items: Json
+          limit_cap: number
           needs_review_count: number
+          next_cursor: Json
           open_count: number
           provisions: Json
           total_count: number
@@ -27431,16 +27567,18 @@ export type Database = {
       }
       law_proceeding_list: {
         Args: {
+          p_cursor?: Json
           p_law: string
           p_legislature?: number
           p_limit?: number
-          p_offset?: number
           p_relation_type?: string
           p_tenant: string
         }
         Returns: {
           items: Json
           legislature_counts: Json
+          limit_cap: number
+          next_cursor: Json
           relation_counts: Json
           total_count: number
           visible_count: number
@@ -27565,9 +27703,11 @@ export type Database = {
           p_act: string
           p_after?: string
           p_before?: string
+          p_end?: number
           p_paragraph?: string
           p_provision: string
           p_quote: string
+          p_start?: number
           p_tenant: string
           p_version: string
         }
@@ -27673,6 +27813,9 @@ export type Database = {
           canonical_key: string
           created_at: string
           created_by: string | null
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           ever_published: boolean
           external_identifiers: NonNullable<Json>
@@ -27811,14 +27954,6 @@ export type Database = {
         Args: { p_act: string; p_reason: string; p_revision: number }
         Returns: Json
       }
-      legal_corpus_admin_act_delete: {
-        Args: {
-          p_acknowledge_usage?: boolean
-          p_act: string
-          p_revision: number
-        }
-        Returns: Json
-      }
       legal_corpus_admin_act_purge: {
         Args: {
           p_acknowledge_usage?: boolean
@@ -27859,6 +27994,9 @@ export type Database = {
           canonical_key: string
           created_at: string
           created_by: string | null
+          delete_reason: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           description: string
           ever_published: boolean
           external_identifiers: NonNullable<Json>
@@ -27983,8 +28121,12 @@ export type Database = {
         Returns: Json
       }
       legal_corpus_selftest: { Args: Record<PropertyKey, never>; Returns: Json }
+      legal_corpus_soft_delete_selftest: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       legal_fulltext_search: {
-        Args: { p_cursor?: string | null; p_limit?: number; p_query: string }
+        Args: { p_cursor?: string; p_limit?: number; p_query: string }
         Returns: {
           fuzzy: boolean
           items: Json
@@ -28329,6 +28471,10 @@ export type Database = {
         Args: { page_offset?: number; search_text?: string }
         Returns: Json
       }
+      list_fraktion_decision_adoptions: {
+        Args: { _decision_ids?: string[]; _tenant_id: string }
+        Returns: Json
+      }
       list_fraktion_exchange_packages: {
         Args: { _query?: string; _tenant_id: string }
         Returns: Json
@@ -28340,17 +28486,6 @@ export type Database = {
       list_office_debriefs: {
         Args: { _deputy_view?: boolean; _tenant: string }
         Returns: Json
-      }
-      list_task_assignees: {
-        Args: { p_tenant_id: string }
-        Returns: {
-          display_name: string
-          is_linked: boolean
-          role: string
-          tenant_id: string
-          tenant_name: string
-          user_id: string
-        }[]
       }
       list_office_profiles: {
         Args: { p_tenant_id: string; p_user_ids?: string[] }
@@ -28376,10 +28511,10 @@ export type Database = {
       }
       list_quick_notes_archive: {
         Args: {
-          p_cursor?: Json | null
-          p_filter?: string | null
-          p_limit?: number | null
-          p_query?: string | null
+          p_cursor?: Json
+          p_filter?: string
+          p_limit?: number
+          p_query?: string
           p_tenant_id: string
         }
         Returns: Json
@@ -28390,13 +28525,24 @@ export type Database = {
       }
       list_quick_notes_trash: {
         Args: {
-          p_cursor?: Json | null
-          p_filter?: string | null
-          p_limit?: number | null
-          p_query?: string | null
+          p_cursor?: Json
+          p_filter?: string
+          p_limit?: number
+          p_query?: string
           p_tenant_id: string
         }
         Returns: Json
+      }
+      list_task_assignees: {
+        Args: { p_tenant_id: string }
+        Returns: {
+          display_name: string
+          is_linked: boolean
+          role: string
+          tenant_id: string
+          tenant_name: string
+          user_id: string
+        }[]
       }
       list_task_deputy_ids: { Args: { p_tenant_id: string }; Returns: string[] }
       log_collaboration_event: {
@@ -28754,24 +28900,35 @@ export type Database = {
         }
         Returns: Json
       }
+      quick_note_list_row_with_access: {
+        Args: {
+          n: Omit<
+            Database["public"]["Tables"]["quick_notes"]["Row"],
+            Database["public"]["Tables"]["quick_notes"]["ComputedFields"]
+          >
+          p_can_edit: boolean
+        }
+        Returns: Json
+      }
       quick_note_member: {
         Args: { p_tenant_id: string; p_user_id: string }
         Returns: boolean
       }
       quick_note_owned: { Args: { p_note_id: string }; Returns: boolean }
+      quick_note_plain_text: { Args: { p_text: string }; Returns: string }
+      quick_note_share_notification_selftest: {
+        Args: { p_tenant: string }
+        Returns: Json
+      }
       quick_note_storage_page: {
         Args: {
           p_bucket: string
-          p_cursor?: Json | null
-          p_filter?: string | null
-          p_limit?: number | null
-          p_query?: string | null
+          p_cursor?: Json
+          p_filter?: string
+          p_limit?: number
+          p_query?: string
           p_tenant_id: string
         }
-        Returns: Json
-      }
-      quick_note_share_notification_selftest: {
-        Args: { p_tenant: string }
         Returns: Json
       }
       read_secured_contacts: {
@@ -28800,12 +28957,14 @@ export type Database = {
           gender: string | null
           geocoded_at: string | null
           id: string
+          industry: string | null
           instagram: string | null
           is_favorite: boolean | null
           last_contact: string | null
           last_name: string | null
           legal_basis: string | null
           linkedin: string | null
+          main_contact_person: string | null
           mobile_phone: string | null
           name: string
           notes: string | null
@@ -29129,7 +29288,7 @@ export type Database = {
       }
       save_day_slip: {
         Args: {
-          p_base_revision: number | null
+          p_base_revision: number
           p_data: Json
           p_day_key: string
           p_tenant_id: string
@@ -29190,30 +29349,27 @@ export type Database = {
           p_description: string
           p_ends_at: string
           p_frequency: string
-          p_id: string | null
+          p_id: string
           p_location: string
-          p_repeat_until: string | null
+          p_repeat_until: string
           p_starts_at: string
           p_tenant_id: string
           p_title: string
         }
         Returns: string
       }
-      // p_title, p_base_revision und p_color sind NULL-fähig: private.save_quick_note schreibt
-      // sie beim Anlegen direkt in die nullable Spalten quick_notes.title/color, vergleicht den
-      // Titel per IS DISTINCT FROM und ignoriert p_base_revision im Create-Zweig.
       save_quick_note: {
         Args: {
           p_actor_id: string
-          p_base_revision: number | null
-          p_color: string | null
+          p_base_revision: number
+          p_color: string
           p_content: string
           p_create: boolean
           p_is_pinned: boolean
           p_note_id: string
           p_operation_id: string
           p_tenant_id: string
-          p_title: string | null
+          p_title: string
         }
         Returns: Json
       }
@@ -29245,7 +29401,7 @@ export type Database = {
       save_team_question: {
         Args: {
           p_active: boolean
-          p_id: string | null
+          p_id: string
           p_question: string
           p_tenant: string
         }
@@ -29253,9 +29409,9 @@ export type Database = {
       }
       save_team_ritual_profile: {
         Args: {
-          p_birth_year: number | null
-          p_birthday: string | null
-          p_joined_on: string | null
+          p_birth_year: number
+          p_birthday: string
+          p_joined_on: string
           p_opted_in: boolean
           p_show_events: boolean
           p_tenant: string
@@ -29529,6 +29685,10 @@ export type Database = {
           task_id: string
           title: string
         }[]
+      }
+      task_linked_access: {
+        Args: { p_task: string; p_user: string }
+        Returns: boolean
       }
       task_stafette_batch_snapshot: {
         Args: {

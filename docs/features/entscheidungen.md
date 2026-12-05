@@ -1802,7 +1802,7 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 - supabase/migrations/20261204002301_fraktion_decision_completion.sql
 - supabase/migrations/20261204002302_fraktion_decision_vote_rights.sql
 - supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql
-- supabase/migrations/20261204010200_fraktion_abgeordnete_teilnahme.sql
+- supabase/migrations/20261204010201_fraktion_abgeordnete_teilnahme.sql
 - supabase/migrations/20261205130000_fraktion_abgeordnete_stimmrecht.sql
 - supabase/migrations/20261202010000_decision_single_vote_write_path.sql
 - supabase/migrations/20261202040000_decision_server_side_rules.sql
@@ -1850,7 +1850,7 @@ Zeigt laufende und abgeschlossene Beschlüsse mit Ergebnis, verbindlicher Fassun
 
 **Nachweise im Quellcode**
 
-- supabase/migrations/20261204009800_fraktion_beschlussregister.sql
+- supabase/migrations/20261204009801_fraktion_beschlussregister.sql
 - scripts/test-fraktion-register.mjs
 - src/features/selftest/scenarios/fraktion-startseite.ts
 - src/features/fraktion/registerModel.ts

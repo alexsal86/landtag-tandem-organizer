@@ -1,4 +1,9 @@
 import type { LawCatalogPage } from "./types";
+import {
+  LAW_KNOWLEDGE_ASSIGN_CAP,
+  LAW_LIST_PAGE_CAP,
+  LAW_QUESTION_LINK_CAP,
+} from "./limits";
 
 export type LawProvisionMode = "all" | "none" | "exact";
 export type LawKnowledgeStatus =
@@ -9,11 +14,11 @@ export type LawKnowledgeStatus =
   | "needs_review";
 
 export const DEFAULT_LAW_PAGE_SIZE = 20;
-export const MAX_LAW_PAGE_SIZE = 50;
+export const MAX_LAW_PAGE_SIZE = LAW_LIST_PAGE_CAP;
 export const MAX_LAW_SEARCH_LENGTH = 100;
-export const MAX_QUESTION_LAW_LINKS = 100;
+export const MAX_QUESTION_LAW_LINKS = LAW_QUESTION_LINK_CAP;
 export const MAX_LAW_LINK_PROVISION_LENGTH = 200;
-export const MAX_LAW_ASSIGNMENTS = 50;
+export const MAX_LAW_ASSIGNMENTS = LAW_KNOWLEDGE_ASSIGN_CAP;
 
 const JURISDICTION_LABELS: Record<string, string> = {
   land: "Baden-Württemberg",
@@ -184,6 +189,58 @@ export function knowledgeLawLinkPayload(
   return payload;
 }
 
+/**
+ * Aufruf zum Entfernen eines Gesetzesbezugs. Die stabile Link-ID genügt:
+ * weder der eingebettete Rechtsakt noch eine Norm werden für den Löschweg
+ * gebraucht, und ein fehlender Rechtsakt darf das Entfernen nicht sperren.
+ */
+export function knowledgeLawLinkRemoveArgs(
+  linkId: string,
+  expectedRevision: number,
+): { p_link: string; p_expected_revision: number } {
+  return {
+    p_link: linkId.trim(),
+    p_expected_revision: expectedRevision,
+  };
+}
+
+export interface KnowledgeLawLinkActions {
+  canCreate: boolean;
+  canEdit: boolean;
+  canRemove: boolean;
+}
+
+/**
+ * Verwaltungsaktionen eines Gesetzesbezugs. Anlegen und Bearbeiten gehören zu
+ * einer aktiven, nicht zusammengeführten Frage; Bearbeiten braucht zusätzlich
+ * den eingebetteten Rechtsakt. Entfernen bleibt auch an archivierten Fragen
+ * und ohne eingebetteten Rechtsakt möglich, weil die stabile Link-ID genügt;
+ * übernommene Bezüge (superseded) bleiben im Verlauf gesperrt.
+ */
+export function knowledgeLawLinkActions({
+  canWrite,
+  isArchived = false,
+  isMerged = false,
+  isSuperseded = false,
+  legalActAvailable = false,
+}: {
+  canWrite: boolean;
+  isArchived?: boolean;
+  isMerged?: boolean;
+  isSuperseded?: boolean;
+  legalActAvailable?: boolean;
+}): KnowledgeLawLinkActions {
+  if (!canWrite || isMerged) {
+    return { canCreate: false, canEdit: false, canRemove: false };
+  }
+  const active = !isArchived;
+  return {
+    canCreate: active,
+    canEdit: active && legalActAvailable,
+    canRemove: !isSuperseded,
+  };
+}
+
 /** Direkter Einstieg in die Detailansicht eines zentralen Rechtsakts. */
 export function lawDetailPath(lawId: string): string {
   return `/wissen/gesetze/${encodeURIComponent(lawId)}`;
@@ -278,19 +335,6 @@ export function normalizeLawSearch(value: string): string {
 export function clampLawPageSize(value?: number): number {
   if (!Number.isFinite(value)) return DEFAULT_LAW_PAGE_SIZE;
   return Math.min(MAX_LAW_PAGE_SIZE, Math.max(1, Math.trunc(value!)));
-}
-
-/** Nächster Offset oder null, wenn die letzte Seite das Ende erreicht hat. */
-export function nextLawOffset(
-  offset: number,
-  received: number,
-  total: number,
-): number | null {
-  const safeOffset = Math.max(0, Math.trunc(offset));
-  const safeReceived = Math.max(0, Math.trunc(received));
-  const safeTotal = Math.max(0, Math.trunc(total));
-  if (safeReceived === 0 || safeOffset + safeReceived >= safeTotal) return null;
-  return safeOffset + safeReceived;
 }
 
 export function isHttpUrl(value: string): boolean {

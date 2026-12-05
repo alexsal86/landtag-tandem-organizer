@@ -5,6 +5,7 @@ import type {
   ImportHint,
   LegalImportJurisdiction,
 } from "../types";
+import { decideHyphenation, findHyphenationIssues } from "./hyphenation";
 
 /**
  * Formtunabhängige Normalisierung: erkennt Gliederungen, Paragraphen,
@@ -235,15 +236,12 @@ const createNode = (kind: BlockKind, label: string, heading: string | null, page
 /**
  * Fügt zwei Zeilen zusammen: Eine Worttrennung wird ohne Leerzeichen
  * zurückgeführt („Verfassungsän-“ + „derung“), ein echter Bindestrich bleibt
- * bei großer Fortsetzung stehen („Baden-Württemberg“), sonst verbindet ein
- * Leerzeichen. Dieselbe Regel gilt für PDF-Layout und Wortlaut — zwei Regeln
- * klebten den Wortlaut wieder, den das Layout gerade bewahrt hatte.
+ * stehen („Baden-Württemberg“). Unklare Fälle entscheidet das gemeinsame
+ * Modul aus `hyphenation.ts`; es gilt für PDF-Layout und Wortlaut, damit
+ * nicht zwei Regeln den Wortlaut wieder kleben, den das Layout bewahrte.
  */
-export const joinContinuation = (previous: string, next: string): string => {
-  if (!/\p{L}-$/u.test(previous)) return `${previous} ${next}`;
-  if (/^[a-zäöüß]/.test(next)) return `${previous.slice(0, -1)}${next}`;
-  return `${previous}${next}`;
-};
+export const joinContinuation = (previous: string, next: string): string =>
+  decideHyphenation(previous, next).text;
 
 /** Eine Zeile aus dem Kopf-/Fußbereich wird weder verbunden noch fortgesetzt. */
 const pushLine = (node: MutableNode, line: string, inMargin = false): void => {
@@ -520,6 +518,36 @@ export const normalizeStructure = (blocks: readonly ExtractedBlock[], options: N
 
   const provisions = uniquify(roots.map((node, index) => toDraft(node, options.actKey, index, 1)));
   if (count > options.maxProvisions) provisions.length = Math.min(provisions.length, options.maxProvisions);
+
+  // Bereits sichtbare Trennfehler (Bindestrich mit Leerzeichen, fehlender
+  // Bindestrich, getrenntes Wortende, offener Bindestrich am Absatz- oder
+  // Fassungsende) werden zur manuellen Prüfung gekennzeichnet, nicht still
+  // korrigiert. Die Grenze verhindert eine unbegrenzte Hinweisliste.
+  const hyphenHints: ImportHint[] = [];
+  const walk = (nodes: readonly DraftProvision[]): void => {
+    for (const node of nodes) {
+      for (const issue of findHyphenationIssues(node.text)) {
+        if (hyphenHints.length >= 25) break;
+        hyphenHints.push({
+          code: "hyphenation_review_required",
+          severity: "warning",
+          message: `Möglicher Trennfehler „${issue.matched}“ (${issue.code}) im Wortlaut; bitte manuell prüfen und über die kontrollierte Korrektur berichtigen.`,
+          path: node.canonicalKey,
+          requiresConfirmation: true,
+        });
+      }
+      walk(node.children);
+    }
+  };
+  walk(provisions);
+  if (hyphenHints.length >= 25) {
+    hyphenHints.push({
+      code: "hyphenation_review_truncated",
+      severity: "info",
+      message: "Die Hinweisliste für Worttrennungen wurde bei 25 Einträgen begrenzt; weitere Prüfungen laufen über den Bestandsscan.",
+    });
+  }
+  hints.push(...hyphenHints);
 
   return { provisions, annotations, hints, detectedTitle, detectedShortTitle };
 };

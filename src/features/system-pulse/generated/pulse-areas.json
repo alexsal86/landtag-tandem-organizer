@@ -2838,6 +2838,7 @@
             "knowledge.ask",
             "knowledge.comments-follow",
             "knowledge.global-question",
+            "knowledge.permissions",
             "knowledge.review",
             "knowledge.search",
             "knowledge.short-answer"
@@ -2866,6 +2867,14 @@
             {
               "id": "bounded-list",
               "label": "Kompakte Seite mit explizitem Cursor und Gesamtzahl"
+            },
+            {
+              "id": "query-scope-guard",
+              "label": "Abfragen ohne gültige ID oder aktiven Mandanten verhindern"
+            },
+            {
+              "id": "query-roots",
+              "label": "Wissens- und Gesetzeswurzel invalidieren gemeinsam"
             },
             {
               "id": "real-workflow",
@@ -2925,6 +2934,8 @@
             "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt, verlinkt in die gefilterte Akte und bietet Bearbeiten und Entfernen direkt am Bezug an; die Zuordnungsaktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
             "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
             "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
+            "Unbeantwortete Wissensfragen zählen in der Chronik mit dem Tag ihrer Frage, erscheinen damit in Zeitraumfiltern und werden in den Kennzahlen als offen geführt; ein Wissensstand wird ohne Antwort nicht erfunden",
+            "Archivierte Fragen erscheinen wie in Listen und Kennzahlen nicht als offenes Wissen in der Chronik",
             "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
             "Die Chronik filtert serverseitig nach Informationsart, Zeitraum und Paragraphenbezug, begrenzt die Seitengröße auf 1 bis 50 und prüft die Leseberechtigung des Mandanten",
             "Öffentliche Dokumente und internes Wissen sind in der Oberfläche über Badge, Farbe und Quellenlink eindeutig unterscheidbar; Originaldokumente und Wissenseinträge sind direkt verlinkt"
@@ -2985,15 +2996,20 @@
         {
           "scenario": "law-text-reader",
           "title": "Digitaler Gesetzestext",
-          "description": "Prüft den Reader für veröffentlichte Gesetzesfassungen: teilbare URL-Zustände für Gesetz, Fassung und Norm, hierarchisches Inhaltsverzeichnis, Standardsuche im geladenen Wortlaut, Gültigkeits- und Statusanzeige, Auswahl über Stichtag, bereits verkündete zukünftige Fassungen, eindeutige Behandlung fehlender historischer Fassungen sowie die Trennung zwischen digitaler Lesefassung und amtlicher Verkündung. Der Änderungsvergleich wird als reine Logik gegen Normidentität, Unicode, Absatznummern, Formatänderungen und unvollständige Daten geprüft. Zusätzlich prüft der Lauf die hierarchische Normauswahl über die dauerhafte provision_id, die optionale Fassungswahl, eindeutige Freitextvorschläge nur zur Bestätigung, die Trennung des sichtbaren Fachwissens nach ausgewählter Fassung, anderen Fassungen und ohne Fassungsbezug sowie den vorausgefüllten Aktionskontext an der Norm. Dabei wird geprüft, dass nur eine abgeschlossene historische Fassung einen Rechtsstand vorausfüllt und dass Zähler sichtbare und offene Wissenseinträge knapp und ohne Abfrage pro Norm ausweisen. Die Read-RPC wird an einer vorhandenen veröffentlichten Fassung aufgerufen; fehlt eine solche, wird der Schritt ausdrücklich als nicht ausgeführt ausgewiesen.",
+          "description": "Prüft den Reader für veröffentlichte Gesetzesfassungen: teilbare URL-Zustände für Gesetz, Fassung und Norm, hierarchisches Inhaltsverzeichnis, Standardsuche im geladenen Wortlaut, Gültigkeits- und Statusanzeige, Auswahl über Stichtag, bereits verkündete zukünftige Fassungen, eindeutige Behandlung fehlender historischer Fassungen sowie die Trennung zwischen digitaler Lesefassung und amtlicher Verkündung. Der Änderungsvergleich wird als reine Logik gegen Normidentität, Unicode, Absatznummern, Formatänderungen und unvollständige Daten geprüft. Zusätzlich prüft der Lauf die hierarchische Normauswahl über die dauerhafte provision_id, die optionale Fassungswahl, eindeutige Freitextvorschläge nur zur Bestätigung, die Trennung des sichtbaren Fachwissens nach ausgewählter Fassung, anderen Fassungen und ohne Fassungsbezug sowie den vorausgefüllten Aktionskontext an der Norm. Dabei wird geprüft, dass nur eine abgeschlossene historische Fassung einen Rechtsstand vorausfüllt und dass Zähler sichtbare und offene Wissenseinträge knapp und ohne Abfrage pro Norm ausweisen. Die Read-RPC wird an einer vorhandenen veröffentlichten Fassung aufgerufen; fehlt eine solche, wird der Schritt ausdrücklich als nicht ausgeführt ausgewiesen. Absatz-Anker bleiben auch bei wiederholten Labels eindeutig, unsichere Zeichen werden verlustfrei kodiert, und alte Anker bleiben als Kompatibilitätsziel erhalten.",
           "checks": [
             "Teilbare Reader-Links enthalten Reiter, Fassungs-ID und optional den kanonischen Normschlüssel",
             "Ungültige Fassungs-IDs und Normschlüssel werden verworfen statt still auf eine falsche Stelle zu verweisen",
+            "Absatz-Anker bleiben je geöffneter Norm eindeutig: gleiche Labels werden mit ~2, ~3 fortgeschrieben, unsichere Zeichen verlustfrei kodiert und alte Anker als Kompatibilitätsziel angeboten",
             "Die flache Fassung wird zu einem sortierten hierarchischen Inhaltsverzeichnis; fehlende Eltern bleiben als Wurzel sichtbar",
             "Der Reader startet mit der ersten Norm, die tatsächlich Wortlaut oder Absätze enthält",
             "Die Suche findet Bezeichnung, Überschrift, Wortlaut und Absätze und liefert einen Kontextausschnitt",
             "Die Standardfassung wird aus den veröffentlichten Fassungen anhand des Gültigkeitszeitraums gewählt",
             "Historische, zukünftige und ungeprüfte Fassungen werden sprachlich unterschieden",
+            "Der ablenkungsfreie Lesemodus blendet die Seitenspalte aus und begrenzt Schriftgröße, Zeilenabstand und Textbreite auf lesbare Werte",
+            "Die klebende Normnavigation wechselt nur zwischen Normen mit Wortlaut derselben Fassung und Fassungswechsel behalten den Normschlüssel in der URL",
+            "Gespeicherte persönliche Markierungen erscheinen nur in ihrer Fassung und an der exakten Zeichenposition; mehrdeutige Altmarkierungen werden nicht geraten",
+            "Fassungsart, Status, Vollständigkeit und Verifizierung nennen Reader, Verwaltung und Auswahllisten gleich; unbekannte Schlüssel bleiben ausdrücklich unbekannt",
             "Die Read-RPC liefert für eine veröffentlichte Fassung denselben Fassungs-, Norm- und Vollständigkeitsvertrag wie der Reader",
             "Der Reader bietet für Akten ohne zentrale Fassung weiterhin den vorhandenen amtlichen Link",
             "Der Reader kennzeichnet die digitale Lesefassung ausdrücklich als nicht rechtsverbindlich gegenüber der amtlichen Verkündung",
@@ -3026,7 +3042,9 @@
             "Private Notizen sind vom Bürobestand getrennt und nur für die eigene Person abrufbar",
             "Erwähnungen in gemeinsamen Notizen werden als Token gespeichert, auf Namen reduziert angezeigt und nur an aktive Büromitglieder benachrichtigt",
             "Gemeinsame Notizen führen eine append-only Änderungshistorie mit Wortlaut, Person und Zeitpunkt",
-            "Normbezogene Aufgaben werden am Gesetzestext nach den normalen Aufgabenrichtlinien gelistet"
+            "Normbezogene Aufgaben werden am Gesetzestext nach den normalen Aufgabenrichtlinien gelistet",
+            "Persönliche Markierungen sind je Büro, Person, Fassung, Norm, Wortlaut und Absatz eindeutig; derselbe Wortlaut in einem anderen Büro bleibt eine eigene Markierung, und Speichern sowie Übernehmen bleiben im angegebenen Büro",
+            "Ein Teilfehler bei der Normverknüpfung oder Benachrichtigung wird als eigener Pfad gemeldet; erneutes Verknüpfen legt keine zweite Aufgabe an"
           ],
           "tables": [
             "legal_acts",
@@ -3054,8 +3072,32 @@
               "label": "Reader: URL, Hierarchie, Suche und Fassungsauswahl"
             },
             {
+              "id": "law-watch-notification-rules",
+              "label": "Beobachtungsmeldungen: betroffene Normen und Direktvergleich"
+            },
+            {
+              "id": "paragraph-anchor-rules",
+              "label": "Kollisionsfreie Absatz-Anker und Deep-Link-Kompatibilität"
+            },
+            {
               "id": "fulltext-rules",
               "label": "Bestandsweite Volltextsuche: Snippet, Pfad und Grenzen"
+            },
+            {
+              "id": "shared-law-label-rules",
+              "label": "Gemeinsame Fassungs-, Status-, Vollständigkeits- und Verifizierungslabels"
+            },
+            {
+              "id": "reading-mode-rules",
+              "label": "Ablenkungsfreier Lesemodus: Grenzen, Textbreite und Normalisierung"
+            },
+            {
+              "id": "reading-navigation-rules",
+              "label": "Normnavigation, Tastaturkürzel und Erhalt der Normidentität"
+            },
+            {
+              "id": "inline-highlight-rules",
+              "label": "Persönliche Markierungen im Normtext eindeutig anzeigen"
             },
             {
               "id": "comparison-rules",
@@ -3084,6 +3126,10 @@
             {
               "id": "annotation-rules",
               "label": "Markierungen, Notizen, Erwähnungen und Aufgabenbezüge"
+            },
+            {
+              "id": "task-outcome-rules",
+              "label": "Getrennte Erfolgspfade für Aufgabe, Normbezug und Benachrichtigung"
             },
             {
               "id": "annotations-db",
@@ -3148,6 +3194,10 @@
               "label": "Zentrale Katalogliste, optionale Titelsuche und Mandantengrenze lesen"
             },
             {
+              "id": "central-catalog-cursor",
+              "label": "Katalogseiten über Cursor blättern und Seitengrenze offenlegen"
+            },
+            {
               "id": "central-catalog-selftest",
               "label": "Zentrale Sichtbarkeit und Anpinnen prüfen"
             },
@@ -3180,7 +3230,7 @@
         {
           "scenario": "laws-links",
           "title": "Gesetzeszuordnungen",
-          "description": "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Für zentrale veröffentlichte Rechtsakte gelten dieselben Wissenslisten, Normzähler und Chronikzugänge ohne lokale Aktenkopie; die Datenbankprüfung deckt diesen Scope mit einem synthetischen Rechtsakt ab.",
+          "description": "Prüft die mandantenbezogene Zuordnung von Wissenseinträgen zu Gesetzen und Normen über die echten RPCs: Anlage mit serverseitiger Identität, getrimmte Normangabe, Duplikatsperre auch bei NULL-Werten, Revisionskonflikte, Änderung und Entfernen samt Verlauf – auch an unbeantworteten aktiven Fragen. Dazu kommen die Übernahme und Deduplizierung beim Zusammenführen, die nachvollziehbare Ablösung der Quellzuordnungen, das Wiederherstellen ohne Wissensverlust, das atomare Zuordnungslimit, die Eingabeprüfung des Gesetzesbezug-Dialogs, die begrenzte Wissensliste je Gesetz, die Lesetrennung nach Mandant und die gesperrten direkten Schreibpfade. Für zentrale veröffentlichte Rechtsakte gelten dieselben Wissenslisten, Normzähler und Chronikzugänge ohne lokale Aktenkopie; die Datenbankprüfung deckt diesen Scope mit einem synthetischen Rechtsakt ab. Ein bestehender Bezug bleibt auch dann über seine stabile Link-ID entfernbar, wenn der eingebettete Rechtsakt in der Datenantwort fehlt; Bearbeiten braucht weiterhin den Rechtsakt.",
           "checks": [
             "knowledge_law_link_create prüft knowledge.write, die erwartete Frage-Revision und die Mandantenzugehörigkeit von Frage und Gesetz",
             "Die Normangabe wird getrimmt; identische Zuordnungen werden auch bei NULL-Werten abgewiesen (23505)",
@@ -3197,6 +3247,7 @@
             "Ein Gesetzesfilter in der Wissensliste liefert jeden Eintrag nur einmal, auch bei mehreren Normen desselben Gesetzes, und hält Kennzahlen und Pagination konsistent",
             "Bestehendes aktives Wissen – auch unbeantwortet – wird atomar zugeordnet; identische Norm-/Rechtsstand-Kombinationen und nicht sichtbare Einträge werden übersprungen",
             "Unbeantwortete aktive Fragen erhalten, ändern und entfernen Gesetzesbezüge über dieselben revisionsgeprüften RPCs; answer_revision und Prüfstatus bleiben unverändert",
+            "Ein Gesetzesbezug bleibt auch ohne eingebetteten Rechtsakt über seine stabile Link-ID entfernbar; Bearbeiten braucht weiterhin den Rechtsakt",
             "Beim Zusammenführen werden fehlende Gesetzesbezüge auf die Zielfrage kopiert und identische Kombinationen dedupliziert; die Quellzeilen bleiben mit superseded_at und Zielverweis nachvollziehbar",
             "Beim Wiederherstellen werden die Zuordnungen der Quelle reaktiviert; nur unveränderte, vom Zusammenführen erzeugte Kopien auf einer aktiven Zielfrage entfallen, bearbeitete Kopien bleiben erhalten",
             "Archivierung erhält alle Zuordnungen und sperrt nur neue Änderungen; das Wiederherstellen bringt sie unverändert zurück",
@@ -3220,6 +3271,7 @@
           ],
           "features": [
             "knowledge.ask",
+            "knowledge.law-change-impacts",
             "knowledge.law-links",
             "knowledge.search"
           ],
@@ -3227,6 +3279,10 @@
             {
               "id": "editor-rules",
               "label": "Gesetzesbezug-Dialog: Gesetz, Norm und bewusster Rechtsstand"
+            },
+            {
+              "id": "law-link-action-rules",
+              "label": "Gesetzesbezug-Aktionen: Entfernen über die stabile Link-ID ohne eingebetteten Rechtsakt"
             },
             {
               "id": "law-detail-rules",
@@ -3259,6 +3315,10 @@
             {
               "id": "tenant-read-scope",
               "label": "Lesen bleibt auf das eigene Büro begrenzt; direkte Schreibpfade sind gesperrt"
+            },
+            {
+              "id": "change-impact-rules",
+              "label": "Normänderung: Prüfhinweise nur aus bestätigten Norm- und Fassungs-IDs"
             }
           ]
         },
@@ -3294,7 +3354,12 @@
             "Die Importvorschau weist Normstruktur, Fassungsdaten und Abweichungen getrennt aus; fehlende Normen oder Intervalle blockieren die Übernahme",
             "Importkonflikte werden aus dem Bestand abgeleitet, bleiben nach einer Entscheidung geschlossen und sind nur über den begründeten Prüfworkflow änderbar",
             "Das Qualitätsdashboard und die Konflikte-RPCs liefern nur Superadmins Daten; reguläre Nutzer erhalten 42501",
-            "Die Nutzungsstatistik ergänzt Suchanfragen, erfolglose Suchen und anonyme Normaufrufe, ohne Konten, Büros oder einzelne Suchverläufe auszugeben"
+            "Die Nutzungsstatistik ergänzt Suchanfragen, erfolglose Suchen und anonyme Normaufrufe, ohne Konten, Büros oder einzelne Suchverläufe auszugeben",
+            "Normaufrufe werden je 30-Sekunden-Fenster dedupliziert und bei 500 Aufrufen pro Tag begrenzt; eine abgelehnte Zählung lässt das Lesen unverändert",
+            "Der Bestandsscan findet Bindestrich mit Leerzeichen, fehlenden Bindestrich, getrenntes Wortende und offenen Bindestrich als Prüfliste, ohne zu korrigieren",
+            "Eine Trennfehler-Korrektur ändert nur den Wortlaut einer Normfassung, behält Normidentität und Fassungsbezug und setzt die Prüfung zurück",
+            "Veröffentlichte Fassungen bleiben beim Trennfehler-Scan unverändert; die Korrektur entsteht als neue, unveröffentlichte Korrekturfassung",
+            "Der Korrekturverlauf ist append-only und nur über die Superadmin-RPC lesbar; reguläre Nutzer erhalten 42501"
           ],
           "tables": [
             "legal_acts",
@@ -3307,18 +3372,24 @@
             "legal_import_conflict_events",
             "legal_norm_daily_views",
             "legal_sources",
-            "legal_source_documents"
+            "legal_source_documents",
+            "legal_hyphenation_reports"
           ],
           "features": [
             "knowledge.legal-admin",
             "knowledge.legal-corpus",
             "knowledge.legal-import",
-            "knowledge.legal-quality"
+            "knowledge.legal-quality",
+            "knowledge.legal-usage"
           ],
           "steps": [
             {
               "id": "server-selftest",
               "label": "Identitäten, Intervalle, Hierarchie und Veröffentlichungsschutz"
+            },
+            {
+              "id": "norm-view-rate-limit",
+              "label": "Deduplizierung und Tagesobergrenze der Normaufrufe"
             },
             {
               "id": "edit-selftest",
@@ -3341,12 +3412,20 @@
               "label": "Erneuter Import nach endgültigem Löschen"
             },
             {
+              "id": "hyphenation-selftest",
+              "label": "Worttrennung: Scan, Korrektur ohne Identitätsverlust und Korrekturfassung"
+            },
+            {
               "id": "global-read",
               "label": "Globaler Bestand ist für angemeldete Personen lesbar"
             },
             {
               "id": "universal-import",
               "label": "Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff"
+            },
+            {
+              "id": "archive-limits",
+              "label": "Archive: Signatur statt Endung, eine Ebene, Dokument- und Größenlimit"
             },
             {
               "id": "admin-access",

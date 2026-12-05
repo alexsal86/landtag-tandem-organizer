@@ -18,6 +18,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { notify } from "@/lib/notify";
 import { notifyTaskShared } from "@/utils/shareNotifications";
 import { debugConsole } from "@/utils/debugConsole";
+import {
+  lawTaskCreationOutcome,
+  type LawTaskStepResult,
+} from "../taskOutcome";
 
 interface LawSelectionTaskDialogProps {
   text: string;
@@ -31,10 +35,18 @@ interface LawSelectionTaskDialogProps {
   onCreated?: () => void;
 }
 
+type CreatedTask = { id: string; title: string };
+
 /**
  * Eine Textmarkierung im Gesetzesreader wird mit Norm, Gesetz und direktem
  * Link als Aufgabe übernommen. Die Aufgabe gehört zum aktiven Mandanten; der
  * Aufgabenbereich bleibt die einzige Stelle, an der Aufgaben gepflegt werden.
+ *
+ * Aufgabenerstellung, Normverknüpfung und Benachrichtigung sind getrennte
+ * Erfolgspfade: Nur ein gescheiterter Insert ist ein Fehler der
+ * Aufgabenerstellung. Ein fehlgeschlagener Normbezug wird ausdrücklich
+ * benannt, der Dialog bleibt offen, und ein erneuter Versuch verknüpft nur die
+ * bereits angelegte Aufgabe, statt eine zweite anzulegen.
  */
 export function LawSelectionTaskDialog({
   text,
@@ -62,11 +74,19 @@ export function LawSelectionTaskDialog({
   const [assignee, setAssignee] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const [createdTask, setCreatedTask] = useState<CreatedTask | null>(null);
+  const [postCreationWarning, setPostCreationWarning] = useState<string | null>(
+    null,
+  );
   const savingRef = useRef(false);
+  const createdTaskRef = useRef<CreatedTask | null>(null);
+  const linkStateRef = useRef<"ok" | "failed" | null>(null);
+  const notificationStateRef = useRef<"ok" | "failed" | null>(null);
 
   const createTask = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!title.trim() || savingRef.current) return;
+    if (!createdTaskRef.current && !title.trim()) return;
+    if (savingRef.current) return;
     if (!user || !currentTenant) {
       notify.error("Aufgabe konnte nicht erstellt werden.");
       return;
@@ -75,59 +95,104 @@ export function LawSelectionTaskDialog({
     setSaving(true);
 
     try {
-      const html = description
-        .trim()
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/\r?\n/g, "<br>");
-      const { data: createdTask, error } = await supabase
-        .from("tasks")
-        .insert({
-          user_id: user.id,
-          tenant_id: currentTenant.id,
-          title: title.trim(),
-          description: html ? `<p>${html}</p>` : null,
-          assigned_to: assignee || null,
-          due_date: dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : null,
-          status: "todo",
-          priority: "medium",
-          category: "personal",
-        })
-        .select("id, title")
-        .single();
-      if (error) throw error;
+      const existingTask = createdTaskRef.current;
+      let task: CreatedTask;
+      if (existingTask) {
+        task = existingTask;
+      } else {
+        const html = description
+          .trim()
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\r?\n/g, "<br>");
+        const { data: created, error } = await supabase
+          .from("tasks")
+          .insert({
+            user_id: user.id,
+            tenant_id: currentTenant.id,
+            title: title.trim(),
+            description: html ? `<p>${html}</p>` : null,
+            assigned_to: assignee || null,
+            due_date: dueDate
+              ? new Date(`${dueDate}T23:59:59`).toISOString()
+              : null,
+            status: "todo",
+            priority: "medium",
+            category: "personal",
+          })
+          .select("id, title")
+          .single();
+        if (error) throw error;
+        if (!created) throw new Error("Aufgabe konnte nicht erstellt werden.");
+        task = created;
+        createdTaskRef.current = task;
+        setCreatedTask(task);
+        onCreated?.();
+      }
+
+      // Der strukturierte Normbezug ist ein eigener Erfolgspfad. Ein Fehler
+      // hier lässt die Aufgabe bestehen; erst der nächste Versuch wiederholt
+      // nur diesen Schritt.
+      let link: LawTaskStepResult = "skipped";
       if (linkTask) {
-        // Der strukturierte Normbezug ergänzt den Text der Aufgabe; die
-        // Aufgabe selbst bleibt allein im Aufgabenbereich pflegbar.
-        try {
-          await linkTask(createdTask.id);
-        } catch (linkError) {
-          debugConsole.error("Error linking task to norm:", linkError);
+        if (linkStateRef.current === "ok") {
+          link = "ok";
+        } else {
+          try {
+            await linkTask(task.id);
+            linkStateRef.current = "ok";
+            link = "ok";
+            debugConsole.info("Task linked to norm.");
+          } catch (linkError) {
+            linkStateRef.current = "failed";
+            link = "failed";
+            debugConsole.error("Error linking task to norm:", linkError);
+          }
         }
       }
-      let notificationDelivered = true;
+
+      // Die Benachrichtigung ist der dritte Erfolgspfad. Sie wird nur einmal
+      // zugestellt; ein Fehler wird gemeldet, ohne die Aufgabe oder ihren
+      // Normbezug als gescheitert darzustellen.
+      let notification: LawTaskStepResult = "skipped";
       if (assignee && assignee !== user.id) {
-        notificationDelivered = await notifyTaskShared({
-          recipientUserId: assignee,
-          senderName:
-            profiles.find((profile) => profile.user_id === user.id)
-              ?.display_name ?? null,
-          itemTitle: createdTask.title,
-          itemId: createdTask.id,
-          tenantId: currentTenant.id,
-        });
+        if (notificationStateRef.current === "ok") {
+          notification = "ok";
+        } else {
+          try {
+            const delivered = await notifyTaskShared({
+              recipientUserId: assignee,
+              senderName:
+                profiles.find((profile) => profile.user_id === user.id)
+                  ?.display_name ?? null,
+              itemTitle: task.title,
+              itemId: task.id,
+              tenantId: currentTenant.id,
+            });
+            notificationStateRef.current = delivered ? "ok" : "failed";
+            notification = notificationStateRef.current;
+          } catch (notificationError) {
+            notificationStateRef.current = "failed";
+            notification = "failed";
+            debugConsole.error(
+              "Error notifying task assignee:",
+              notificationError,
+            );
+          }
+        }
       }
-      if (notificationDelivered) {
-        notify.success("Aufgabe erstellt");
+
+      const outcome = lawTaskCreationOutcome({ link, notification });
+      setPostCreationWarning(
+        outcome.keepDialogOpen ? (outcome.description ?? null) : null,
+      );
+      if (outcome.level === "warning" && outcome.description) {
+        notify.warning(outcome.title, { description: outcome.description });
       } else {
-        notify.warning("Aufgabe erstellt – Benachrichtigung fehlgeschlagen", {
-          description:
-            "Die Aufgabe wurde angelegt und zugewiesen, die zuständige Person wurde aber nicht benachrichtigt.",
-        });
+        notify.success(outcome.title);
       }
-      onCreated?.();
-      onClose();
+      if (!outcome.keepDialogOpen) onClose();
     } catch (error) {
       debugConsole.error("Error creating task from law selection:", error);
       notify.error("Aufgabe konnte nicht erstellt werden.");
@@ -158,7 +223,10 @@ export function LawSelectionTaskDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={createTask} className="space-y-4">
-          <fieldset disabled={saving} className="space-y-4">
+          <fieldset
+            disabled={saving || Boolean(createdTask)}
+            className="space-y-4"
+          >
             <div className="space-y-2">
               <Label htmlFor={`${fieldId}-title`}>Titel</Label>
               <Input
@@ -209,6 +277,11 @@ export function LawSelectionTaskDialog({
               />
             </div>
           </fieldset>
+          {postCreationWarning && (
+            <p className="text-sm text-destructive" role="status">
+              {postCreationWarning}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -216,10 +289,19 @@ export function LawSelectionTaskDialog({
               onClick={onClose}
               disabled={saving}
             >
-              Abbrechen
+              {createdTask ? "Schließen" : "Abbrechen"}
             </Button>
-            <Button type="submit" disabled={saving || !title.trim()}>
-              {saving ? "Wird erstellt …" : "Aufgabe erstellen"}
+            <Button
+              type="submit"
+              disabled={saving || (!createdTask && !title.trim())}
+            >
+              {saving
+                ? createdTask
+                  ? "Wird verknüpft …"
+                  : "Wird erstellt …"
+                : createdTask
+                  ? "Normbezug erneut versuchen"
+                  : "Aufgabe erstellen"}
             </Button>
           </DialogFooter>
         </form>

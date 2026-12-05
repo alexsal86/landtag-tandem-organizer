@@ -220,7 +220,8 @@ export function useDaySlipPersistence(userId: string, tenantId: string) {
       const { data, error } = await supabase.rpc("save_day_slip", {
         p_day_key: key,
         p_data: sent as unknown as Json,
-        p_base_revision: base,
+        // Die generierten RPC-Typen führen die SQL-Nullability nicht; NULL legt neu an.
+        p_base_revision: base as unknown as number,
         p_tenant_id: tenantId,
       }).abortSignal(signal);
       if (error) throw error;

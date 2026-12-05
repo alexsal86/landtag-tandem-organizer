@@ -6,20 +6,26 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import { useTenant } from "@/hooks/useTenant";
+import { useKnowledgeScope } from "../hooks/useKnowledgeQuestions";
 import {
+  hasQueryId,
+  invalidateKnowledgeRoots,
   knowledgeKey,
-  useKnowledgeScope,
-} from "../hooks/useKnowledgeQuestions";
+  lawsKey,
+} from "../queryRoots";
+export { lawsKey } from "../queryRoots";
 import {
   clampLawPageSize,
   MAX_LAW_ASSIGNMENTS,
   MAX_QUESTION_LAW_LINKS,
-  nextLawOffset,
   normalizeLawKnowledgeStatus,
   normalizeLawProvision,
   normalizeLawProvisionMode,
   normalizeLawSearch,
 } from "./logic";
+import { LAW_LIST_PAGE_CAP, LAW_TEXT_VERSION_CAP } from "./limits";
 import type {
   LawKnowledgeStatus,
   LawProvisionMode,
@@ -51,6 +57,7 @@ import type {
   LegalActVersionSummary,
 } from "./types";
 import { parseLegalActVersionDocument } from "./reader";
+import { parseLawChangeImpacts } from "./changeImpacts";
 import { parseLegalWatchlist } from "./watch";
 import {
   LAW_FULLTEXT_MIN_QUERY,
@@ -77,10 +84,7 @@ const LEGAL_ACT_SUMMARY_COLUMNS =
   "id,title,short_title,official_abbreviation,jurisdiction,official_reference,source_url,archived_at";
 const LEGAL_ACT_VERSION_SUMMARY_COLUMNS =
   "id,act_id,version_kind,version_label,status,completeness,valid_from,valid_to,promulgated_on,official_reference,source_url,source_document_id,verification_status,verified_at,is_published,published_at,notes";
-export const MAX_LAW_TEXT_VERSIONS = 100;
-
-export const lawsKey = (userId?: string, tenantId?: string) =>
-  [...knowledgeKey(userId, tenantId), "laws"] as const;
+export const MAX_LAW_TEXT_VERSIONS = LAW_TEXT_VERSION_CAP;
 
 export const lawsListKey = (
   userId: string | undefined,
@@ -191,10 +195,30 @@ export const lawFactionNoteKey = (
     provisionId,
   ] as const;
 
+/** Sichtbarkeit des Fraktions-Fachvermerks, ohne die Note selbst zu laden. */
+export const lawFactionContextKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+) => [...lawsKey(userId, tenantId), "faction-context"] as const;
+
 export const knowledgeQuestionOptionsKey = (
   userId: string | undefined,
   tenantId: string | undefined,
 ) => [...knowledgeKey(userId, tenantId), "question-options"] as const;
+
+/** Mögliche Auswirkungen einer Fassung auf Wissen und Fraktionsvermerke. */
+export const lawChangeImpactsKey = (
+  userId: string | undefined,
+  tenantId: string | undefined,
+  lawId: string | null | undefined,
+  versionId: string | null | undefined,
+) =>
+  [
+    ...lawsKey(userId, tenantId),
+    "change-impacts",
+    lawId,
+    versionId,
+  ] as const;
 
 export const lawProvisionKnowledgeKey = (
   userId: string | undefined,
@@ -247,11 +271,10 @@ export function useLaws(options: UseLawsOptions = {}) {
       pageSize,
     ),
     enabled: Boolean(userId && tenantId),
-    initialPageParam: 0,
-    getNextPageParam: (last: LawCatalogPage) => last.next_offset ?? undefined,
+    initialPageParam: null as Json | null,
+    getNextPageParam: (last: LawCatalogPage) => last.next_cursor ?? undefined,
     staleTime: 60_000,
     queryFn: async ({ signal, pageParam }) => {
-      const offset = pageParam ?? 0;
       const { data, error } = await supabase
         .rpc("law_catalog_list", {
           p_tenant: tenantId!,
@@ -262,17 +285,19 @@ export function useLaws(options: UseLawsOptions = {}) {
           // die Beobachtungs-Erweiterung den Katalog weiter lesen kann.
           ...(watched ? { p_watched: true } : {}),
           p_limit: pageSize,
-          p_offset: offset,
+          // Seiten folgen dem undurchsichtigen Cursor des Servers; ohne
+          // Cursor wird die erste Seite geliefert.
+          p_cursor: pageParam ?? undefined,
         })
         .abortSignal(signal);
       if (error) throw new Error(error.message);
       const row = data?.[0] as LawCatalogResultRow | undefined;
       const items = (row?.items ?? []) as unknown as LawListItem[];
-      const total = Number(row?.total_count ?? 0);
       return {
         items,
-        total_count: total,
-        next_offset: nextLawOffset(offset, items.length, total),
+        total_count: Number(row?.total_count ?? 0),
+        next_cursor: (row?.next_cursor ?? null) as Json | null,
+        limit_cap: Number(row?.limit_cap ?? LAW_LIST_PAGE_CAP),
       } satisfies LawCatalogPage;
     },
   });
@@ -281,6 +306,8 @@ export function useLaws(options: UseLawsOptions = {}) {
     ...query,
     items: query.data?.pages.flatMap((page) => page.items) ?? [],
     totalCount: query.data?.pages[0]?.total_count ?? 0,
+    /** Vom Server gemeldete harte Seitengrenze für die Anzeige. */
+    pageSizeMax: query.data?.pages[0]?.limit_cap ?? LAW_LIST_PAGE_CAP,
     debouncing: debouncedSearch !== requestedSearch,
   };
 }
@@ -292,7 +319,7 @@ export function useLegalAct(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: legalActKey(userId, tenantId, legalActId),
-    enabled: Boolean(userId && tenantId && legalActId),
+    enabled: Boolean(userId && tenantId && hasQueryId(legalActId)),
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -314,7 +341,7 @@ export function useLegalActVersions(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: legalActVersionsKey(userId, tenantId, legalActId),
-    enabled: Boolean(userId && tenantId && legalActId),
+    enabled: Boolean(userId && tenantId && hasQueryId(legalActId)),
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -343,7 +370,7 @@ export function useLegalActVersion(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: legalActVersionKey(userId, tenantId, versionId),
-    enabled: Boolean(userId && tenantId && versionId),
+    enabled: Boolean(userId && tenantId && hasQueryId(versionId)),
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -676,19 +703,20 @@ export function useLawKnowledge(
       provision,
       status,
     ),
-    enabled: Boolean(userId && tenantId && lawId),
-    initialPageParam: 0,
+    enabled: Boolean(userId && tenantId && hasQueryId(lawId)),
+    initialPageParam: null as Json | null,
     getNextPageParam: (last: LawKnowledgePage) =>
-      last.next_offset ?? undefined,
+      last.next_cursor ?? undefined,
     staleTime: 60_000,
     queryFn: async ({ signal, pageParam }) => {
-      const offset = pageParam ?? 0;
       const { data, error } = await supabase
         .rpc("law_knowledge_list", {
           p_tenant: tenantId!,
           p_law: lawId!,
           p_limit: pageSize,
-          p_offset: offset,
+          // Folgeseiten laufen über den Cursor auf dem tatsächlichen
+          // Sortierzeitpunkt, nicht über einen veränderlichen Offset.
+          p_cursor: pageParam ?? undefined,
           p_provision_mode: provisionMode,
           p_provision: provisionMode === "exact" ? provision : undefined,
           p_status: status,
@@ -706,7 +734,8 @@ export function useLawKnowledge(
         verified_count: Number(row?.verified_count ?? 0),
         needs_review_count: Number(row?.needs_review_count ?? 0),
         provisions: (row?.provisions ?? []) as unknown as string[],
-        next_offset: nextLawOffset(offset, items.length, total),
+        next_cursor: (row?.next_cursor ?? null) as Json | null,
+        limit_cap: Number(row?.limit_cap ?? LAW_LIST_PAGE_CAP),
       } satisfies LawKnowledgePage;
     },
   });
@@ -714,6 +743,8 @@ export function useLawKnowledge(
   return {
     ...query,
     items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    /** Vom Server gemeldete harte Seitengrenze für die Anzeige. */
+    pageSizeMax: query.data?.pages[0]?.limit_cap ?? LAW_LIST_PAGE_CAP,
     totalCount: query.data?.pages[0]?.total_count ?? 0,
     visibleCount: query.data?.pages[0]?.visible_count ?? 0,
     openCount: query.data?.pages[0]?.open_count ?? 0,
@@ -721,6 +752,44 @@ export function useLawKnowledge(
     needsReviewCount: query.data?.pages[0]?.needs_review_count ?? 0,
     provisions: query.data?.pages[0]?.provisions ?? [],
   };
+}
+
+/**
+ * Mögliche Auswirkungen einer veröffentlichten Fassung auf Wissensbezüge und
+ * Fraktions-Fachvermerke. Die Auswertung ist rein lesend: Sie ordnet nur über
+ * bestätigte Norm- und Fassungs-IDs zu und liefert einen Prüfhinweis, keine
+ * automatische Inhaltsänderung.
+ */
+export function useLawChangeImpacts(
+  lawId: string | null | undefined,
+  versionId: string | null | undefined,
+  options: { enabled?: boolean } = {},
+) {
+  const { userId, tenantId } = useKnowledgeScope();
+  return useQuery({
+    queryKey: lawChangeImpactsKey(userId, tenantId, lawId, versionId),
+    enabled: Boolean(
+      (options.enabled ?? true) &&
+        userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        (!versionId || hasQueryId(versionId)),
+    ),
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_change_impact_list", {
+          p_tenant: tenantId!,
+          p_law: lawId!,
+          ...(versionId ? { p_version: versionId } : {}),
+        })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      return parseLawChangeImpacts(data);
+    },
+  });
 }
 
 /** Liest die Gesetzesverknüpfungen einer Frage in einer begrenzten Abfrage. */
@@ -733,7 +802,10 @@ export function useLawKnowledgeExistingLinks(
   legalProvisionVersionId = "",
 ) {
   const { userId, tenantId } = useKnowledgeScope();
-  const ids = [...new Set(questionIds)].slice(0, MAX_LAW_ASSIGNMENTS).sort();
+        const ids = [...new Set(questionIds)]
+        .filter(hasQueryId)
+        .slice(0, MAX_LAW_ASSIGNMENTS)
+        .sort();
   const provision = normalizeLawProvision(provisionReference);
   const date = legalAsOf.trim();
   const structuredProvision = legalProvisionId.trim();
@@ -749,7 +821,9 @@ export function useLawKnowledgeExistingLinks(
       structuredProvision,
       structuredVersion,
     ],
-    enabled: Boolean(userId && tenantId && legalActId && ids.length > 0),
+    enabled: Boolean(
+      userId && tenantId && hasQueryId(legalActId) && ids.length > 0,
+    ),
     staleTime: 15_000,
     queryFn: async ({ signal }) => {
       let request = supabase
@@ -778,15 +852,6 @@ export function useLawKnowledgeExistingLinks(
       );
     },
   });
-}
-
-function invalidateLawRoots(
-  client: ReturnType<typeof useQueryClient>,
-  userId?: string,
-  tenantId?: string,
-) {
-  void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
-  void client.invalidateQueries({ queryKey: knowledgeKey(userId, tenantId) });
 }
 
 /** Ordnet bestehende Wissenseinträge atomar dem Gesetz zu. */
@@ -827,7 +892,7 @@ export function useKnowledgeLawBulkAssign() {
         skipped,
       };
     },
-    onSettled: () => invalidateLawRoots(client, userId, tenantId),
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }
 
@@ -846,7 +911,12 @@ export function useLawProvisionKnowledge(
       provisionId,
       versionId,
     ),
-    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    enabled: Boolean(
+      userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        hasQueryId(provisionId),
+    ),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -878,7 +948,12 @@ export function useLawProvisionNotes(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawProvisionNotesKey(userId, tenantId, lawId, provisionId),
-    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    enabled: Boolean(
+      userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        hasQueryId(provisionId),
+    ),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -903,10 +978,8 @@ export function useLawProvisionNotes(
 export function useLawProvisionNoteMutations() {
   const client = useQueryClient();
   const { userId, tenantId } = useKnowledgeScope();
-  const invalidate = () => {
-    void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
-    void client.invalidateQueries({ queryKey: knowledgeKey(userId, tenantId) });
-  };
+  const invalidate = () =>
+    invalidateKnowledgeRoots(client, userId, tenantId);
   const save = useMutation({
     mutationFn: async (input: {
       lawId: string;
@@ -949,20 +1022,90 @@ export function useLawProvisionNoteMutations() {
   return { save, remove };
 }
 
-/** Offizieller Fraktions-Fachvermerk unter dem Normtext. */
+/**
+ * Leichter Sichtbarkeitskontext für den Fraktions-Fachvermerk.
+ *
+ * Bei einem aktiven Fraktionsmandanten ist die Fraktion bereits lokal
+ * bekannt; ein zusätzlicher RPC entfällt. Nur ein Büro muss die aktuell
+ * verknüpfte Fraktion serverseitig auflösen. Der Kontext wird lange
+ * zwischengespeichert und weder im Hintergrund noch in kurzen Abständen
+ * abgefragt; ein unverknüpftes Büro lädt dadurch keine einzige Note.
+ */
+export function useLawFactionNoteContext(enabled = true) {
+  const { userId, tenantId } = useKnowledgeScope();
+  const { currentTenant } = useTenant();
+  const key = lawFactionContextKey(userId, tenantId);
+  const directFaction =
+    hasQueryId(currentTenant?.id) &&
+    currentTenant?.tenant_type === "fraktion" &&
+    currentTenant.id === tenantId &&
+    currentTenant?.is_active !== false;
+  const query = useQuery({
+    queryKey: key,
+    enabled: Boolean(enabled && userId && tenantId && !directFaction),
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: 1,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .rpc("law_fraktion_note_context", { p_tenant: tenantId! })
+        .abortSignal(signal);
+      if (error) throw new Error(error.message);
+      const page = (data ?? null) as unknown as Partial<LawFactionNotePage> | null;
+      return {
+        faction_id: page?.faction_id ?? null,
+        faction_name: page?.faction_name ?? null,
+        can_write: page?.can_write === true,
+      };
+    },
+  });
+  return {
+    ...query,
+    info: directFaction
+      ? {
+          faction_id: currentTenant.id,
+          faction_name: currentTenant.name,
+          can_write: false,
+        }
+      : query.data,
+  };
+}
+
+/**
+ * Offizieller Fraktions-Fachvermerk unter dem Normtext.
+ *
+ * Die Note wird nur geladen, wenn der Kontext eine sichtbare Fraktion
+ * bestätigt. Statt eines festen 15-Sekunden-Pollings wird beim Zurückkehren
+ * in den Tab nur eine veraltete Note neu geprüft; Änderungen der eigenen
+ * Sitzung invalidieren gezielt diesen einen Eintrag.
+ */
 export function useLawFactionNote(
   lawId: string | null | undefined,
   provisionId: string | null | undefined,
+  options: { enabled?: boolean } = {},
 ) {
   const { userId, tenantId } = useKnowledgeScope();
+  const context = useLawFactionNoteContext(options.enabled ?? true);
+  const factionId = context.info?.faction_id ?? null;
   const key = lawFactionNoteKey(userId, tenantId, lawId, provisionId);
   const query = useQuery({
     queryKey: key,
-    enabled: Boolean(userId && tenantId && lawId && provisionId),
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: "always",
-    refetchInterval: 15_000,
+    enabled: Boolean(
+      (options.enabled ?? true) &&
+        userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        hasQueryId(provisionId) &&
+        factionId,
+    ),
+    staleTime: 90_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: false,
+    refetchInterval: false,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
         .rpc("law_fraktion_note_get", {
@@ -983,8 +1126,20 @@ export function useLawFactionNote(
   });
   return {
     ...query,
-    scopeKey: JSON.stringify(key),
-    data: query.isFetchedAfterMount && query.isSuccess && userId && tenantId ? query.data : undefined,
+    scopeKey: `${JSON.stringify(key)}/${factionId ?? "none"}`,
+    data:
+      context.isFetching ? undefined
+        : factionId
+          ? query.isSuccess
+            ? query.data
+            : undefined
+          : {
+              faction_id: null,
+              faction_name: null,
+              can_write: false,
+              note: null,
+            } satisfies LawFactionNotePage,
+    context: context.info ?? null,
   };
 }
 
@@ -992,11 +1147,10 @@ export function useLawFactionNote(
 export function useLawFactionNoteMutations() {
   const client = useQueryClient();
   const { userId, tenantId } = useKnowledgeScope();
-  const invalidate = (lawId: string, provisionId: string) => {
+  const invalidate = (lawId: string, provisionId: string) =>
     void client.invalidateQueries({
       queryKey: lawFactionNoteKey(userId, tenantId, lawId, provisionId),
     });
-  };
   const save = useMutation({
     mutationFn: async (input: LawFactionNoteSaveInput) => {
       if (!userId || !tenantId) {
@@ -1065,7 +1219,7 @@ export function useLawProvisionKnowledgeCounts(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawProvisionKnowledgeCountsKey(userId, tenantId, lawId),
-    enabled: Boolean(userId && tenantId && lawId),
+    enabled: Boolean(userId && tenantId && hasQueryId(lawId)),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -1091,7 +1245,9 @@ export function useKnowledgeLawLinks(questionId: string | null | undefined) {
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: knowledgeLawLinksKey(userId, tenantId, questionId),
-    enabled: Boolean(userId && tenantId && questionId),
+    enabled: Boolean(
+      userId && tenantId && hasQueryId(questionId),
+    ),
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -1150,7 +1306,7 @@ export function useLawPin() {
       if (error) throw new Error(error.message);
       return data;
     },
-    onSettled: () => invalidateLawRoots(client, userId, tenantId),
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }
 
@@ -1193,7 +1349,7 @@ export function useKnowledgeLawMutations() {
       }
       throw new Error("Unbekannte Gesetzesverknüpfung.");
     },
-    onSettled: () => invalidateLawRoots(client, userId, tenantId),
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }
 
@@ -1252,7 +1408,12 @@ export function useLawTextHighlights(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawTextHighlightsKey(userId, tenantId, lawId, provisionId, versionId),
-    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    enabled: Boolean(
+      userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        hasQueryId(provisionId),
+    ),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -1277,14 +1438,15 @@ export interface LawHighlightSaveInput {
   paragraphLabel?: string | null;
   contextBefore?: string | null;
   contextAfter?: string | null;
+  quoteStart?: number | null;
+  quoteEnd?: number | null;
 }
 
 export function useLawTextHighlightMutations() {
   const client = useQueryClient();
   const { userId, tenantId } = useKnowledgeScope();
-  const invalidate = () => {
-    void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
-  };
+  const invalidate = () =>
+    invalidateKnowledgeRoots(client, userId, tenantId);
   const save = useMutation({
     mutationFn: async (input: LawHighlightSaveInput) => {
       if (!userId || !tenantId) {
@@ -1299,6 +1461,8 @@ export function useLawTextHighlightMutations() {
         p_paragraph: input.paragraphLabel ?? undefined,
         p_before: input.contextBefore ?? undefined,
         p_after: input.contextAfter ?? undefined,
+        p_start: input.quoteStart ?? undefined,
+        p_end: input.quoteEnd ?? undefined,
       });
       if (error) throw new Error(error.message);
       return data;
@@ -1346,7 +1510,12 @@ export function useLawPrivateNotes(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawPrivateNotesKey(userId, tenantId, lawId, provisionId),
-    enabled: Boolean(userId && tenantId && lawId && provisionId),
+    enabled: Boolean(
+      userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        hasQueryId(provisionId),
+    ),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -1377,9 +1546,8 @@ export interface LawPrivateNoteSaveInput {
 export function useLawPrivateNoteMutations() {
   const client = useQueryClient();
   const { userId, tenantId } = useKnowledgeScope();
-  const invalidate = () => {
-    void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
-  };
+  const invalidate = () =>
+    invalidateKnowledgeRoots(client, userId, tenantId);
   const save = useMutation({
     mutationFn: async (input: LawPrivateNoteSaveInput) => {
       if (!userId || !tenantId) {
@@ -1441,7 +1609,9 @@ export function useLawProvisionNoteHistory(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawProvisionNoteHistoryKey(userId, tenantId, noteId),
-    enabled: Boolean(userId && tenantId && noteId && enabled),
+    enabled: Boolean(
+      userId && tenantId && hasQueryId(noteId) && enabled,
+    ),
     staleTime: 15_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -1466,7 +1636,13 @@ export function useLawProvisionTasks(
   const { userId, tenantId } = useKnowledgeScope();
   return useQuery({
     queryKey: lawProvisionTasksKey(userId, tenantId, lawId, provisionId),
-    enabled: Boolean(userId && tenantId && lawId && provisionId && enabled),
+    enabled: Boolean(
+      userId &&
+        tenantId &&
+        hasQueryId(lawId) &&
+        hasQueryId(provisionId) &&
+        enabled,
+    ),
     staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase
@@ -1535,14 +1711,9 @@ export function useLegalWatch() {
       return data;
     },
     onSettled: () => {
-      // Nur die eigene Beobachtungsliste und die Kataloglisten neu laden; die
-      // Detail-, Notiz- und Volltextabfragen bleiben unberührt.
-      void client.invalidateQueries({
-        queryKey: legalWatchlistKey(userId, tenantId),
-      });
-      void client.invalidateQueries({
-        queryKey: [...lawsKey(userId, tenantId), "list"],
-      });
+      // Beobachtungsliste, Katalog, Normwissen und Zähler teilen denselben
+      // Invalidierungspfad; kein Pfad aktualisiert nur eine der Wurzeln.
+      invalidateKnowledgeRoots(client, userId, tenantId);
     },
   });
 }
@@ -1572,8 +1743,6 @@ export function useLawTaskLink() {
       if (error) throw new Error(error.message);
       return data;
     },
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: lawsKey(userId, tenantId) });
-    },
+    onSettled: () => invalidateKnowledgeRoots(client, userId, tenantId),
   });
 }

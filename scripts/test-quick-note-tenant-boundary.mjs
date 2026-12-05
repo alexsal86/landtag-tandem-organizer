@@ -360,6 +360,35 @@ try {
   await db.exec(await readFile(
     new URL('../supabase/migrations/20261205140000_quick_note_revoke_direct_insert.sql', import.meta.url), 'utf8'));
 
+  // Reproduce the live regression: policies call a helper whose baseline ACL
+  // allows service_role only. Table SELECT must fail even for the note owner.
+  await exec('revoke all on function public.quick_note_owned(uuid) from public, anon, authenticated;');
+  await actor(alice);
+  await test('fehlendes Eigentümerprüfungsrecht reproduziert den Notizfehler', async () => {
+    await assert.rejects(q('select * from public.quick_note_shares'), /permission denied for function quick_note_owned/);
+  });
+  await asOwner();
+  for (const file of [
+    '20261205174219_cb7a9d2b-f1d2-463f-9789-54e782bfaf1a.sql',
+    '20261205174240_1b0e900a-65fc-456d-959e-8879951fd333.sql',
+  ]) await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
+
+  await actor(alice);
+  await test('Eigentümer sieht Notiz und Freigaben wieder ohne erhöhte Rechte', async () => {
+    assert.equal((await q(`select public.quick_note_owned('${nAlice}') as owned`))[0].owned, true);
+    assert.equal((await q(`select public.quick_note_owned('${nCarol}') as owned`))[0].owned, false);
+    assert.deepEqual(await q('select * from public.quick_note_shares'), []);
+    assert.equal((await q("select prosecdef from pg_proc where oid = 'public.quick_note_owned(uuid)'::regprocedure"))[0].prosecdef, false);
+  });
+  await actor(dave);
+  await test('ausgeschiedener Eigentümer erhält weiterhin keinen Notizzugriff', async () => {
+    assert.equal((await q(`select public.quick_note_owned('${nDave}') as owned`))[0].owned, false);
+  });
+  await actor(null);
+  await test('anonyme Eigentümerprüfung bleibt gesperrt', async () => {
+    await assert.rejects(q(`select public.quick_note_owned('${nAlice}')`), /permission denied/);
+  });
+
   // --- Nach der Migration ---
   await actor(alice);
   await test('direkter INSERT ist authenticated entzogen', async () => {

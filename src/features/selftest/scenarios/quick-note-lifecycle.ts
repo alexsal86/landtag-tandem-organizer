@@ -1694,7 +1694,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
           p_actor_id: ctx.userId,
           p_title: title,
           p_content: content,
-          p_base_revision: null,
+          // Ein Create hat keinen Basisstand; die generierten Typen führen die Nullability nicht.
+          p_base_revision: null as unknown as number,
           p_create: true,
           p_color: "#f59e0b",
           p_is_pinned: false,
@@ -1708,7 +1709,8 @@ export const quickNoteLifecycleScenario: TestScenario = {
           p_note_id: noteId,
           p_operation_id: crypto.randomUUID(),
           p_actor_id: ctx.userId,
-          p_base_revision: revision,
+          // Die generierten RPC-Typen führen die SQL-Nullability nicht.
+          p_base_revision: revision as unknown as number,
           p_patch: { priority_level: 2, category: "general", tags: ["selbsttest", "lärmschutz"] },
         });
         if (patched.error) return { ok: false, message: describeError(patched.error) };

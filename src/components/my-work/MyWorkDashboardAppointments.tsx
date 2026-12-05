@@ -34,6 +34,7 @@ import { STALE_TIME } from "@/lib/query-cache";
 interface Props {
   data: DashboardData;
   now: Date;
+  focusAppointmentId?: string;
 }
 
 interface ParticipantItem {
@@ -56,7 +57,7 @@ interface AppointmentRequestItem {
   myHasResponded: boolean;
 }
 
-export const DashboardAppointments = ({ data, now }: Props) => {
+export const DashboardAppointments = ({ data, now, focusAppointmentId }: Props) => {
   const navigate = useNavigate();
   const { currentTenant } = useTenant();
   const { data: changeAlerts = [] } = useChangeAlerts();
@@ -512,10 +513,20 @@ export const DashboardAppointments = ({ data, now }: Props) => {
   </>;
 
   const fallbackNext = isDeputyView ? upcoming.appointment ?? data.nextAppointment : data.nextAppointment;
-  const nextAppointmentHint = fallbackNext && (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-      <p className="text-sm font-semibold">{nextAppointmentLabel(fallbackNext)}</p>
-      {conflict && upcoming.after && <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} />}
+  const nextAppointmentHint = fallbackNext && fallbackNext.id !== focusAppointmentId && (
+    <div className={cn("flex flex-wrap items-center gap-2 pt-3", {
+      "border-amber-500/20": conflict && upcoming.after,
+      "border-border": !conflict || !upcoming.after,
+    })}>
+      <p className={cn("text-sm font-semibold", {
+        "text-amber-600": conflict && upcoming.after,
+        "text-muted-foreground": !conflict || !upcoming.after,
+      })}>
+        {nextAppointmentLabel(fallbackNext)}
+      </p>
+      {conflict && upcoming.after && (
+        <AppointmentConflictLink conflict={conflict} appointment={upcoming.after} className="border-l-2 border-amber-500/30" />
+      )}
     </div>
   );
 
@@ -568,9 +579,10 @@ function DayDivider({ label, date, first = false }: { label: string; date: Date;
   );
 }
 
-function AppointmentConflictLink({ conflict, appointment }: {
+function AppointmentConflictLink({ conflict, appointment, className }: {
   conflict: FocusCardConflict;
   appointment: DashboardData["appointments"][number];
+  className?: string;
 }) {
   const formatTime = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
   const detail = conflict.kind === "overlap"
@@ -581,7 +593,7 @@ function AppointmentConflictLink({ conflict, appointment }: {
       <TooltipTrigger asChild>
         <Link to={`/calendar?date=${berlinDayKey(appointment.start_time)}&highlight=${encodeURIComponent(appointment.external ? `external-${appointment.id}` : appointment.id)}`}
           aria-label={`Konflikt: ${label}. Anschlusstermin im Kalender öffnen`}
-          className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline">
+          className={cn("pointer-events-auto inline-flex items-center gap-1 rounded-full bg-palette-amber/15 px-2 py-0.5 text-caption font-medium text-foreground hover:underline", className)}>
           <CircleAlert className="size-3" aria-hidden="true" />
           Konflikt
         </Link>

@@ -1,3 +1,4 @@
+import { MyWorkTeamTab } from "@/components/my-work/MyWorkTeamTab";
 import { TeamRitualWorkspace } from '@/features/team-rituals/TeamRitualWorkspace';
 import { HrWorkspace } from "@/features/onboarding-hr/HrWorkspace";
 import { ResponsibilityMatrix } from "@/features/responsibilities/ResponsibilityMatrix";
@@ -145,6 +146,8 @@ export function EmployeesView() {
         </header>
 
         <TabsContent value="overview" className="space-y-6">
+          {/* Team-Cockpit (vormals Reiter „Team“ in Meine Arbeit): Status, HR-Erinnerungen, Ankündigungen, Auslagen */}
+          <div className="-mx-4"><MyWorkTeamTab /></div>
           <PendingLeavesTable
             pendingLeaves={data.pendingLeaves}
             onLeaveAction={ops.handleLeaveAction}

@@ -22,6 +22,8 @@ interface TeamProfileRow {
   display_name: string | null;
   avatar_url: string | null;
   badge_color?: string | null;
+  office_phone?: string | null;
+  mobile_phone?: string | null;
 }
 
 interface TeamSettingsRow {
@@ -65,6 +67,8 @@ interface RawTeamMember {
   displayName: string;
   avatarUrl: string | null;
   badgeColor?: string | null;
+  officePhone?: string | null;
+  mobilePhone?: string | null;
   hoursPerWeek: number;
   daysPerWeek: number;
   /** Monday-first individual workday plan. */
@@ -388,6 +392,8 @@ function mapTeamMembers({
       displayName,
       avatarUrl: profile?.avatar_url ?? null,
       badgeColor: profile?.badge_color ?? null,
+      officePhone: profile?.office_phone ?? null,
+      mobilePhone: profile?.mobile_phone ?? null,
       hoursPerWeek,
       daysPerWeek: weeklyTarget.workDaysPerWeek,
       workdays: weeklyTarget.workdays,
@@ -460,7 +466,7 @@ async function fetchMyWorkTeamData(userId: string, tenantId: string): Promise<Us
 
   const [profilesResult, settingsResult, requestsResult, timeEntriesResult, latestEntriesResult, absencesResult, holidaysResult] =
     await Promise.all([
-      supabase.from("profiles").select("user_id, display_name, avatar_url, badge_color").in("user_id", employeeIds),
+      supabase.from("profiles").select("user_id, display_name, avatar_url, badge_color, office_phone, mobile_phone").in("user_id", employeeIds),
       supabase
         .from("employee_settings")
         .select("user_id, hours_per_week, days_per_week, workdays, last_meeting_date, meeting_interval_months")

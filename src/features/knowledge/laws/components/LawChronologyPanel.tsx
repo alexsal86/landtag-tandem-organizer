@@ -9,6 +9,7 @@ import {
   hasLawChronologyFilters,
   lawChronologyEventLabel,
   lawChronologyKindLabel,
+  lawChronologyKnowledgeStateLabel,
   lawChronologyQuestionPath,
   lawChronologyRelationLabel,
   normalizeLawChronologyProvision,
@@ -19,6 +20,7 @@ import type {
   LawChronologyKind,
 } from "../chronology";
 import type { Law } from "../types";
+import { LawListLimitHint } from "./LawListLimitHint";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawChronologyPanel.module.css";
 
@@ -48,7 +50,10 @@ function ChronologyDates({ item }: { item: LawChronologyItem }) {
     rows.push(["Dokumentdatum", formatDate(item.event_date)]);
     rows.push(["Zuordnung erfasst", formatDate(item.recorded_at)]);
   } else if (item.kind === "knowledge") {
-    rows.push(["Dokumentiert am", formatDate(item.event_date)]);
+    rows.push([
+      item.open === true ? "Frage gestellt am" : "Dokumentiert am",
+      formatDate(item.event_date),
+    ]);
     rows.push(["Wissensstand", formatDate(item.knowledge_as_of)]);
     rows.push(["Rechtsstand", formatDate(item.legal_as_of)]);
     rows.push(["Erfasst", formatDate(item.recorded_at)]);
@@ -97,6 +102,11 @@ function ChronologyItem({ item }: { item: LawChronologyItem }) {
         {item.legislature !== null && (
           <span className={styles.meta}>
             {item.legislature}. Wahlperiode
+          </span>
+        )}
+        {item.kind === "knowledge" && item.open === true && (
+          <span className={styles.meta}>
+            {lawChronologyKnowledgeStateLabel(true)}
           </span>
         )}
         {item.relation_type && (
@@ -208,7 +218,9 @@ export function LawChronologyPanel({
         <p className={styles.legend}>
           Öffentliche PARLIS-Vorgänge und internes Wissen sind farblich
           getrennt. Maßgeblich für die Einordnung ist das Ereignis- bzw.
-          Dokumentationsdatum, nicht das Erfassungsdatum.
+          Dokumentationsdatum, nicht das Erfassungsdatum. Unbeantwortete
+          Wissensfragen zählen mit dem Tag ihrer Frage, erscheinen in
+          Zeitraumfiltern und werden in den Kennzahlen als offen geführt.
         </p>
       </div>
 
@@ -353,6 +365,8 @@ export function LawChronologyPanel({
           ))}
         </div>
       )}
+
+      <LawListLimitHint limitKey="chronology.page" cap={page.pageSizeMax} />
 
       {page.hasNextPage && (
         <div className={styles.pagination}>

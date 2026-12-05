@@ -734,7 +734,7 @@ Betreibt Bingo, Zwei-Wahrheiten-Runden und Fun-Facts mit Monatsarchiv und Teilne
 - Keine.
 
 ### `timetracking.entries` — Arbeitszeit erfassen
-Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbeitszeitregeln. Eigene, tatsächlich klärungsbedürftige Zeiten (offenes Ende, fehlende Ruhepause, unklare Zeit) erscheinen in „Heute zuerst“ je Tag einmal; fehlende Arbeitstage erst ab drei Tagen als ein Sammelhinweis – heute laufende Einträge, Wochenenden, Feiertage und genehmigte Abwesenheiten lösen keine Erinnerung aus.
+Erfasst Arbeitszeiten, Pausen und Korrekturen mit Verlauf und Prüfung der Arbeitszeitregeln. Eigene, tatsächlich klärungsbedürftige Zeiten (offenes Ende, fehlende Ruhepause, unklare Zeit) erscheinen in „Heute zuerst“ je Tag einmal; fehlende Arbeitstage erst ab drei Tagen als ein Sammelhinweis – heute laufende Einträge, Wochenenden, Feiertage und genehmigte Abwesenheiten lösen keine Erinnerung aus. Der Eintrag „Zeiterfassung“ im Seitenmenü erscheint nur für Büroleitung, Mitarbeiter und Praktikanten; die Abgeordnetenansicht blendet ihn aus.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

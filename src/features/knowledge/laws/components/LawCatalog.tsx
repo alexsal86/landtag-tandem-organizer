@@ -6,6 +6,7 @@ import { useLawPin, useLaws } from "../hooks";
 import { lawDetailPath, lawJurisdictionLabel } from "../logic";
 import { LawCatalogKnowledge } from "./LawCatalogKnowledge";
 import { LawFullTextSearch } from "./LawFullTextSearch";
+import { LawListLimitHint } from "./LawListLimitHint";
 import type { LawFullTextSearchView } from "./LawFullTextSearch";
 import workspaceStyles from "../../components/KnowledgeWorkspace.module.css";
 import styles from "./LawCatalog.module.css";
@@ -302,6 +303,8 @@ export function LawCatalog({
           </p>
         </div>
       )}
+
+      <LawListLimitHint limitKey="catalog.page" cap={list.pageSizeMax} />
 
       {list.hasNextPage && (
         <div className={workspaceStyles.pagination}>

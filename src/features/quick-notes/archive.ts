@@ -144,7 +144,8 @@ export async function fetchNoteArchivePage(
   const filter = options.filter ?? "all";
   const args = {
     p_tenant_id: tenantId,
-    p_query: query || null,
+    // Ohne Suchbegriff NULL; die generierten RPC-Typen führen die Nullability nicht.
+    p_query: (query || null) as unknown as string,
     p_filter: filter,
     p_limit: options.limit ?? NOTE_ARCHIVE_PAGE_SIZE,
     ...(options.cursor ? { p_cursor: options.cursor } : {}),

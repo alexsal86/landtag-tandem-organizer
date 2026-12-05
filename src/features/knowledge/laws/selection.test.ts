@@ -18,13 +18,34 @@ it("nimmt markierten Text mit begrenztem Kontext vorher und nachher auf", () => 
     after: " nachher ".repeat(40),
     provisionLabel: "§ 7",
     paragraphLabel: "(2)",
+    paragraphAnchorId: "law-abs-2~2",
   });
 
   expect(excerpt?.text).toBe("Die Schule fördert");
   expect(excerpt?.provisionReference).toBe("§ 7 Abs. 2");
+  expect(excerpt?.paragraphAnchorId).toBe("law-abs-2~2");
   expect(excerpt?.excerpt).toContain("[Die Schule fördert]");
   expect(excerpt?.excerpt.startsWith("…")).toBe(true);
   expect(excerpt?.excerpt.endsWith("…")).toBe(true);
+});
+
+it("speichert rohen Wortlaut und exakte Zeichenposition für wiederholte Stellen", () => {
+  const excerpt = buildLawSelectionExcerpt({
+    text: " Schulrecht ",
+    quoteText: " Schulrecht ",
+    before: "",
+    after: "",
+    provisionLabel: "§ 3",
+    contextBefore: "",
+    contextAfter: " gilt.",
+    quoteStart: 10,
+    quoteEnd: 22,
+  });
+
+  expect(excerpt?.quoteText).toBe("Schulrecht");
+  expect(excerpt?.quoteStart).toBe(11);
+  expect(excerpt?.quoteEnd).toBe(21);
+  expect(excerpt?.contextAfter).toBe(" gilt.");
 });
 
 it("zeigt das Markierungsmenü bei Aufgaben- oder Wissensberechtigung", () => {

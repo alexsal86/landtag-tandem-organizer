@@ -27,10 +27,22 @@ const createAct = async (title, shortTitle, jurisdiction = 'land') => {
   return act;
 };
 
-const catalogPage = async (tenant, query = '', pinned = false, limit = 50, offset = 0) =>
+// Der Cursor ist für den Client undurchsichtig: Er wird nur unverändert
+// zurückgegeben. Eine Zeichenkette gilt als bereits serialisierter Cursor,
+// damit auch ungültige Zeiger geprüft werden können.
+const serializedCursor = cursor =>
+  cursor == null
+    ? null
+    : typeof cursor === 'string'
+      ? cursor
+      : JSON.stringify(cursor);
+
+const catalogPage = async (
+  tenant, query = '', pinned = false, limit = 50, watched = false, cursor = null,
+) =>
   (await read(
-    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5)',
-    [tenant, query, pinned, limit, offset],
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6::jsonb)',
+    [tenant, query, pinned, limit, watched, serializedCursor(cursor)],
   ))[0];
 
 const pin = (tenant, actId, pinned) =>
@@ -38,8 +50,8 @@ const pin = (tenant, actId, pinned) =>
 
 const watchedCatalogPage = async (tenant, limit = 50) =>
   (await read(
-    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6)',
-    [tenant, '', false, limit, 0, true],
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6::jsonb)',
+    [tenant, '', false, limit, true, null],
   ))[0];
 
 try {
@@ -114,8 +126,8 @@ try {
   assert.equal(markedPage.items.find(item => item.id === actA.id).watched, true);
   assert.equal(markedPage.items.find(item => item.id === actB.id).watched, false);
   const watchedSearch = (await read(
-    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6)',
-    [officeA, 'Landesbau', false, 50, 0, true],
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6::jsonb)',
+    [officeA, 'Landesbau', false, 50, true, null],
   ))[0];
   assert.deepEqual(
     watchedSearch.items.map(item => item.id),
@@ -124,8 +136,8 @@ try {
   );
   await pin(officeA, actA.id, true);
   const watchedPinned = (await read(
-    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6)',
-    [officeA, '', true, 50, 0, true],
+    'SELECT * FROM public.law_catalog_list($1,$2,$3,$4,$5,$6::jsonb)',
+    [officeA, '', true, 50, true, null],
   ))[0];
   assert.deepEqual(
     watchedPinned.items.map(item => item.id),
@@ -238,15 +250,72 @@ try {
     'Der Selbsttest rollt seine Fixtures zurück',
   );
 
-  // 8. Menge und Pagination bleiben begrenzt.
-  const limited = await catalogPage(officeA, '', false, 1, 0);
+  // 8. Menge, harte Seitengrenze und Cursor-Pagination.
+  const limited = await catalogPage(officeA, '', false, 1);
   assert.equal(limited.items.length, 1);
   assert.ok(Number(limited.total_count) >= 2);
-  const second = await catalogPage(officeA, '', false, 1, 1);
-  assert.notEqual(second.items[0].id, limited.items[0].id);
+  assert.equal(limited.limit_cap, 50, 'Der Katalog nennt seine harte Seitengrenze');
+  assert.ok(limited.next_cursor, 'Seite 1 meldet einen Cursor, solange weitere Einträge folgen');
+  const second = await catalogPage(officeA, '', false, 1, false, limited.next_cursor);
+  assert.equal(second.items.length, 1);
+  assert.notEqual(second.items[0].id, limited.items[0].id, 'Die Folgeseite wiederholt keinen Eintrag');
+  const single = await catalogPage(officeA, '', false, 50);
+  assert.equal(single.next_cursor, null, 'Die letzte Seite meldet keinen Cursor');
+  const huge = await catalogPage(officeA, '', false, 500);
+  assert.ok(huge.items.length <= 50, 'Die Seitengröße wird hart begrenzt');
+  assert.equal(huge.limit_cap, 50, 'Die gemeldete Grenze entspricht der harten Begrenzung');
+
+  await rejectsWith(
+    catalogPage(officeA, '', false, 20, false, {}),
+    '22023',
+    'Leerer Cursor wird abgelehnt statt auf Seite 1 zu springen',
+  );
+  await rejectsWith(
+    catalogPage(officeA, '', false, 20, false, { pinned: false, title: 'x', id: 'keine-uuid' }),
+    '22023',
+    'Cursor mit ungültiger ID wird abgelehnt',
+  );
+  await rejectsWith(
+    catalogPage(officeA, '', false, 20, false, []),
+    '22023',
+    'Cursor mit falschem Typ wird abgelehnt',
+  );
+
+  // 9. Ein Cursor bleibt stabil, wenn zwischen den Seiten Einträge entstehen
+  //    oder ein bereits gelieferter Eintrag nach hinten wandert. Der Cursor
+  //    zeigt auf die tatsächliche Sortierung (pinned, Titel, ID), nicht auf
+  //    einen Zähler; dadurch entstehen keine Doppelungen oder Lücken.
+  await createAct('Cursor Alpha', 'CUA');
+  await createAct('Cursor Beta', 'CUB');
+  await createAct('Cursor Gamma', 'CUG');
+  const cursorPage = await catalogPage(officeA, 'Cursor', false, 2);
+  assert.deepEqual(
+    cursorPage.items.map(item => item.short_title),
+    ['CUA', 'CUB'],
+    'Die Cursor-Suche sortiert nach Titel',
+  );
+  assert.ok(cursorPage.next_cursor, 'Seite 1 meldet einen Cursor');
+  // Ein Eintrag entsteht vor der gelieferten Position: Er bleibt bewusst
+  // ungeliefert, statt die Folgeseite zu verschieben.
+  await createAct('Cursor Aaa', 'CU0');
+  // Ein bereits gelieferter Eintrag wandert nach hinten.
+  await owner();
+  await read("UPDATE public.legal_acts SET title='Cursor Zulu' WHERE short_title='CUB'");
+  await actor(alice);
+  const cursorNext = await catalogPage(officeA, 'Cursor', false, 1, false, cursorPage.next_cursor);
+  assert.deepEqual(
+    cursorNext.items.map(item => item.short_title),
+    ['CUG'],
+    'Die Folgeseite enthält keinen gelieferten und keinen verdrängten Eintrag',
+  );
+  assert.equal(
+    new Set([...cursorPage.items, ...cursorNext.items].map(item => item.id)).size,
+    3,
+    'Über den Cursor kommt kein Eintrag doppelt',
+  );
   assert.equal(question.tenant_id, officeA);
 
-  console.log('Zentraler Gesetzeskatalog bestanden: keine lokalen Gesetze oder RPCs, ausschließlich veröffentlichte zentrale Akte, Suche, persönliche Pins, mandantenbezogene Wissenszähler, Rechte- und Mandantengrenzen, Archivfilter, Pagination und zurückgerollte Selbsttests.');
+  console.log('Zentraler Gesetzeskatalog bestanden: keine lokalen Gesetze oder RPCs, ausschließlich veröffentlichte zentrale Akte, Suche, persönliche Pins, mandantenbezogene Wissenszähler, Rechte- und Mandantengrenzen, Archivfilter, harte Seitengrenze und stabile Cursor-Pagination und zurückgerollte Selbsttests.');
 } catch (error) {
   console.error(error.message, error.code ?? '', error.query ?? '', error.stack);
   process.exitCode = 1;

@@ -87,6 +87,8 @@ export const lawProceedingsScenario: TestScenario = {
     "Die PARLIS-Liste zeigt vorhandene Rechtsaktbezüge kompakt, verlinkt in die gefilterte Akte und bietet Bearbeiten und Entfernen direkt am Bezug an; die Zuordnungsaktion ordnet einen oder mehrere zentrale Rechtsakte mit gemeinsamer Einordnung zu",
     "Der Reiter Chronik führt öffentliche PARLIS-Vorgänge, interne Wissenseinträge und ausgewählte Wissensereignisse aus den bestehenden Daten zusammen, ohne eine eigene Timeline-Tabelle anzulegen",
     "Chronikeinträge werden absteigend nach Ereignis- bzw. Dokumentationsdatum sortiert und nach Jahren gruppiert; Wahlperioden erscheinen nur aus expliziten PARLIS-Angaben und werden für internes Wissen nicht erfunden",
+    "Unbeantwortete Wissensfragen zählen in der Chronik mit dem Tag ihrer Frage, erscheinen damit in Zeitraumfiltern und werden in den Kennzahlen als offen geführt; ein Wissensstand wird ohne Antwort nicht erfunden",
+    "Archivierte Fragen erscheinen wie in Listen und Kennzahlen nicht als offenes Wissen in der Chronik",
     "Ereignis-, Wissensstand-, Rechtsstand- und Erfassungsdatum bleiben getrennt; ein später erfasster historischer Sachverhalt wird nicht nach seinem Erfassungsdatum einsortiert",
     "Die Chronik filtert serverseitig nach Informationsart, Zeitraum und Paragraphenbezug, begrenzt die Seitengröße auf 1 bis 50 und prüft die Leseberechtigung des Mandanten",
     "Öffentliche Dokumente und internes Wissen sind in der Oberfläche über Badge, Farbe und Quellenlink eindeutig unterscheidbar; Originaldokumente und Wissenseinträge sind direkt verlinkt",
@@ -387,7 +389,6 @@ export const lawProceedingsScenario: TestScenario = {
           p_to?: string;
           p_provision?: string;
           p_limit?: number;
-          p_offset?: number;
         }) =>
           supabase.rpc("law_chronology", args) as unknown as Promise<{
             data: unknown;
@@ -398,7 +399,6 @@ export const lawProceedingsScenario: TestScenario = {
           p_law: lawId,
           p_kind: "all",
           p_limit: 2,
-          p_offset: 0,
         });
         if (response.error) {
           return {
@@ -418,7 +418,6 @@ export const lawProceedingsScenario: TestScenario = {
           p_law: lawId,
           p_kind: "knowledge",
           p_limit: 50,
-          p_offset: 0,
         });
         const knowledgeRow = Array.isArray(knowledgeOnly.data)
           ? knowledgeOnly.data[0] as { items?: unknown } | undefined
@@ -431,14 +430,12 @@ export const lawProceedingsScenario: TestScenario = {
           p_law: lawId,
           p_kind: "erfunden",
           p_limit: 20,
-          p_offset: 0,
         });
         const foreign = await call({
           p_tenant: crypto.randomUUID(),
           p_law: lawId,
           p_kind: "all",
           p_limit: 20,
-          p_offset: 0,
         });
         const checks = [
           items.length <= 2,
@@ -687,7 +684,6 @@ export const lawProceedingsScenario: TestScenario = {
           p_legislature: link.legislature,
           p_relation_type: link.relation_type,
           p_limit: 1,
-          p_offset: 0,
         });
         if (page.error) {
           return {

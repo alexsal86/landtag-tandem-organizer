@@ -47,7 +47,7 @@ export async function loadPlatformAgenda(type: PlatformAgendaType, tenantId: str
       detail: `Bis ${new Date(row.end_date).toLocaleDateString('de-DE')} · ${row.deputy_user_id ? `Vertretung: ${name(row.deputy_user_id)}` : 'Vertretung fehlt'}`,
       status: row.status === 'approved' ? 'Genehmigt' : row.status === 'cancel_requested' ? 'Stornierung beantragt' : 'Beantragt',
       deputyName: row.deputy_user_id ? name(row.deputy_user_id) : undefined,
-      ownerId: row.user_id, path: '/mywork?tab=time' }));
+      ownerId: row.user_id, path: '/time' }));
   }
   if (type === 'event_plannings') {
     const { data, error } = await supabase.from('event_plannings')

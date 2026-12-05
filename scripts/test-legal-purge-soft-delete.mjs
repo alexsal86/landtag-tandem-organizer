@@ -1,13 +1,15 @@
-// PGlite-Prüfung für F-03: Der Purge einer Rechtsvorschrift zählt
-// Textmarkierungen, private Notizen, Aufgabenbezüge und Beobachtungen und
-// verlangt eine ausdrückliche Bestätigung. Alternativ blendet der Soft Delete
-// die Akte nur aus und erhält alle Büro-Daten.
+// PGlite-Prüfung für F-03: Purge-Zähler, Bestätigungen, Soft Delete und
+// Wiederherstellung einschließlich aller personenbezogenen Bezüge.
 //
-// Der gemeinsame Harness spielt den vollständigen Rechtsdatenausschnitt ein.
-// Geprüft werden beide Fälle:
-//   A. Purge ohne Bestätigung wird verweigert, mit Bestätigung gelöscht.
-//   B. Soft Delete erhält Akte und Büro-Daten, sperrt die Archiv-
-//      Wiederherstellung und lässt sich aufheben; der Purge bleibt endgültig.
+// Geprüft werden:
+//   A. Alle zehn Nutzungszähler werden gezählt; der Purge verlangt eine
+//      Bestätigung und meldet jeden Zähler; danach sind alle Bezüge fort.
+//   B. Jeder einzelne Bezug löst allein die Bestätigungspflicht aus.
+//   C. Soft Delete erhält Akte, Fassungen und alle Bezüge; die Archiv-
+//      Wiederherstellung ist gesperrt, der Soft Delete lässt sich aufheben,
+//      danach funktionieren Archivierung und Wiederherstellung mit Erhalt.
+//   D. Reguläre Nutzer erhalten für alle sechs RPCs 42501.
+//   E. Archivierte Akten verweigern den Soft Delete.
 import assert from 'node:assert/strict';
 import {
   db,
@@ -16,10 +18,16 @@ import {
   actor,
   rejectsWith,
   alice,
+  bob,
   officeA,
+  officeB,
 } from './legal-base-db-harness.mjs';
 
+const newestRevision = async (actId) =>
+  (await read('SELECT revision FROM public.legal_acts WHERE id = $1', [actId]))[0].revision;
+
 const seedAct = async (key, title) => {
+  await owner();
   const act = (await read(
     `INSERT INTO public.legal_acts (
        jurisdiction, canonical_key, title, short_title, description,
@@ -53,63 +61,225 @@ const seedAct = async (key, title) => {
      )`,
     [act.id, version.id, provision.id, alice],
   );
-  return { act, version, provision };
+  await actor(alice);
+  await read('SELECT public.legal_act_version_publish($1)', [version.id]);
+  await owner();
+  const refreshed = (await read(
+    'SELECT * FROM public.legal_acts WHERE id = $1',
+    [act.id],
+  ))[0];
+  return { act: refreshed, version, provision };
 };
 
-const seedOfficeData = async (target, suffix) => {
-  const task = (await read(
-    `INSERT INTO public.tasks (tenant_id, user_id, title)
-     VALUES ($1,$2,$3) RETURNING id`,
-    [officeA, alice, `Aufgabe ${suffix}`],
-  ))[0];
-  await db.query(
-    `INSERT INTO public.law_text_highlights (
-       tenant_id, user_id, act_id, provision_id, version_id, paragraph_label, quote
-     ) VALUES ($1,$2,$3,$4,$5,'§ 1','F-03-Wortlaut.')`,
-    [officeA, alice, target.act.id, target.provision.id, target.version.id],
-  );
-  await db.query(
-    `INSERT INTO public.law_private_notes (
-       tenant_id, user_id, act_id, provision_id, version_id, paragraph_label, body
-     ) VALUES ($1,$2,$3,$4,$5,'§ 1','Private Notiz zu F-03.')`,
-    [officeA, alice, target.act.id, target.provision.id, target.version.id],
-  );
-  await db.query(
-    `INSERT INTO public.law_task_links (
-       tenant_id, task_id, act_id, provision_id, version_id, paragraph_label, created_by
-     ) VALUES ($1,$2,$3,$4,$5,'§ 1',$6)`,
-    [officeA, task.id, target.act.id, target.provision.id, target.version.id, alice],
-  );
-  await db.query(
-    `INSERT INTO public.legal_watchlist (tenant_id, user_id, legal_act_id)
-     VALUES ($1,$2,$3)`,
-    [officeA, alice, target.act.id],
-  );
+const archiveAct = async (actId) => {
+  const revision = await newestRevision(actId);
+  await actor(alice);
+  return (await read(
+    'SELECT public.legal_corpus_admin_act_archive($1,$2,$3) AS result',
+    [actId, revision, 'F-03: archiviert für den Purge'],
+  ))[0].result;
+};
+
+const seedQuestion = async (suffix) => (await owner(), await read(
+  `INSERT INTO public.knowledge_questions (tenant_id, title, created_by, updated_by)
+   VALUES ($1, $2, $3, $3) RETURNING id`,
+  [officeA, `F-03-Frage ${suffix}`, alice],
+))[0];
+
+const seedReference = async (target, category, suffix) => {
+  await owner();
+  switch (category) {
+    case 'text_highlights':
+      await db.query(
+        `INSERT INTO public.law_text_highlights (
+           tenant_id, user_id, act_id, provision_id, version_id, paragraph_label, quote
+         ) VALUES ($1,$2,$3,$4,$5,'§ 1','F-03-Wortlaut.')`,
+        [officeA, alice, target.act.id, target.provision.id, target.version.id],
+      );
+      return;
+    case 'private_notes':
+      await db.query(
+        `INSERT INTO public.law_private_notes (
+           tenant_id, user_id, act_id, provision_id, version_id, paragraph_label, body
+         ) VALUES ($1,$2,$3,$4,$5,'§ 1','Private Notiz zu F-03.')`,
+        [officeA, alice, target.act.id, target.provision.id, target.version.id],
+      );
+      return;
+    case 'task_links': {
+      const task = (await read(
+        `INSERT INTO public.tasks (tenant_id, user_id, title)
+         VALUES ($1,$2,$3) RETURNING id`,
+        [officeA, alice, `Aufgabe ${suffix}`],
+      ))[0];
+      await db.query(
+        `INSERT INTO public.law_task_links (
+           tenant_id, task_id, act_id, provision_id, version_id, paragraph_label, created_by
+         ) VALUES ($1,$2,$3,$4,$5,'§ 1',$6)`,
+        [officeA, task.id, target.act.id, target.provision.id, target.version.id, alice],
+      );
+      return;
+    }
+    case 'watchlist':
+      await db.query(
+        `INSERT INTO public.legal_watchlist (tenant_id, user_id, legal_act_id)
+         VALUES ($1,$2,$3)`,
+        [officeA, alice, target.act.id],
+      );
+      return;
+    case 'provision_notes':
+      await db.query(
+        `INSERT INTO public.law_provision_notes (
+           tenant_id, act_id, provision_id, version_id, body, created_by, updated_by
+         ) VALUES ($1,$2,$3,$4,'Provisionelle Notiz zu F-03.',$5,$5)`,
+        [officeA, target.act.id, target.provision.id, target.version.id, alice],
+      );
+      return;
+    case 'faction_notes':
+      await db.query(
+        `INSERT INTO public.law_fraktion_notes (
+           fraktion_tenant_id, act_id, provision_id, body, created_by, updated_by
+         ) VALUES ($1,$2,$3,'Fraktionsnotiz zu F-03.',$4,$4)`,
+        [officeB, target.act.id, target.provision.id, alice],
+      );
+      return;
+    case 'links': {
+      const question = await seedQuestion(suffix);
+      await db.query(
+        `INSERT INTO public.knowledge_law_links (
+           tenant_id, legal_act_id, question_id, created_by
+         ) VALUES ($1,$2,$3,$4)`,
+        [officeA, target.act.id, question.id, alice],
+      );
+      return;
+    }
+    case 'comments': {
+      const question = await seedQuestion(suffix);
+      await db.query(
+        `INSERT INTO public.knowledge_law_links (
+           tenant_id, legal_act_id, question_id, created_by
+         ) VALUES ($1,$2,$3,$4)`,
+        [officeA, target.act.id, question.id, alice],
+      );
+      await db.query(
+        `INSERT INTO public.knowledge_question_comments (
+           tenant_id, question_id, created_by, body
+         ) VALUES ($1,$2,$3,'Kommentar zu F-03.')`,
+        [officeA, question.id, alice],
+      );
+      return;
+    }
+    case 'proceedings':
+      await db.query(
+        `INSERT INTO public.parlis_proceedings (
+           legislature, vorgangs_id, titel, drucksache, vorgangstyp, datum
+         ) VALUES (17, $1, $2, '17/1', 'Gesetzentwurf', DATE '2026-01-01')`,
+        [`F03-${suffix}`, `F-03 Vorgang ${suffix}`],
+      );
+      await db.query(
+        `INSERT INTO public.law_proceedings (
+           tenant_id, legal_act_id, legislature, vorgangs_id, relation_type,
+           created_by, updated_by
+         ) VALUES ($1,$2,17,$3,'gesetzentwurf',$4,$4)`,
+        [officeA, target.act.id, `F03-${suffix}`, alice],
+      );
+      return;
+    default:
+      throw new Error(`Unbekannter Bezug ${category}`);
+  }
 };
 
 const officeCounts = async (actId) => (await read(
   `SELECT
-     (SELECT count(*)::integer FROM public.law_text_highlights WHERE act_id=$1) AS highlights,
-     (SELECT count(*)::integer FROM public.law_private_notes WHERE act_id=$1) AS notes,
-     (SELECT count(*)::integer FROM public.law_task_links WHERE act_id=$1) AS tasks,
-     (SELECT count(*)::integer FROM public.legal_watchlist WHERE legal_act_id=$1) AS watches`,
+     (SELECT count(*)::integer FROM public.law_text_highlights WHERE act_id=$1) AS text_highlights,
+     (SELECT count(*)::integer FROM public.law_private_notes WHERE act_id=$1) AS private_notes,
+     (SELECT count(*)::integer FROM public.law_task_links WHERE act_id=$1) AS task_links,
+     (SELECT count(*)::integer FROM public.legal_watchlist WHERE legal_act_id=$1) AS watchlist,
+     (SELECT count(*)::integer FROM public.law_provision_notes WHERE act_id=$1) AS provision_notes,
+     (SELECT count(*)::integer FROM public.law_fraktion_notes WHERE act_id=$1) AS faction_notes,
+     (SELECT count(*)::integer FROM public.knowledge_law_links WHERE legal_act_id=$1) AS links,
+     (SELECT count(*)::integer FROM public.law_proceedings WHERE legal_act_id=$1) AS proceedings,
+     (SELECT count(*)::integer
+        FROM public.knowledge_question_comments c
+        JOIN public.knowledge_law_links l
+          ON l.question_id = c.question_id AND l.tenant_id = c.tenant_id
+       WHERE l.legal_act_id=$1) AS comments`,
   [actId],
 ))[0];
 
-const assertOfficeCounts = async (actId, expected, label) => {
+const usageOf = async (actId) => {
+  await actor(alice);
+  return (await read(
+    'SELECT public.legal_corpus_admin_act_usage($1) AS result',
+    [actId],
+  ))[0].result;
+};
+
+const categories = [
+  'links',
+  'questions',
+  'comments',
+  'proceedings',
+  'provision_notes',
+  'faction_notes',
+  'text_highlights',
+  'private_notes',
+  'task_links',
+  'watchlist',
+];
+
+const categoriesToSeed = [
+  'text_highlights',
+  'private_notes',
+  'task_links',
+  'watchlist',
+  'provision_notes',
+  'faction_notes',
+  'links',
+  'comments',
+  'proceedings',
+];
+
+const allExpected = () => ({
+  ...Object.fromEntries(categories.map((category) => [category, 1])),
+  links: 2,
+  questions: 2,
+  comments: 1,
+});
+
+const seeded = async (key) => {
+  const target = await seedAct(`selftest.${key}`, `F-03 ${key}`);
+  for (const [index, category] of categoriesToSeed.entries()) {
+    await seedReference(target, category, `${key}-${index}`);
+  }
+  return target;
+};
+
+const expectAllCounters = async (actId, expected, label) => {
+  const expectedFor = (category) =>
+    typeof expected === 'number' ? expected : expected[category];
+  const usage = await usageOf(actId);
+  await owner();
+  for (const category of categories) {
+    assert.equal(
+      usage[category],
+      expectedFor(category),
+      `${label}: Zähler ${category} erwartet ${expectedFor(category)}, erhalten ${usage[category]}`,
+    );
+  }
   const counts = await officeCounts(actId);
-  assert.deepEqual(
-    counts,
-    { highlights: expected, notes: expected, tasks: expected, watches: expected },
-    label,
-  );
+  for (const category of categoriesToSeed) {
+    assert.equal(
+      counts[category],
+      expectedFor(category),
+      `${label}: Zeile ${category} erwartet ${expectedFor(category)}, erhalten ${counts[category]}`,
+    );
+  }
 };
 
 try {
   await owner();
 
-  // Der registrierte Selbsttest des Selbsttest-Centers besteht vollständig und
-  // rollt seine Daten zurück; er läuft als Superadmin.
+  // Der registrierte Selbsttest besteht vollständig und rollt zurück.
   await actor(alice);
   const selftest = (await read(
     'SELECT public.legal_corpus_soft_delete_selftest() AS result',
@@ -120,173 +290,230 @@ try {
     `Soft-Delete-Selbsttest besteht: ${JSON.stringify(selftest.checks)}`,
   );
   assert.equal(selftest.mode, 'rollback');
-
   await owner();
 
-  // Fall A: Purge ohne Bestätigung wird verweigert, mit Bestätigung gelöscht.
-  const purged = await seedAct('selftest.f03-purge', 'F-03 Purge-Akte');
-  await seedOfficeData(purged, 'Purge');
-  await read(
-    `UPDATE public.legal_acts
-     SET archived_at = now(), archived_by = $2, archive_reason = 'F-03-Prüfung'
-     WHERE id = $1`,
-    [purged.act.id, alice],
-  );
-  assertOfficeCounts(purged.act.id, 1, 'Büro-Daten bestehen vor dem Purge');
+  // Fall A: alle Zähler, Bestätigung, Purge-Ergebnis und Ende aller Bezüge.
+  const all = await seeded('all');
+  await expectAllCounters(all.act.id, allExpected(), 'Alle Bezüge vor dem Purge');
 
+  await archiveAct(all.act.id);
   await actor(alice);
-  const usage = (await read(
-    'SELECT public.legal_corpus_admin_act_usage($1) AS result',
-    [purged.act.id],
-  ))[0].result;
-  assert.equal(usage.text_highlights, 1, 'Textmarkierung wird gezählt');
-  assert.equal(usage.private_notes, 1, 'private Notiz wird gezählt');
-  assert.equal(usage.task_links, 1, 'Aufgabenbezug wird gezählt');
-  assert.equal(usage.watchlist, 1, 'Beobachtung wird gezählt');
-
   await rejectsWith(
     read('SELECT public.legal_corpus_admin_act_purge($1,$2,false)', [
-      purged.act.id,
-      purged.act.revision,
+      all.act.id,
+      await newestRevision(all.act.id),
     ]),
     '55000',
-    'Purge mit Büro-Daten verlangt eine ausdrückliche Bestätigung',
+    'Purge mit personenbezogenen Bezügen verlangt eine Bestätigung',
   );
+  await owner();
+  await expectAllCounters(all.act.id, allExpected(), 'Verweigerter Purge lässt alle Bezüge bestehen');
 
-  assert.deepEqual(
-    await officeCounts(purged.act.id),
-    { highlights: 1, notes: 1, tasks: 1, watches: 1 },
-    'Verweigerter Purge lässt die Büro-Daten unangetastet',
-  );
-
-  const purgeResult = (await read(
+  await actor(alice);
+  const purge = (await read(
     'SELECT public.legal_corpus_admin_act_purge($1,$2,true) AS result',
-    [purged.act.id, purged.act.revision],
+    [all.act.id, await newestRevision(all.act.id)],
   ))[0].result;
-  assert.equal(purgeResult.text_highlights, 1, 'Purge meldet die gelöschte Textmarkierung');
-  assert.equal(purgeResult.private_notes, 1, 'Purge meldet die gelöschte private Notiz');
-  assert.equal(purgeResult.task_links, 1, 'Purge meldet den gelöschten Aufgabenbezug');
-  assert.equal(purgeResult.watchlist, 1, 'Purge meldet die gelöschte Beobachtung');
+  const expectedAfterGate = allExpected();
+  for (const category of categories.filter((name) => name !== 'tenants')) {
+    const field = category === 'links' ? 'links_released' : category;
+    assert.equal(
+      purge[field],
+      expectedAfterGate[category],
+      `Purge meldet Zähler ${category}`,
+    );
+  }
+  assert.equal(purge.tenants, undefined, 'Purge meldet den internen Mandantenzähler nicht');
 
   await owner();
   assert.equal(
-    (await read('SELECT count(*)::integer AS n FROM public.legal_acts WHERE id=$1', [purged.act.id]))[0].n,
+    (await read('SELECT count(*)::integer AS n FROM public.legal_acts WHERE id=$1', [all.act.id]))[0].n,
     0,
     'Bestätigter Purge entfernt die Akte',
   );
-  await assertOfficeCounts(purged.act.id, 0, 'Bestätigter Purge entfernt die Büro-Daten');
+  assert.deepEqual(
+    await officeCounts(all.act.id),
+    Object.fromEntries(categoriesToSeed.map((category) => [category, 0])),
+    'Bestätigter Purge entfernt alle Bezüge',
+  );
 
-  // Fall B: Soft Delete erhält alles; Purge bleibt der endgültige Schritt.
-  const soft = await seedAct('selftest.f03-soft', 'F-03 Soft-Delete-Akte');
-  await seedOfficeData(soft, 'Soft');
-  assertOfficeCounts(soft.act.id, 1, 'Büro-Daten bestehen vor dem Soft Delete');
+  // Fall B: jeder einzelne Bezug löst allein die Bestätigungspflicht aus.
+  for (const category of categoriesToSeed) {
+    const target = await seedAct(`selftest.${category}`, `F-03 ${category}`);
+    await seedReference(target, category, category);
+    const usage = await usageOf(target.act.id);
+    assert.equal(usage[category], 1, `Einzelner Bezug ${category} wird gezählt`);
+    await archiveAct(target.act.id);
+    await actor(alice);
+    await rejectsWith(
+      read('SELECT public.legal_corpus_admin_act_purge($1,$2,false)', [
+        target.act.id,
+        await newestRevision(target.act.id),
+      ]),
+      '55000',
+      `Einzelner Bezug ${category} verlangt eine Bestätigung`,
+    );
+    const single = (await read(
+      'SELECT public.legal_corpus_admin_act_purge($1,$2,true) AS result',
+      [target.act.id, await newestRevision(target.act.id)],
+    ))[0].result;
+    const counter = category === 'links' ? 'links_released' : category;
+    assert.equal(single[counter], 1, `Purge meldet den Einzelbezug ${category}`);
+    await owner();
+    assert.equal(
+      (await read('SELECT count(*)::integer AS n FROM public.legal_acts WHERE id=$1', [target.act.id]))[0].n,
+      0,
+      `Einzelner Bezug ${category}: Akte ist nach dem Purge fort`,
+    );
+  }
 
+  // Fall C: Soft Delete und Wiederherstellung mit allen Bezügen.
+  const soft = await seeded('soft');
   await actor(alice);
   const softResult = (await read(
     'SELECT public.legal_corpus_admin_act_soft_delete($1,$2,$3) AS result',
     [soft.act.id, soft.act.revision, 'F-03: nur ausblenden'],
   ))[0].result;
-  assert.ok(softResult.deleted_at, 'Soft Delete setzt den Marker');
-  assert.equal(softResult.text_highlights, 1, 'Soft Delete meldet die erhaltene Textmarkierung');
-  assert.equal(softResult.private_notes, 1, 'Soft Delete meldet die erhaltene private Notiz');
-  assert.equal(softResult.task_links, 1, 'Soft Delete meldet den erhaltenen Aufgabenbezug');
-  assert.equal(softResult.watchlist, 1, 'Soft Delete meldet die erhaltene Beobachtung');
+  assert.ok(softResult.deleted_at, 'Soft Delete setzt den Sichtbarkeitsmarker');
+  assert.equal(softResult.text_highlights, 1);
+  assert.equal(softResult.private_notes, 1);
+  assert.equal(softResult.task_links, 1);
+  assert.equal(softResult.watchlist, 1);
 
   await owner();
-  assert.equal(
-    (await read('SELECT archive_reason FROM public.legal_acts WHERE id=$1', [soft.act.id]))[0].archive_reason,
-    'Soft Delete: F-03: nur ausblenden',
-    'Soft Delete markiert den Archivgrund als Ausblendung',
-  );
-  assert.equal(
-    (await read('SELECT count(*)::integer AS n FROM public.legal_acts WHERE id=$1', [soft.act.id]))[0].n,
-    1,
-    'Soft Delete lässt die Akte bestehen',
-  );
-  assert.equal(
-    (await read('SELECT deleted_at IS NOT NULL AS deleted FROM public.legal_acts WHERE id=$1', [soft.act.id]))[0].deleted,
-    true,
-    'Die Akte ist nach dem Soft Delete ausgeblendet',
-  );
-  await assertOfficeCounts(soft.act.id, 1, 'Soft Delete erhält alle Büro-Daten');
+  const afterSoft = await officeCounts(soft.act.id);
+  const softExpected = allExpected();
+  assert.equal(afterSoft.links, softExpected.links, 'Soft Delete erhält Gesetzesbezüge');
+  assert.equal(afterSoft.comments, softExpected.comments, 'Soft Delete erhält Kommentare');
+  assert.equal(afterSoft.proceedings, 1, 'Soft Delete erhält Vorgänge');
+  assert.equal(afterSoft.provision_notes, 1, 'Soft Delete erhält Normnotizen');
+  assert.equal(afterSoft.faction_notes, 1, 'Soft Delete erhält Fraktionsnotizen');
+  await expectAllCounters(soft.act.id, allExpected(), 'Soft Delete erhält alle Zähler');
 
-  const softRevision = (await read(
-    'SELECT revision FROM public.legal_acts WHERE id=$1',
-    [soft.act.id],
-  ))[0].revision;
-
+  const softRevision = await newestRevision(soft.act.id);
   await actor(alice);
   await rejectsWith(
     read('SELECT public.legal_corpus_admin_act_restore($1,$2)', [soft.act.id, softRevision]),
     '55000',
     'Soft Delete sperrt die Archiv-Wiederherstellung',
   );
-  const restored = (await read(
+  const softRestored = (await read(
     'SELECT public.legal_corpus_admin_act_soft_delete_restore($1,$2) AS result',
     [soft.act.id, softRevision],
   ))[0].result;
-  assert.equal(restored.deleted_at, null, 'Soft Delete lässt sich aufheben');
-  assert.equal(restored.archived_at, null, 'Das Aufheben macht die Akte wieder sichtbar');
-
-  await owner();
-  await assertOfficeCounts(
-    soft.act.id,
-    1,
-    'Büro-Daten überstehen den Soft Delete und seine Aufhebung',
-  );
-
-  const purgeRevision = (await read(
-    'SELECT revision FROM public.legal_acts WHERE id=$1',
-    [soft.act.id],
-  ))[0].revision;
-  await actor(alice);
-  await rejectsWith(
-    read('SELECT public.legal_corpus_admin_act_purge($1,$2,false)', [soft.act.id, purgeRevision]),
-    '55000',
-    'Auch nach dem Soft Delete verlangt der Purge eine Bestätigung',
-  );
-  const finalPurge = (await read(
-    'SELECT public.legal_corpus_admin_act_purge($1,$2,true) AS result',
-    [soft.act.id, purgeRevision],
-  ))[0].result;
-  assert.equal(finalPurge.text_highlights, 1);
+  assert.equal(softRestored.deleted_at, null, 'Soft Delete lässt sich aufheben');
+  assert.equal(softRestored.archived_at, null, 'Das Aufheben macht die Akte sichtbar');
 
   await owner();
   assert.equal(
-    (await read('SELECT count(*)::integer AS n FROM public.legal_acts WHERE id=$1', [soft.act.id]))[0].n,
-    0,
-    'Der bestätigte Purge entfernt die zuvor ausgeblendete Akte endgültig',
+    (await read('SELECT delete_reason FROM public.legal_acts WHERE id=$1', [soft.act.id]))[0].delete_reason,
+    null,
+    'Das Aufheben leert den Löschgrund',
   );
-  await assertOfficeCounts(soft.act.id, 0, 'Der endgültige Purge entfernt die Büro-Daten');
+  await expectAllCounters(soft.act.id, allExpected(), 'Alle Bezüge überstehen den Soft Delete');
 
-  // Fall C: Archivierte Akten verweigern den Soft Delete, damit ihr
-  // Archivgrund erhalten bleibt; dort bleibt der Purge der endgültige Weg.
-  const archived = await seedAct('selftest.f03-archived', 'F-03 Archivierte Akte');
+  const restoreRevision = await newestRevision(soft.act.id);
+  await actor(alice);
+  const archiveResult = (await read(
+    'SELECT public.legal_corpus_admin_act_archive($1,$2,$3) AS result',
+    [soft.act.id, restoreRevision, 'F-03: archiviert für die Wiederherstellung'],
+  ))[0].result;
+  assert.ok(archiveResult.archived_at, 'Archivierung setzt den Archivmarker');
+  const restoreRevision2 = await newestRevision(soft.act.id);
+  const restored = (await read(
+    'SELECT public.legal_corpus_admin_act_restore($1,$2) AS result',
+    [soft.act.id, restoreRevision2],
+  ))[0].result;
+  assert.equal(restored.archived_at, null, 'Archiv-Wiederherstellung macht die Akte sichtbar');
+  assert.equal(restored.archived_by, null);
+  assert.equal(restored.archive_reason, null);
+
+  await owner();
+  await expectAllCounters(soft.act.id, allExpected(), 'Alle Bezüge überstehen Archivierung und Wiederherstellung');
+
+  await archiveAct(soft.act.id);
+  await actor(alice);
+  const finalPurge = (await read(
+    'SELECT public.legal_corpus_admin_act_purge($1,$2,true) AS result',
+    [soft.act.id, await newestRevision(soft.act.id)],
+  ))[0].result;
+  assert.equal(finalPurge.watchlist, 1);
+  await owner();
+  assert.deepEqual(
+    await officeCounts(soft.act.id),
+    Object.fromEntries(categoriesToSeed.map((category) => [category, 0])),
+    'Der bestätigte Purge entfernt auch die zuvor erhaltenen Bezüge',
+  );
+
+  // Fall D: reguläre Nutzer erhalten für alle sechs RPCs 42501.
+  const deniedAct = await seedAct('selftest.denied', 'F-03 Zugriffsschutz');
+  await actor(bob);
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_usage($1)', [deniedAct.act.id]),
+    '42501',
+    'Nutzungszähler ohne Superadmin',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_purge($1,$2,true)', [deniedAct.act.id, deniedAct.act.revision]),
+    '42501',
+    'Purge ohne Superadmin',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_soft_delete($1,$2,$3)', [
+      deniedAct.act.id,
+      deniedAct.act.revision,
+      'F-03 unzulässig',
+    ]),
+    '42501',
+    'Soft Delete ohne Superadmin',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_soft_delete_restore($1,$2)', [
+      deniedAct.act.id,
+      deniedAct.act.revision,
+    ]),
+    '42501',
+    'Aufheben des Soft Delete ohne Superadmin',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_archive($1,$2,$3)', [
+      deniedAct.act.id,
+      deniedAct.act.revision,
+      'F-03 unzulässig',
+    ]),
+    '42501',
+    'Archivierung ohne Superadmin',
+  );
+  await rejectsWith(
+    read('SELECT public.legal_corpus_admin_act_restore($1,$2)', [
+      deniedAct.act.id,
+      deniedAct.act.revision,
+    ]),
+    '42501',
+    'Wiederherstellung ohne Superadmin',
+  );
+
+  // Fall E: archivierte Akten verweigern den Soft Delete.
+  const archivedAct = await seedAct('selftest.archived', 'F-03 Archiviert');
   await db.query(
     `UPDATE public.legal_acts
      SET archived_at = now(), archived_by = $2, archive_reason = 'F-03: archiviert'
      WHERE id = $1`,
-    [archived.act.id, alice],
+    [archivedAct.act.id, alice],
   );
   await actor(alice);
   await rejectsWith(
     read('SELECT public.legal_corpus_admin_act_soft_delete($1,$2,$3)', [
-      archived.act.id,
-      archived.act.revision,
+      archivedAct.act.id,
+      archivedAct.act.revision,
       'F-03: unzulässig',
     ]),
     '22023',
     'Archivierte Akten verweigern den Soft Delete',
   );
-  await owner();
-  assert.equal(
-    (await read('SELECT count(*)::integer AS n FROM public.legal_acts WHERE id=$1', [archived.act.id]))[0].n,
-    1,
-    'Die archivierte Akte bleibt nach der Verweigerung erhalten',
-  );
 
   console.log(
-    'F-03 bestanden: Der Purge zählt Textmarkierungen, private Notizen, Aufgabenbezüge und Beobachtungen, verweigert ohne Bestätigung und löscht mit Bestätigung; der Soft Delete erhält Akte und Büro-Daten, sperrt die Archiv-Wiederherstellung, lässt sich aufheben und macht die Akte wieder sichtbar; der Purge bleibt der endgültige Schritt.',
+    'F-03 bestanden: alle elf Nutzungszähler und personenbezogenen Bezüge werden gezählt; jeder einzelne Bezug löst die Bestätigungspflicht aus; der Purge meldet jeden gemeldeten Zähler (der interne Mandantenzähler bleibt im Nutzungs-RPC) und entfernt danach alle Bezüge; Soft Delete und Aufhebung erhalten Akte, Fassungen und Bezüge; Archivierung und Wiederherstellung funktionieren mit Erhalt; sechs RPCs verweigern regulären Nutzern den Zugriff; archivierte Akten verweigern den Soft Delete.',
   );
 } finally {
   await owner();

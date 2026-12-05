@@ -54,6 +54,10 @@ const LIMITS = {
   maxArchiveEntries: 200,
   maxArchiveEntryBytes: 10 * 1024 * 1024,
   maxArchiveTotalBytes: 50 * 1024 * 1024,
+  maxDocuments: 50,
+  /** Nur die oberste Archivebene; verschachtelte Archive werden abgewiesen. */
+  maxArchiveDepth: 0,
+  maxImportBytes: 50 * 1024 * 1024,
 } as const;
 
 export type PrepareLegalImportInput =
@@ -338,29 +342,62 @@ const prepareArtifact = async (
   source: SourceDescriptor,
   dependencies: LegalImportDependencies,
   extraHints: readonly ImportHint[],
+  depth = 0,
 ): Promise<{ preparation: LegalImportPreparation; archive: PrepareLegalImportResult | null }> => {
   const now = dependencies.now?.() ?? new Date().toISOString();
   const detected = detectFormat(artifact);
   if (detected[0]?.format === "zip") {
-    const expansion = await expandArchive(artifact, {
-      source,
-      now,
-      limits: LIMITS,
-      pdfText: dependencies.pdfText,
-      ocr: dependencies.ocr,
-      jsonTransform: dependencies.jsonTransform,
-    });
+    if (depth > LIMITS.maxArchiveDepth) {
+      return {
+        preparation: emptyPreparation(
+          source,
+          "zip",
+          [
+            ...extraHints,
+            {
+              code: "archive_nesting_blocked",
+              severity: "error",
+              message: "Verschachtelte Archive werden nicht verarbeitet.",
+            },
+          ],
+          "Verschachtelte Archive werden nicht verarbeitet.",
+        ),
+        archive: null,
+      };
+    }
+    const documentLimit = Math.min(
+      dependencies.maxArchiveDocuments ?? LIMITS.maxDocuments,
+      LIMITS.maxDocuments,
+    );
+    const expansion = await expandArchive(
+      artifact,
+      {
+        source,
+        now,
+        limits: { ...LIMITS, maxDocuments: documentLimit },
+        pdfText: dependencies.pdfText,
+        ocr: dependencies.ocr,
+        jsonTransform: dependencies.jsonTransform,
+      },
+      { depth },
+    );
     const preparations: LegalImportPreparation[] = [];
-    for (const entry of expansion.entries.slice(0, dependencies.maxArchiveDocuments ?? 20)) {
-      const prepared = await prepareArtifact(entry.artifact, source, dependencies, [
-        ...extraHints,
-        ...expansion.hints,
-        {
-          code: "archive_entry",
-          severity: "info",
-          message: `Archiv-Eintrag ${entry.name} wird getrennt validiert.`,
-        },
-      ]);
+    for (const entry of expansion.entries) {
+      const prepared = await prepareArtifact(
+        entry.artifact,
+        source,
+        dependencies,
+        [
+          ...extraHints,
+          ...expansion.hints,
+          {
+            code: "archive_entry",
+            severity: "info",
+            message: `Archiv-Eintrag ${entry.name} wird getrennt validiert.`,
+          },
+        ],
+        depth + 1,
+      );
       preparations.push(prepared.preparation);
     }
     if (preparations.length === 0) {

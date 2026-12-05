@@ -282,6 +282,12 @@ export type ExtractContext = {
     maxArchiveEntries: number;
     maxArchiveEntryBytes: number;
     maxArchiveTotalBytes: number;
+    /** Harte Obergrenze für Dokumente eines Imports. */
+    maxDocuments: number;
+    /** Erlaubte Archivtiefe; verschachtelte Archive werden nie geöffnet. */
+    maxArchiveDepth: number;
+    /** Harte Obergrenze für die Gesamtgröße eines Imports. */
+    maxImportBytes: number;
   };
   pdfText?: PdfTextProvider;
   ocr?: OcrProvider;

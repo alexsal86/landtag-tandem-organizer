@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import type {
+  LawTextHighlight,
   LegalAct,
   LegalActVersion,
   LegalActVersionDocument,
@@ -14,6 +15,7 @@ const state = vi.hoisted(() => ({
   docs: {} as Record<string, unknown>,
   provisionKnowledge: [] as unknown[],
   knowledgeCounts: [] as unknown[],
+  highlights: [] as unknown[],
   refetchCounts: vi.fn(),
   askProps: null as unknown,
   assignProps: null as unknown,
@@ -97,7 +99,7 @@ vi.mock("../hooks", () => ({
     remove: { mutateAsync: vi.fn(), isPending: false },
   }),
   useLawTextHighlights: () => ({
-    data: [],
+    data: state.highlights,
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -332,6 +334,7 @@ beforeEach(() => {
   state.docs = {};
   state.provisionKnowledge = [];
   state.knowledgeCounts = [];
+  state.highlights = [];
   state.refetchCounts.mockReset();
   state.askProps = null;
   state.assignProps = null;
@@ -366,7 +369,7 @@ it("renders title, fassung, validity, official reference and the complete select
   expect(
     screen.getByRole("link", { name: /Quelle öffnen/ }),
   ).toHaveAttribute("href", "https://example.test/version");
-  expect(screen.getByText("Verifiziert")).toBeInTheDocument();
+  expect(screen.getByText("Fachlich verifiziert")).toBeInTheDocument();
   expect(screen.getByText("Vollständig ausgewiesen")).toBeInTheDocument();
   expect(screen.queryByText("Vollständig")).not.toBeInTheDocument();
   expect(screen.getByText("Diese Vorschrift gilt für das ganze Land.")).toBeInTheDocument();
@@ -621,7 +624,9 @@ it("shows promulgated future versions and can open them explicitly", () => {
     promulgated_on: "2026-06-01",
   } as LegalActVersion;
   state.versions = versionsState({ data: [futureVersion, version] });
-  renderReader();
+  renderReader({
+    params: new URLSearchParams("norm=de-bw/test/paragraph-1"),
+  });
 
   expect(
     screen.getByText("Bereits verkündet, noch nicht in Kraft:"),
@@ -631,6 +636,7 @@ it("shows promulgated future versions and can open them explicitly", () => {
   );
   const params = state.onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
   expect(params.get("fassung")).toBe("version-future");
+  expect(params.get("norm")).toBe("de-bw/test/paragraph-1");
 });
 
 it("opens a two-version comparison from explicitly loaded documents", () => {
@@ -685,6 +691,51 @@ it("opens a two-version comparison from explicitly loaded documents", () => {
   expect(lockedDetails).toHaveAttribute("aria-expanded", "true");
 });
 
+it("opens the comparison directly from a notification deep link", async () => {
+  const oldVersion = {
+    ...version,
+    id: "22222222-2222-4222-8222-222222222222",
+    version_label: "Lesefassung 2025",
+    valid_from: "2025-01-01",
+    valid_to: "2026-01-01",
+  } as LegalActVersion;
+  const newVersion = {
+    ...version,
+    id: "11111111-1111-4111-8111-111111111111",
+    version_label: "Lesefassung 2026",
+    valid_from: "2026-01-01",
+    valid_to: null,
+  } as LegalActVersion;
+  state.versions = versionsState({ data: [newVersion, oldVersion] });
+  state.version = versionState({
+    data: document({
+      version: newVersion,
+      provisions: [
+        {
+          ...paragraph,
+          act_version_id: newVersion.id,
+          text_content: "Das Schulrecht gilt für alle allgemeinbildenden Schulen.",
+        },
+      ],
+    }),
+  });
+  state.docs = {
+    [newVersion.id]: state.version,
+    [oldVersion.id]: versionState({
+      data: document({ version: oldVersion }),
+    }),
+  };
+
+  renderReader({
+    params: new URLSearchParams(
+      `reiter=gesetzestext&fassung=${newVersion.id}&vergleich=${oldVersion.id}&norm=de-bw%2Ftest%2Fparagraph-1`,
+    ),
+  });
+
+  expect(await screen.findByText("Änderungsvergleich")).toBeInTheDocument();
+  expect(screen.getByText("allgemeinbildenden")).toBeInTheDocument();
+});
+
 it("offers a collapsible table of contents for mobile navigation", () => {
   renderReader();
 
@@ -697,6 +748,170 @@ it("offers a collapsible table of contents for mobile navigation", () => {
     screen.getByRole("button", { name: /Inhaltsverzeichnis ausblenden/ }),
   ).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByText("Teil 1")).toBeInTheDocument();
+});
+
+it("navigiert mit klebender Leiste, Tastatur und erhält die Normidentität in der URL", () => {
+  renderReader({
+    params: new URLSearchParams("norm=de-bw/test/paragraph-1"),
+  });
+
+  expect(screen.getByLabelText("Normnavigation")).toBeInTheDocument();
+  const previous = screen.getByRole("button", {
+    name: "Vorherige Norm",
+  });
+  const next = screen.getByRole("button", { name: "Nächste Norm" });
+  expect(previous).toBeDisabled();
+  expect(next).toBeEnabled();
+  expect(
+    screen.getByText(/Norm 1 von 2 · Alt\+←\/→/),
+  ).toBeInTheDocument();
+
+  fireEvent.keyDown(window, { key: "ArrowRight", altKey: true });
+  const keyed = state.onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
+  expect(keyed.get("norm")).toBe("de-bw/test/paragraph-2");
+  expect(keyed.get("fassung")).toBe("version-1");
+
+  fireEvent.click(next);
+  const clicked = state.onParamsChange.mock.calls.at(-1)?.[0] as URLSearchParams;
+  expect(clicked.get("norm")).toBe("de-bw/test/paragraph-2");
+  expect(clicked.get("fassung")).toBe("version-1");
+});
+
+it("startet und beendet den Lesemodus per Alt+L und ignoriert Eingabefelder", () => {
+  renderReader({
+    params: new URLSearchParams("norm=de-bw/test/paragraph-1"),
+  });
+
+  fireEvent.keyDown(window, { key: "l", altKey: true });
+  expect(
+    screen.queryByLabelText("Inhaltsverzeichnis und Suche"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Lesemodus beenden" }),
+  ).toBeInTheDocument();
+
+  fireEvent.keyDown(window, { key: "l", altKey: true });
+  expect(
+    screen.getByLabelText("Inhaltsverzeichnis und Suche"),
+  ).toBeInTheDocument();
+
+  fireEvent.keyDown(screen.getByLabelText("Im Gesetz suchen"), {
+    key: "ArrowRight",
+    altKey: true,
+  });
+  expect(state.onParamsChange).not.toHaveBeenCalled();
+});
+
+it("zeichnet gespeicherte persönliche Markierungen an der exakten wiederholten Textstelle und nur in ihrer Fassung", () => {
+  const repeated = {
+    ...paragraph,
+    id: "pv-3",
+    provision_id: "prov-3",
+    label: "§ 3",
+    heading: "Wiederholung",
+    canonical_key: "de-bw/test/paragraph-3",
+    text_content: "Schulrecht gilt. Schulrecht gilt.",
+    paragraphs: [],
+    sort_order: 2,
+  } as LegalProvisionVersion;
+  state.version = versionState({
+    data: document({ provisions: [repeated] }),
+  });
+  state.highlights = [
+    {
+      id: "eins",
+      quote: "Schulrecht",
+      context_before: "Schulrecht gilt. ",
+      context_after: " gilt.",
+      paragraph_label: null,
+      version_id: "version-1",
+      version_label: version.version_label,
+      version_valid_from: version.valid_from,
+      is_other_version: false,
+      quote_start: 17,
+      quote_end: 27,
+      created_at: "2026-02-01T10:00:00Z",
+    },
+    {
+      id: "andere-fassung",
+      quote: "Schulrecht",
+      context_before: "",
+      context_after: " gilt.",
+      paragraph_label: null,
+      version_id: "version-2",
+      version_label: "Andere Fassung",
+      version_valid_from: "2025-01-01",
+      is_other_version: true,
+      quote_start: 0,
+      quote_end: 10,
+      created_at: "2026-02-01T10:00:00Z",
+    },
+  ] as LawTextHighlight[];
+
+  const { container } = renderReader({
+    params: new URLSearchParams("norm=de-bw/test/paragraph-3"),
+  });
+
+  const marks = container.querySelectorAll("mark[data-highlight-id]");
+  expect(marks).toHaveLength(1);
+  expect(marks[0]).toHaveAttribute("data-highlight-id", "eins");
+  expect(marks[0]).toHaveTextContent("Schulrecht");
+  expect(marks[0]?.previousSibling?.textContent).toBe("Schulrecht gilt. ");
+  expect(marks[0]?.nextSibling?.textContent).toBe(" gilt.");
+});
+
+it("blendet im ablenkungsfreien Lesemodus die Seitenspalte aus und macht die Typografie einstellbar", () => {
+  renderReader();
+
+  expect(
+    screen.getByLabelText("Inhaltsverzeichnis und Suche"),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Ablenkungsfreier Lesemodus" }),
+  );
+  expect(
+    screen.queryByLabelText("Inhaltsverzeichnis und Suche"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /Inhaltsverzeichnis anzeigen/ }),
+  ).not.toBeInTheDocument();
+
+  const panel = screen.getByLabelText("Gesetzestext");
+  expect(panel).toHaveAttribute("data-reading", "true");
+  expect(panel?.style.getPropertyValue("--law-reading-font-size")).toBe(
+    "17px",
+  );
+  expect(panel?.style.getPropertyValue("--law-reading-width")).toBe("74ch");
+
+  fireEvent.change(screen.getByRole("slider", { name: /Schriftgröße/ }), {
+    target: { value: "21" },
+  });
+  expect(panel?.style.getPropertyValue("--law-reading-font-size")).toBe(
+    "21px",
+  );
+  fireEvent.change(screen.getByRole("slider", { name: /Schriftgröße/ }), {
+    target: { value: "99" },
+  });
+  expect(panel?.style.getPropertyValue("--law-reading-font-size")).toBe(
+    "24px",
+  );
+
+  fireEvent.change(screen.getByRole("slider", { name: /Zeilenabstand/ }), {
+    target: { value: "200" },
+  });
+  expect(panel?.style.getPropertyValue("--law-reading-line-height")).toBe(
+    "2",
+  );
+
+  fireEvent.change(screen.getByLabelText("Textbreite"), {
+    target: { value: "wide" },
+  });
+  expect(panel?.style.getPropertyValue("--law-reading-width")).toBe("88ch");
+
+  fireEvent.click(screen.getByRole("button", { name: "Lesemodus beenden" }));
+  expect(
+    screen.getByLabelText("Inhaltsverzeichnis und Suche"),
+  ).toBeInTheDocument();
 });
 
 it("klappt Gesetzesteile und Untergliederungen im Inhaltsverzeichnis ein", () => {
@@ -918,6 +1133,67 @@ it("belegt den Suchbegriff eines geöffneten Volltexttreffers vor", () => {
 
   expect(container.querySelector("#law-text-search")).toHaveValue("Schulrecht");
   expect(screen.getByText("1 Treffer im Wortlaut")).toBeInTheDocument();
+});
+
+it("vergibt bei wiederholten Absatzlabels eindeutige Anker und springt den exakten Deep-Link an", () => {
+  const scrollIntoView = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  const duplicate = {
+    ...paragraph,
+    paragraphs: [
+      { label: "(2)", text: "Erster synthetischer Absatz." },
+      { label: "(2)", text: "Zweiter synthetischer Absatz." },
+    ],
+  } as LegalProvisionVersion;
+  state.version = versionState({
+    data: document({ provisions: [root, duplicate] }),
+  });
+  window.location.hash = "#law-abs-2~2";
+
+  try {
+    renderReader({
+      params: new URLSearchParams("norm=de-bw%2Ftest%2Fparagraph-1"),
+    });
+
+    const targets = scrollIntoView.mock.contexts.map(
+      (node) => (node as HTMLElement).id,
+    );
+    expect(targets).toContain("law-abs-2~2");
+  } finally {
+    window.location.hash = "";
+    if (original) HTMLElement.prototype.scrollIntoView = original;
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
+});
+
+it("springt alte Absatz-Anker über den Kompatibilitätsalias an", () => {
+  const scrollIntoView = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
+  const legacy = {
+    ...paragraph,
+    paragraphs: [{ label: "§ 2", text: "Synthetischer Absatz mit altem Anker." }],
+  } as LegalProvisionVersion;
+  state.version = versionState({
+    data: document({ provisions: [root, legacy] }),
+  });
+  window.location.hash = "#law-abs-C2A7202";
+
+  try {
+    renderReader({
+      params: new URLSearchParams("norm=de-bw%2Ftest%2Fparagraph-1"),
+    });
+
+    const targets = scrollIntoView.mock.contexts.map(
+      (node) => (node as HTMLElement).id,
+    );
+    expect(targets).toContain("law-abs-~0000a7~0000202");
+  } finally {
+    window.location.hash = "";
+    if (original) HTMLElement.prototype.scrollIntoView = original;
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
 });
 
 it("springt den Absatz-Anker einer Fundstelle beim Laden an", () => {

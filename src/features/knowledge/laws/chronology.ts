@@ -1,4 +1,6 @@
+import type { Json } from "@/integrations/supabase/types";
 import { hasControlCharacters } from "./logic";
+import { LAW_LIST_PAGE_CAP } from "./limits";
 import {
   MAX_LAW_PROCEEDING_PROVISION_LENGTH,
   lawProceedingRelationLabel,
@@ -40,18 +42,22 @@ export interface LawChronologyItem {
   question_id: string | null;
   event_type: string | null;
   answer_short: string | null;
+  open?: boolean | null;
   law: LawChronologyLawRef;
 }
 
 export interface LawChronologyPage {
   items: LawChronologyItem[];
   total_count: number;
-  next_offset: number | null;
+  next_cursor: Json | null;
+  limit_cap: number;
 }
 
 export interface LawChronologyListResultRow {
   items: unknown;
   total_count: unknown;
+  next_cursor: unknown;
+  limit_cap: unknown;
 }
 
 export interface LawChronologyGroup {
@@ -67,7 +73,7 @@ export const LAW_CHRONOLOGY_TO_PARAM = "chronik_bis";
 export const LAW_CHRONOLOGY_PROVISION_PARAM = "chronik_norm";
 
 export const DEFAULT_LAW_CHRONOLOGY_PAGE_SIZE = 20;
-export const MAX_LAW_CHRONOLOGY_PAGE_SIZE = 50;
+export const MAX_LAW_CHRONOLOGY_PAGE_SIZE = LAW_LIST_PAGE_CAP;
 
 export const emptyLawChronologyFilters: LawChronologyFilters = {
   kind: "all",
@@ -159,6 +165,14 @@ export function lawChronologyKindLabel(
     default:
       return "Alle Informationsarten";
   }
+}
+
+export function lawChronologyKnowledgeStateLabel(
+  open?: boolean | null,
+): string {
+  if (open === true) return "Offene Wissensfrage – noch keine Antwort";
+  if (open === false) return "Beantwortetes Wissen";
+  return "Internes Wissen";
 }
 
 export function lawChronologyEventLabel(

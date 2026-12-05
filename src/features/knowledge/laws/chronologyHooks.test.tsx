@@ -54,12 +54,24 @@ const entry = {
   law: { id: "law-1", title: "Bauordnung", short_title: "BauO" },
 };
 
-it("fragt eine begrenzte, gefilterte Chronikseite ab und hängt weitere Seiten an", async () => {
+it("fragt eine begrenzte, gefilterte Chronikseite ab und hängt weitere Seiten über den Cursor an", async () => {
+  const cursor = {
+    at: "2026-07-01T09:00:00+00:00",
+    kind: "knowledge",
+    id: "link-1",
+  };
   state.rpc
     .mockImplementationOnce(() => ({
       abortSignal: () =>
         Promise.resolve({
-          data: [{ items: [entry], total_count: 3 }],
+          data: [
+            {
+              items: [entry],
+              total_count: 3,
+              next_cursor: cursor,
+              limit_cap: 50,
+            },
+          ],
           error: null,
         }),
     }))
@@ -70,6 +82,8 @@ it("fragt eine begrenzte, gefilterte Chronikseite ab und hängt weitere Seiten a
             {
               items: [{ ...entry, id: "link-2", kind: "proceeding" }],
               total_count: 3,
+              next_cursor: null,
+              limit_cap: 50,
             },
           ],
           error: null,
@@ -102,7 +116,7 @@ it("fragt eine begrenzte, gefilterte Chronikseite ab und hängt weitere Seiten a
     p_to: "2026-12-31",
     p_provision: "Art. 1",
     p_limit: 50,
-    p_offset: 0,
+    p_cursor: undefined,
   });
   expect(result.current.data?.pages[0].total_count).toBe(3);
   expect(result.current.hasNextPage).toBe(true);
@@ -115,8 +129,9 @@ it("fragt eine begrenzte, gefilterte Chronikseite ab und hängt weitere Seiten a
   );
   expect(state.rpc).toHaveBeenLastCalledWith(
     "law_chronology",
-    expect.objectContaining({ p_limit: 50, p_offset: 1 }),
+    expect.objectContaining({ p_limit: 50, p_cursor: cursor }),
   );
+  expect(result.current.pageSizeMax).toBe(50);
   expect(
     client.getQueryData(
       lawChronologyKey(

@@ -7,7 +7,9 @@ import {
   useKnowledgeLawMutations,
 } from "../laws/hooks";
 import {
+  knowledgeLawLinkActions,
   knowledgeLawLinkLabel,
+  knowledgeLawLinkRemoveArgs,
   lawDetailPath,
   MAX_QUESTION_LAW_LINKS,
 } from "../laws/logic";
@@ -35,16 +37,13 @@ export function KnowledgeLawLinksPanel({
   const addButton = useRef<HTMLButtonElement>(null);
   const actionButton = useRef<HTMLButtonElement | null>(null);
   const items = links.data ?? [];
-  // Zuordnungen gehören zu jeder aktiven Frage – auch zu einer offenen Frage
-  // ohne Antwort. Archivierte und zusammengeführte Fragen bleiben gesperrt.
-  const editable = Boolean(
-    canWrite && !question.archived_at && !question.merged_into,
-  );
-  // Anlegen und Bearbeiten bleiben aktiven Fragen vorbehalten; das Entfernen
-  // bleibt auch an archivierten Fragen möglich, damit veraltete Bezüge nicht
-  // dauerhaft bestehen. Zusammengeführte Fragen und übernommene Zuordnungen
-  // bleiben gesperrt.
-  const canRemove = Boolean(canWrite && !question.merged_into);
+  // Anlegen gehört zu jeder aktiven, nicht zusammengeführten Frage – auch zu
+  // einer offenen Frage ohne Antwort. Archivierte Fragen bleiben gesperrt.
+  const panelActions = knowledgeLawLinkActions({
+    canWrite,
+    isArchived: Boolean(question.archived_at),
+    isMerged: Boolean(question.merged_into),
+  });
 
   const openDialog = (
     next: LawLinkDialogState,
@@ -63,12 +62,12 @@ export function KnowledgeLawLinksPanel({
   const remove = async (link: KnowledgeLawLinkWithLaw) => {
     setError("");
     try {
+      // Das Entfernen arbeitet ausschließlich über die stabile Link-ID. Ein
+      // fehlender eingebetteter Rechtsakt oder eine fehlende Norm darf den
+      // berechtigten Löschweg nicht verhindern.
       await write.mutateAsync({
         name: "knowledge_law_link_remove",
-        args: {
-          p_link: link.id,
-          p_expected_revision: question.revision,
-        },
+        args: knowledgeLawLinkRemoveArgs(link.id, question.revision),
       });
     } catch (cause) {
       setError(
@@ -86,7 +85,7 @@ export function KnowledgeLawLinksPanel({
     >
       <div className={styles.answerHeading}>
         <h3 className="font-medium">Gesetzesbezüge</h3>
-        {editable && items.length < MAX_QUESTION_LAW_LINKS && (
+        {panelActions.canCreate && items.length < MAX_QUESTION_LAW_LINKS && (
           <Button
             ref={addButton}
             className={`${styles.button} ${styles.compactAction}`}
@@ -128,7 +127,17 @@ export function KnowledgeLawLinksPanel({
         <ul className={styles.lawLinks} aria-label="Bestehende Gesetzesbezüge">
           {items.map((link) => {
             const legalAct = link.legal_act;
-            const target = legalAct;
+            const actions = knowledgeLawLinkActions({
+              canWrite,
+              isArchived: Boolean(question.archived_at),
+              isMerged: Boolean(question.merged_into),
+              isSuperseded: Boolean(link.superseded_at),
+              legalActAvailable: Boolean(legalAct),
+            });
+            // Ohne eingebetteten Rechtsakt bleibt nur die stabile Link-ID;
+            // sie benennt den Bezug für das Entfernen und ist der einzige
+            // Identitätsanker des Löschwegs.
+            const label = legalAct?.title ?? "ohne verfügbares Gesetz";
             const provisionLabel = knowledgeLawLinkLabel({
               provisionReference: link.provision_reference,
               legalProvisionId: link.legal_provision_id,
@@ -147,19 +156,19 @@ export function KnowledgeLawLinksPanel({
                 />
                 <div className={styles.lawLinkMain}>
                   <div className={styles.lawLinkTitle}>
-                    {target ? (
+                    {legalAct ? (
                       <Link
                         className={styles.lawLinkLaw}
-                        to={lawDetailPath(target.id)}
+                        to={lawDetailPath(legalAct.id)}
                       >
-                        {target.title}
+                        {legalAct.title}
                       </Link>
                     ) : (
                       <span>Gesetz nicht verfügbar</span>
                     )}
-                    {target?.short_title && (
+                    {legalAct?.short_title && (
                       <span className={`${styles.badge} ${styles.lawLinkBadge}`}>
-                        {target.short_title}
+                        {legalAct.short_title}
                       </span>
                     )}
                     {legalAct && (
@@ -187,26 +196,24 @@ export function KnowledgeLawLinksPanel({
                       ? ` · Rechtsstand ${formatKnowledgeAsOfDate(link.legal_as_of)}`
                       : ""}
                   </p>
-                  {target && (
+                  {legalAct && (
                     <Link
                       className={styles.lawLinkFile}
-                      to={lawDetailPath(target.id)}
+                      to={lawDetailPath(legalAct.id)}
                     >
                       Zentrales Gesetz öffnen
                     </Link>
                   )}
                 </div>
-                {canRemove && !link.superseded_at && target && (
+                {actions.canRemove && (
                   <div className={styles.lawLinkActions}>
-                    {editable ? (
+                    {actions.canEdit ? (
                       <Button
                         className={`${styles.button} ${styles.compactAction}`}
                         variant="ghost"
                         size="sm"
                         disabled={write.isPending}
-                        aria-label={`Gesetzesbezug ${
-                          target.title
-                        } bearbeiten`}
+                        aria-label={`Gesetzesbezug ${label} bearbeiten`}
                         aria-haspopup="dialog"
                         title="Gesetzesbezug bearbeiten"
                         onClick={(event) =>
@@ -224,9 +231,7 @@ export function KnowledgeLawLinksPanel({
                       variant="ghost"
                       size="sm"
                       disabled={write.isPending}
-                      aria-label={`Gesetzesbezug ${
-                        target.title
-                      } entfernen`}
+                      aria-label={`Gesetzesbezug ${label} entfernen`}
                       title="Gesetzesbezug entfernen"
                       onClick={() => void remove(link)}
                     >
@@ -240,7 +245,7 @@ export function KnowledgeLawLinksPanel({
         </ul>
       )}
 
-      {editable && items.length >= MAX_QUESTION_LAW_LINKS && (
+      {panelActions.canCreate && items.length >= MAX_QUESTION_LAW_LINKS && (
         <p className="text-xs text-muted-foreground">
           Maximal {MAX_QUESTION_LAW_LINKS} Gesetzesbezüge je Wissenseintrag.
         </p>

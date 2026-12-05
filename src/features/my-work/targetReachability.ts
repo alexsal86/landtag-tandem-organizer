@@ -13,6 +13,8 @@ type Role = NonNullable<ResolvedUserRole>;
 
 const ALL_ROLES: readonly Role[] = ["abgeordneter", "bueroleitung", "mitarbeiter", "praktikant"];
 const TEAM_ROLES: readonly Role[] = ["abgeordneter", "bueroleitung"];
+/** Zeiterfassung ist eine Mitarbeiteransicht; Abgeordnete buchen keine eigene Arbeitszeit. */
+const EMPLOYEE_ROLES: readonly Role[] = ["bueroleitung", "mitarbeiter", "praktikant"];
 
 interface TargetRoute {
   /** Pfad oder Muster; Sektionen der App laufen über `/:section`. */
@@ -30,6 +32,7 @@ export const TARGET_ROUTES: readonly TargetRoute[] = [
   { path: /^\/eventplanning\/[^/]+$/, roles: ALL_ROLES },
   { path: /^\/(news|karten|daten|themen|wissen|chat|settings|profile-edit|notifications|selftest|selbsttest)$/, roles: ALL_ROLES },
   { path: /^\/redaktion$/, roles: ALL_ROLES },
+  { path: /^\/time$/, roles: EMPLOYEE_ROLES },
   {
     path: /^\/employee$/,
     roles: TEAM_ROLES,

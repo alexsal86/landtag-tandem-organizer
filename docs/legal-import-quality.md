@@ -100,15 +100,22 @@ keine Konten, Büros, Fragetexte oder Notizinhalte. Ergänzt wurden:
 `legal_norm_view_record(p_provision)` zählt nur Normen, die zu einer
 veröffentlichten Fassung gehören. Der Reader ruft die RPC beim gezielten Öffnen
 einer Norm auf (Deep-Link, Suche, Inhaltsverzeichnis), nicht bei jedem
-Scroll-Schritt. Fehler der Zählung beeinträchtigen das Lesen nicht.
+Scroll-Schritt. Fehler der Zählung beeinträchtigen das Lesen nicht. Gegen
+künstliche Aufblähung gelten ein **30-Sekunden-Fenster** und eine
+**Tagesobergrenze von 500 Aufrufen** je Norm. Eine abgelehnte Zählung ist kein
+Lesefehler: Die RPC antwortet mit `recorded: false`, `reason:
+rate_limited` oder `daily_limit` und lässt den vorhandenen Zähler unverändert.
+Die Grenze ist normbezogen und nicht personenbezogen; dadurch zählt sie bei
+vielen gleichzeitigen Lesern höchstens einmal und bleibt eine
+Aktivitätsuntergrenze.
 
 ## Prüfungen
 
 - `npx vitest run src/features/knowledge/legal-import src/features/knowledge/legal-admin`
 - `node scripts/test-legal-quality.mjs` (PGlite: Scan, Statuswechsel,
-  Revisionsschutz, Verlauf, Qualitätsdashboard, anonyme Normaufrufe,
-  Mindestgruppengrößen und zeitraumgenaue Suchzahlen inklusive Altbestand
-  außerhalb des Fensters)
+  Revisionsschutz, Verlauf, Qualitätsdashboard, anonyme Normaufrufe mit
+  Deduplizierung und Tagesgrenze, Mindestgruppengrößen und zeitraumgenaue
+  Suchzahlen inklusive Altbestand außerhalb des Fensters)
 - `npm run typecheck:selftest`, `npm run check:feature-catalog`,
   `npm run check:selftest-coverage`, `npm run check:supabase-rpc-types`
 
@@ -119,9 +126,15 @@ Scroll-Schritt. Fehler der Zählung beeinträchtigen das Lesen nicht.
 - Inhaltliche Abweichungen ohne gemeinsamen Datumsbezug werden nicht automatisch
   als Konflikt erkannt.
 - Normaufrufe werden beim gezielten Öffnen gezählt, nicht beim Scrollen; die
-  Statistik ist daher eine Untergrenze der Lesevorgänge.
-- Die Migrationen `20261204002700_legal_quality_workflow.sql` und
-  `20261204002800_legal_search_window_stats.sql` wurden im PGlite-Harness
+  Statistik ist daher eine Untergrenze der Lesevorgänge. Durch das 30-Sekunden-
+  Fenster fallen auch aufeinanderfolgende Öffnungen mehrerer Personen in dieselbe
+  Zählung; das ist kein personenbezogenes Reichweitenmaß.
+- Die Migrationen `20261204002700_legal_quality_workflow.sql`,
+  `20261204002800_legal_search_window_stats.sql` und
+  `20261204010400_law_norm_view_rate_limit.sql` wurden im PGlite-Harness
   ausgeführt; der Ausrollstatus steht im Abschlussbericht.
+- Historische Tageszähler oberhalb von 500 wurden durch die Migration einmalig
+  auf 500 begrenzt; eine exakte Rekonstruktion der alten Aufrufe ist nicht
+  möglich, weil bewusst keine Einzelereignisse gespeichert wurden.
 - Suchzahlen vor dem Ausrollen stammen aus der einmaligen Altbestandsübernahme
   und sind nur auf den letzten Nutzungstag datiert, nicht auf jeden Aufruf.

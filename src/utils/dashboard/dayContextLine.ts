@@ -1,14 +1,15 @@
 import { berlinDayKey, berlinDaysSince } from '@/utils/berlinDate';
 import type { AppointmentChangeAlertLike } from '@/features/appointments/change-alerts/changeModel';
 import type { SummaryAppointment } from './daySummary';
+import { isUrgent, type AppointmentRequest } from '@/features/appointment-requests/logic';
 
-type Decision = { title: string; response_deadline: string | null; hasResponded: boolean; isParticipant: boolean };
+type Decision = { title: string; response_deadline: string | null; hasResponded: boolean; isParticipant: boolean; priority?: number };
 const clock = (value: string) => new Intl.DateTimeFormat('de-DE', {
   timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit',
 }).format(new Date(value));
 const shortTitle = (title: string) => title.trim().slice(0, 48);
 
-export function dayContextLine(events: SummaryAppointment[], alerts: AppointmentChangeAlertLike[], decisions: Decision[], now: Date): string | null {
+export function dayContextLine(events: SummaryAppointment[], alerts: AppointmentChangeAlertLike[], decisions: Decision[], now: Date, requests: AppointmentRequest[] = [], nextJourFixe: string | null = null): string | null {
   const today = berlinDayKey(now);
   const timed = events.filter(event => !event.is_all_day && berlinDayKey(event.start_time) === today)
     .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time));
@@ -22,13 +23,28 @@ export function dayContextLine(events: SummaryAppointment[], alerts: Appointment
   }
   const overlap = timed.find((event, index) => index > 0 && Date.parse(event.start_time) < Date.parse(timed[index - 1].end_time));
   if (overlap) return `Heute überschneiden sich ${shortTitle(timed[timed.indexOf(overlap) - 1].title)} und ${shortTitle(overlap.title)}.`;
-  const due = decisions.filter(item => item.isParticipant && !item.hasResponded && item.response_deadline && item.response_deadline <= today)
-    .sort((a, b) => a.response_deadline!.localeCompare(b.response_deadline!))[0];
-  if (due) {
-    const days = berlinDaysSince(due.response_deadline!, now);
-    return days ? `${shortTitle(due.title)} ist seit ${days} ${days === 1 ? 'Tag' : 'Tagen'} überfällig.`
-      : `${shortTitle(due.title)} braucht heute deine Entscheidung.`;
+  const open = decisions.filter(item => item.isParticipant && !item.hasResponded);
+  const due = open.filter(item => item.response_deadline && item.response_deadline <= today)
+    .sort((a, b) => a.response_deadline!.localeCompare(b.response_deadline!));
+  const urgentDecisions = open.filter(item => (item.priority ?? 0) > 0);
+  const urgentRequests = requests.filter(request => isUrgent(request, nextJourFixe, now));
+  const urgentCount = urgentDecisions.length + urgentRequests.length;
+  const relevantCount = new Set([...due, ...urgentDecisions]).size + urgentRequests.length;
+  if (due.length && urgentCount) {
+    const overdueCount = due.filter(item => item.response_deadline! < today).length;
+    const deadlineLabel = overdueCount ? 'überfällige' : 'heute fällige';
+    if (relevantCount === 1) return `Eine eilige und ${deadlineLabel} Entscheidung steht an.`;
+    if (relevantCount === 2 && urgentCount === 1 && due.length === 1)
+      return `Zwei Entscheidungen stehen an: eine eilige und eine ${deadlineLabel}.`;
+    return `${relevantCount} Entscheidungen brauchen Aufmerksamkeit: ${urgentCount} eilig, ${due.length} ${overdueCount ? 'überfällig' : 'heute fällig'}.`;
   }
+  if (due.length) {
+    const days = berlinDaysSince(due[0].response_deadline!, now);
+    return days ? `${shortTitle(due[0].title)} ist seit ${days} ${days === 1 ? 'Tag' : 'Tagen'} überfällig.`
+      : `${shortTitle(due[0].title)} braucht heute deine Entscheidung.`;
+  }
+  if (urgentCount) return urgentCount === 1 ? 'Eine eilige Entscheidung steht an.'
+    : `${urgentCount} eilige Entscheidungen stehen an.`;
   const active = timed.filter(event => Date.parse(event.end_time) > now.getTime());
   const hours = timed.reduce((sum, event) => sum + Math.max(0, Date.parse(event.end_time) - Date.parse(event.start_time)), 0) / 3600_000;
   if (timed.length >= 4 || hours >= 5) return `Ein dichter Tag mit ${timed.length} Terminen und wenig Luft dazwischen.`;

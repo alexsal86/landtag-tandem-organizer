@@ -6,7 +6,9 @@ import {
   lawNoteHistoryEventLabel,
   lawNoteMentionIds,
   lawParagraphAnchorId,
+  lawParagraphAnchorIds,
   lawParagraphLabel,
+  lawParagraphLegacyAnchorId,
   lawPrivateNoteIsCarriable,
   lawQuoteCopyText,
   lawVersionBadgeLabel,
@@ -28,11 +30,75 @@ describe("law annotation helpers", () => {
     expect(validateLawHighlightInput({ quote: "Satz", paragraphLabel: "(2)" })).toBeNull();
   });
 
+  it("prüft Zeichenpositionen einer Markierung", () => {
+    expect(
+      validateLawHighlightInput({
+        quote: "Schulrecht",
+        quoteStart: 17,
+        quoteEnd: 27,
+      }),
+    ).toBeNull();
+    expect(
+      validateLawHighlightInput({ quote: "Schulrecht", quoteStart: 17 }),
+    ).toContain("Anfang und Ende");
+    expect(
+      validateLawHighlightInput({
+        quote: "Schulrecht",
+        quoteStart: 17,
+        quoteEnd: 17,
+      }),
+    ).toContain("ungültig");
+    expect(
+      validateLawHighlightInput({
+        quote: "Schulrecht",
+        quoteStart: -1,
+        quoteEnd: 4,
+      }),
+    ).toContain("ungültig");
+  });
+
+  it("prüft Zitat-, Kontext- und Kontrollzeichengrenzen wie der Server", () => {
+    expect(
+      validateLawHighlightInput({
+        quote: "Satz",
+        contextBefore: "v".repeat(400),
+        contextAfter: "n".repeat(400),
+      }),
+    ).toBeNull();
+    expect(
+      validateLawHighlightInput({ quote: "Satz", contextBefore: "v".repeat(401) }),
+    ).toMatch(/400/);
+    expect(
+      validateLawHighlightInput({ quote: "Satz", contextAfter: "n".repeat(401) }),
+    ).toMatch(/400/);
+    expect(validateLawHighlightInput({ quote: "Satz\nFortsetzung\tText" })).toBeNull();
+    expect(validateLawHighlightInput({ quote: "Satz\u000bText" })).toMatch(/Steuerzeichen/);
+    expect(validateLawHighlightInput({ quote: "Satz\u0085Text" })).toMatch(/Steuerzeichen/);
+    expect(validateLawHighlightInput({ quote: "Satz", contextBefore: "x\u007f" })).toMatch(
+      /Steuerzeichen/,
+    );
+    expect(validateLawHighlightInput({ quote: "Satz", paragraphLabel: "\u000b2" })).toMatch(
+      /Steuerzeichen/,
+    );
+    expect(validateLawHighlightInput({ quote: "😀".repeat(1000) })).toBeNull();
+    expect(validateLawHighlightInput({ quote: "😀".repeat(1001) })).toMatch(/1000/);
+  });
+
   it("formatiert Absatz- und Fassungsangaben", () => {
     expect(lawParagraphLabel("(2)")).toBe("Abs. 2");
     expect(lawParagraphLabel("Abs. 3")).toBe("Abs. 3");
     expect(lawParagraphLabel(null)).toBe("");
     expect(lawParagraphAnchorId("(2)")).toBe("law-abs-2");
+    expect(lawParagraphAnchorId("(2)", 1)).toBe("law-abs-2~2");
+    expect(lawParagraphAnchorId("2/3")).toBe("law-abs-2~00002f3");
+    expect(lawParagraphAnchorId("2F3")).toBe("law-abs-2F3");
+    expect(lawParagraphAnchorId("2/3")).not.toBe(lawParagraphAnchorId("2F3"));
+    expect(lawParagraphAnchorIds(["(2)", "(2)", "(3)"])).toEqual([
+      "law-abs-2",
+      "law-abs-2~2",
+      "law-abs-3",
+    ]);
+    expect(lawParagraphLegacyAnchorId("2/3")).toBe("law-abs-22F3");
     expect(lawParagraphAnchorId("")).toBeNull();
     expect(
       lawVersionBadgeLabel({

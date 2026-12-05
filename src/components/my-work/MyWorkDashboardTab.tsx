@@ -1,5 +1,7 @@
+import { isWithinFocusWindow, pickFocusAppointment } from "@/features/appointments/dashboardFocus";
 import { DeputyAppointmentFocus } from "./DeputyAppointmentFocus";
 import { TodayPrioritiesCard } from "./TodayPrioritiesCard";
+import { DashboardTimeQuickCard } from "./time/DashboardTimeQuickCard";
 import { DashboardSpecialDayHint } from "./DashboardSpecialDayHint";
 import { SignatureFolder } from "./SignatureFolder";
 import { AppointmentChangeBanner, AppointmentChangeSentList, useAlerts as useChangeAlerts } from "@/features/appointments/change-alerts/AppointmentChangeAlerts";
@@ -118,6 +120,13 @@ function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
   isDeputyView: boolean; dashboardData: ReturnType<typeof useDashboardAppointmentsData>; now: Date;
 }) {
   const { data: changeAlerts = [] } = useChangeAlerts();
+  const focusCandidate = isDeputyView ? pickFocusAppointment([
+    ...dashboardData.appointments,
+    ...dashboardData.tomorrowAppointments,
+    ...(dashboardData.nextTimedAppointments ?? []),
+  ].map(appointment => applyReportedStart(appointment, summarizeReportedChanges(changeAlerts, appointment.id).newStartTime)), now).appointment : undefined;
+  const focusAppointmentId = focusCandidate && isWithinFocusWindow(focusCandidate.start_time, now)
+    ? focusCandidate.id : undefined;
   const noAppointmentsToday = dashboardData.isShowingTomorrow || dashboardData.appointments.length === 0;
   const allDone = !noAppointmentsToday && !dashboardData.isLoading && !dashboardData.tenantLoading && !dashboardData.isError
     && dashboardData.hasTenant
@@ -152,7 +161,7 @@ function AppointmentsWidget({ isDeputyView, dashboardData, now }: {
             />
           : undefined}
       >
-        <DashboardAppointments data={dashboardData} now={now} />
+        <DashboardAppointments data={dashboardData} now={now} focusAppointmentId={focusAppointmentId} />
       </DashboardWidgetContainer>
     </>
   );
@@ -207,6 +216,7 @@ export function MyWorkDashboardTab() {
       {isDeputyView && <TodayBriefingPanel />}
       <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
+          {isEmployeeView && <DashboardTimeQuickCard />}
           {isEmployeeView && <TodayPrioritiesCard deadlines={deadlines} />}
           {!isDeputyView && <UrgentRequestsWidget />}
           <AppointmentsWidget isDeputyView={isDeputyView} dashboardData={dashboardData} now={now} />

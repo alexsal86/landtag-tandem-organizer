@@ -1,5 +1,10 @@
 # Roadmap Aufgaben
 
+# Notiz-Zugriffsfehler (05.12.2026)
+- [x] Fehlendes Ausführungsrecht für quick_note_owned live repariert; Eigentümerprüfung ohne erhöhte Rechte, Bürogrenzen und anonyme Sperre erhalten.
+- [x] Notizliste, Archiv/Papierkorb und Freigabepfade im Code geprüft; 27 isolierte Datenbankprüfungen bestanden, bestehende Notizinhalte unverändert.
+- [ ] Angemeldete Notizansicht live prüfen — externe Supabase-Testsitzung nicht verfügbar.
+
 # Ausstehende Migrationen einspielen (28.11.2026)
 - [x] 34 Dateien ab `20261128260000` gegen die Live-Objekte abgeglichen; Teilinstallation mit fehlender zentraler Zustelltabelle festgestellt.
 - [x] Vollständige Kette in Dateireihenfolge eingespielt: Zustell-Outbox, Vorgangs-Zeitleiste, Quick Notes und Selbsttestfunktionen.

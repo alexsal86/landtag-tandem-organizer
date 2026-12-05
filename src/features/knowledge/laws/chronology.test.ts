@@ -5,6 +5,7 @@ import {
   hasLawChronologyFilters,
   lawChronologyEventLabel,
   lawChronologyKindLabel,
+  lawChronologyKnowledgeStateLabel,
   lawChronologyQuestionPath,
   normalizeLawChronologyDate,
   normalizeLawChronologyKind,
@@ -93,6 +94,11 @@ describe("Chronikfilter", () => {
     expect(lawChronologyKindLabel("proceeding")).toBe("Öffentlicher Vorgang");
     expect(lawChronologyKindLabel("knowledge")).toBe("Internes Wissen");
     expect(lawChronologyKindLabel("event")).toBe("Wissensereignis");
+    expect(lawChronologyKnowledgeStateLabel(true)).toBe(
+      "Offene Wissensfrage – noch keine Antwort",
+    );
+    expect(lawChronologyKnowledgeStateLabel(false)).toBe("Beantwortetes Wissen");
+    expect(lawChronologyKnowledgeStateLabel(null)).toBe("Internes Wissen");
     expect(lawChronologyEventLabel("verified")).toContain("geprüft");
     expect(lawChronologyEventLabel("law_link_updated")).toContain("Gesetzesbezug");
     expect(lawChronologyEventLabel("unbekannt")).toBe("Wissensereignis");

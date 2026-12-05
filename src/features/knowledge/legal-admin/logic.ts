@@ -1,6 +1,13 @@
+import {
+  lawCompletenessLabel,
+  lawVerificationLabel,
+  lawVersionKindLabel,
+  lawVersionStatusLabel,
+} from "../lawLabels";
 import type { ExistingActSnapshot, ImportHint, LegalImportPreparation } from "../legal-import/adapters/types";
 import { sourceRegistry } from "../legal-import/adapters/sources/registry";
 import type {
+  AdminHyphenationIssue,
   AdminImportSummary,
   AdminProvision,
   AdminSourceRow,
@@ -8,12 +15,49 @@ import type {
   AdminVersion,
 } from "./types";
 
+export const HYPHENATION_ISSUE_LABELS: Record<AdminHyphenationIssue, string> = {
+  hyphenation_space: "Bindestrich mit Leerzeichen",
+  hyphenation_missing: "Fehlender Bindestrich zwischen klein und groß",
+  hyphenation_split_word: "Getrenntes Wort vor typischem Wortende",
+  hyphenation_dangling: "Offener Bindestrich am Normende",
+};
+
+export const HYPHENATION_ISSUES: AdminHyphenationIssue[] = [
+  "hyphenation_space",
+  "hyphenation_missing",
+  "hyphenation_split_word",
+  "hyphenation_dangling",
+];
+
+export const hyphenationIssueLabel = (issue: string): string =>
+  HYPHENATION_ISSUES.includes(issue as AdminHyphenationIssue)
+    ? HYPHENATION_ISSUE_LABELS[issue as AdminHyphenationIssue]
+    : issue;
+
+/**
+ * Eine Korrektur braucht eine Begründung (3–1000 Zeichen) und einen
+ * geänderten Wortlaut; sonst wird kein Schreibvorgang angeboten.
+ */
+export const hyphenationCorrectionProblem = (input: {
+  originalText: string;
+  text: string;
+  reason: string;
+}): string | null => {
+  if (input.text.trim().length === 0) return "Der Normtext darf nicht leer sein.";
+  if (input.text === input.originalText) return "Der Wortlaut ist unverändert.";
+  const reason = input.reason.trim();
+  if (reason.length < 3) return "Die Begründung muss mindestens 3 Zeichen lang sein.";
+  if (reason.length > 1000) return "Die Begründung darf höchstens 1000 Zeichen lang sein.";
+  return null;
+};
+
 export const LEGAL_ADMIN_TABS = [
   "overview",
   "acts",
   "import",
   "quality",
   "conflicts",
+  "hyphenation",
   "history",
   "usage",
   "sources",
@@ -127,59 +171,11 @@ export const jurisdictionLabel = (value: string | null | undefined): string =>
 export const actTypeLabel = (value: string | null | undefined): string =>
   (value && ACT_TYPE_LABELS[value]) || "Nicht klassifiziert";
 
-export const versionKindLabel = (value: string): string => {
-  switch (value) {
-    case "official_promulgation":
-      return "Amtliche Verkündung";
-    case "consolidated":
-      return "Konsolidierte Lesefassung";
-    case "parliamentary_draft":
-      return "Parlamentarischer Entwurf";
-    case "amendment":
-      return "Änderungsgesetz";
-    default:
-      return "Unbekannte Fassungsart";
-  }
-};
-
-export const versionStatusLabel = (value: string): string => {
-  switch (value) {
-    case "in_force":
-      return "In Kraft";
-    case "future":
-      return "Noch nicht in Kraft";
-    case "repealed":
-      return "Aufgehoben";
-    case "draft":
-      return "Entwurf";
-    default:
-      return "Status unbekannt";
-  }
-};
-
-export const completenessLabel = (value: string | null | undefined): string => {
-  switch (value) {
-    case "complete":
-      return "Vollständig";
-    case "partial":
-      return "Unvollständig";
-    default:
-      return "Vollständigkeit unbekannt";
-  }
-};
-
-export const verificationLabel = (value: string | null | undefined): string => {
-  switch (value) {
-    case "verified":
-      return "Fachlich verifiziert";
-    case "disputed":
-      return "Umstritten";
-    case "rejected":
-      return "Verworfen";
-    default:
-      return "Ungeprüft";
-  }
-};
+/** Anzeige aus dem gemeinsamen Fachmodul; die Namen der Verwaltung bleiben. */
+export const versionKindLabel = lawVersionKindLabel;
+export const versionStatusLabel = lawVersionStatusLabel;
+export const completenessLabel = lawCompletenessLabel;
+export const verificationLabel = lawVerificationLabel;
 
 export const importStatusLabel = (value: string): string => {
   switch (value) {

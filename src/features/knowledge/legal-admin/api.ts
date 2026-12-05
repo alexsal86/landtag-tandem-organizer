@@ -9,6 +9,11 @@ import type {
 import type { LegalImportRpc } from "../legal-import/pipeline";
 import { identitySnapshotFromRpc } from "./logic";
 import type {
+  AdminHyphenationFinding,
+  AdminHyphenationHistoryRow,
+  AdminHyphenationIssue,
+  AdminHyphenationProvision,
+  AdminHyphenationResult,
   AdminActArchiveResult,
   AdminActDetail,
   AdminActPurgeResult,
@@ -351,3 +356,51 @@ export const publishAdminVersion = (versionId: string): Promise<unknown> =>
 
 export const provisionText = (provision: AdminProvision): string =>
   provision.text_content?.trim() ? provision.text_content : "";
+
+/** Sucht im Bestand nach sichtbaren Trennfehlern; ändert nichts. */
+export const scanAdminHyphenation = (input: {
+  reason: AdminHyphenationIssue | null;
+  limit: number;
+  offset: number;
+  includeUnpublished: boolean;
+}): Promise<AdminHyphenationFinding[]> =>
+  call<AdminHyphenationFinding[]>("legal_corpus_hyphenation_scan", {
+    p_limit: input.limit,
+    p_offset: input.offset,
+    p_include_unpublished: input.includeUnpublished,
+    p_reason: input.reason,
+  });
+
+export const getAdminHyphenationProvision = (
+  provisionVersionId: string,
+): Promise<AdminHyphenationProvision | null> =>
+  call<AdminHyphenationProvision | null>("legal_corpus_hyphenation_provision", {
+    p_provision_version: provisionVersionId,
+  });
+
+/**
+ * Berichtigt den Wortlaut genau einer Normfassung. Unveröffentlichte Fassungen
+ * werden in place geändert, veröffentlichte nur als neue Korrekturfassung;
+ * Normidentität und Fassungsbezug bleiben erhalten.
+ */
+export const correctAdminHyphenation = (input: {
+  provisionVersionId: string;
+  revision: number;
+  text: string;
+  reason: string;
+}): Promise<AdminHyphenationResult> =>
+  call<AdminHyphenationResult>("legal_corpus_hyphenation_correct", {
+    p_provision_version: input.provisionVersionId,
+    p_revision: input.revision,
+    p_text: input.text,
+    p_reason: input.reason,
+  });
+
+export const getAdminHyphenationHistory = (
+  limit: number,
+  offset: number,
+): Promise<AdminHyphenationHistoryRow[]> =>
+  call<AdminHyphenationHistoryRow[]>("legal_corpus_hyphenation_history", {
+    p_limit: limit,
+    p_offset: offset,
+  });

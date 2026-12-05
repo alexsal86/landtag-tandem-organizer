@@ -5,7 +5,7 @@
   "sources": {
     "types": "src/integrations/supabase/types.ts",
     "migrationsDirectory": "supabase/legacy/migrations",
-    "migrationCount": 1283,
+    "migrationCount": 1298,
     "tsModules": [
       "src/components/letters/types.ts"
     ]
@@ -3178,30 +3178,30 @@
         {
           "value": "erledigt",
           "sources": [
-            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ]
         },
         {
           "value": "laufend",
           "sources": [
-            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ]
         },
         {
           "value": "offen",
           "sources": [
-            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
-            "default:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
+            "default:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ]
         },
         {
           "value": "verworfen",
           "sources": [
-            "check:supabase/migrations/20261204009800_fraktion_beschlussregister.sql",
-            "param:supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "check:supabase/migrations/20261204009801_fraktion_beschlussregister.sql",
+            "param:supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ]
         }
       ],
@@ -3215,7 +3215,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3225,7 +3225,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3235,7 +3235,7 @@
           "kind": "initial",
           "param": null,
           "sources": [
-            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3245,7 +3245,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ],
           "guards": []
         },
@@ -3255,7 +3255,7 @@
           "kind": "parametric",
           "param": "v_status",
           "sources": [
-            "supabase/migrations/20261204009800_fraktion_beschlussregister.sql"
+            "supabase/migrations/20261204009801_fraktion_beschlussregister.sql"
           ],
           "guards": []
         }
@@ -4333,6 +4333,7 @@
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
             "insert:supabase/migrations/20261203920000_unified_legal_base.sql",
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql",
             "param:supabase/migrations/20261202910000_legal_editing.sql"
           ]
         },
@@ -4399,7 +4400,8 @@
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
             "supabase/migrations/20261202970000_legal_act_purge.sql",
-            "supabase/migrations/20261203920000_unified_legal_base.sql"
+            "supabase/migrations/20261203920000_unified_legal_base.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4504,7 +4506,9 @@
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql",
             "write:supabase/migrations/20261202910000_legal_editing.sql",
+            "write:supabase/migrations/20261204009800_legal_hyphenation_review.sql",
             "param:supabase/migrations/20261202880000_legal_admin.sql"
           ]
         },
@@ -4552,7 +4556,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4572,7 +4577,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261204009800_legal_hyphenation_review.sql"
           ],
           "guards": []
         },
@@ -4903,7 +4909,8 @@
             "insert:supabase/migrations/20261202940000_legal_act_delete.sql",
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
-            "insert:supabase/migrations/20261202970000_legal_act_purge.sql"
+            "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ]
         },
         {
@@ -4941,7 +4948,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -4990,7 +4998,9 @@
             "insert:supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "insert:supabase/migrations/20261202960000_legal_act_archive.sql",
             "insert:supabase/migrations/20261202970000_legal_act_purge.sql",
-            "write:supabase/migrations/20261202910000_legal_editing.sql"
+            "insert:supabase/migrations/20261204009900_legal_hyphenation_selftest.sql",
+            "write:supabase/migrations/20261202910000_legal_editing.sql",
+            "write:supabase/migrations/20261204009800_legal_hyphenation_review.sql"
           ]
         },
         {
@@ -5016,7 +5026,8 @@
             "supabase/migrations/20261202940000_legal_act_delete.sql",
             "supabase/migrations/20261202950000_legal_act_unpublish.sql",
             "supabase/migrations/20261202960000_legal_act_archive.sql",
-            "supabase/migrations/20261202970000_legal_act_purge.sql"
+            "supabase/migrations/20261202970000_legal_act_purge.sql",
+            "supabase/migrations/20261204009900_legal_hyphenation_selftest.sql"
           ],
           "guards": []
         },
@@ -5026,7 +5037,8 @@
           "kind": "write",
           "param": null,
           "sources": [
-            "supabase/migrations/20261202910000_legal_editing.sql"
+            "supabase/migrations/20261202910000_legal_editing.sql",
+            "supabase/migrations/20261204009800_legal_hyphenation_review.sql"
           ],
           "guards": []
         },

@@ -73,32 +73,30 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
   };
 
   return (
-    <div className="@container grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
-      <div className="min-w-0 space-y-3">
-        <div className="space-y-1">
-          <p className="text-body-lg font-normal capitalize text-muted-foreground">{dayDate}</p>
-          {greeting && (
-            <h1 className="text-5xl leading-display font-normal tracking-tight">
-              {formatDashboardGreeting(greeting, userName.trim().split(/\s+/)[0] || 'Nutzer')}
-            </h1>
-          )}
-        </div>
+    <div className="@container grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
+      <p className="min-w-0 text-body-lg font-normal capitalize text-muted-foreground lg:col-start-1 lg:row-start-1">{dayDate}</p>
+      <div className="min-w-0 space-y-2 lg:col-start-1 lg:row-start-2">
+        {greeting && (
+          <h1 className="text-5xl leading-display font-normal tracking-tight">
+            {formatDashboardGreeting(greeting, userName.trim().split(/\s+/)[0] || 'Nutzer')}
+          </h1>
+        )}
         <div className="wrap-anywhere lg:max-w-[50cqw]">
           <DashboardDaySummary />
         </div>
       </div>
-      <div className="w-full min-w-0 max-w-xs space-y-4 lg:justify-self-end">
+      <div className="w-full min-w-0 max-w-xs space-y-2 lg:col-start-2 lg:row-start-2 lg:justify-self-end">
       {weatherItems.length > 0 && (
-        <div className="flex items-center justify-start gap-3 overflow-x-auto whitespace-nowrap">
+        <div className="flex items-center justify-start gap-2 overflow-x-auto whitespace-nowrap">
         {weatherItems.map((item) => (
-          <div key={item.city} className="flex shrink-0 items-center gap-1.5 text-body">
+          <div key={item.city} className="flex shrink-0 items-center gap-2 text-body">
             {(() => {
               const Icon = getWeatherLucideIcon(item.icon);
-              return <Icon className={`h-5 w-5 shrink-0 ${Icon === Sun ? "text-[rgb(188,152,84)]" : "text-muted-foreground"}`} />;
+              return <Icon className={`h-4 w-4 shrink-0 ${Icon === Sun ? "text-[rgb(188,152,84)]" : "text-muted-foreground"}`} />;
             })()}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <p className="text-body text-muted-foreground">{item.city}</p>
-              <p className="text-body font-medium">{Math.round(item.temp)}°C</p>
+              <p className="text-body text-medium">{Math.round(item.temp)}°C</p>
             </div>
           </div>
         ))}

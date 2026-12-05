@@ -1,17 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+  LAW_KNOWLEDGE_ASSIGN_CAP,
+  LAW_LIST_PAGE_CAP,
+  LAW_QUESTION_LINK_CAP,
+} from "./limits";
+import {
   clampLawPageSize,
   isKnowledgeCalendarDate,
+  knowledgeLawLinkActions,
   knowledgeLawLinkLabel,
   knowledgeLawLinkPayload,
+  knowledgeLawLinkRemoveArgs,
   lawKnowledgeAssignPayload,
   lawDetailPath,
   lawJurisdictionLabel,
   lawProvisionLabel,
   MAX_LAW_ASSIGNMENTS,
   MAX_LAW_PAGE_SIZE,
+  MAX_QUESTION_LAW_LINKS,
   MAX_LAW_SEARCH_LENGTH,
-  nextLawOffset,
   normalizeLawKnowledgeStatus,
   normalizeLawProvisionMode,
   normalizeLawQuestionIds,
@@ -40,12 +47,10 @@ describe("law data layer rules", () => {
     expect(clampLawPageSize(Number.NaN)).toBe(20);
   });
 
-  it("only exposes a next offset while visible rows remain", () => {
-    expect(nextLawOffset(0, 20, 21)).toBe(20);
-    expect(nextLawOffset(20, 1, 21)).toBeNull();
-    expect(nextLawOffset(0, 20, 20)).toBeNull();
-    expect(nextLawOffset(0, 0, 0)).toBeNull();
-    expect(nextLawOffset(-5, 2, 10)).toBe(2);
+  it("keeps the page-size cap and the disclosed limits in sync", () => {
+    expect(MAX_LAW_PAGE_SIZE).toBe(LAW_LIST_PAGE_CAP);
+    expect(MAX_QUESTION_LAW_LINKS).toBe(LAW_QUESTION_LINK_CAP);
+    expect(MAX_LAW_ASSIGNMENTS).toBe(LAW_KNOWLEDGE_ASSIGN_CAP);
   });
 
   it("labels all stored jurisdictions, including legacy communal values", () => {
@@ -244,5 +249,47 @@ describe("structured provision references", () => {
         legalProvisionId: null,
       }),
     ).toBe("Allgemeiner Gesetzesbezug ohne Paragraph");
+  });
+});
+
+describe("law link actions", () => {
+  it("entfernt über die stabile Link-ID, auch ohne eingebetteten Rechtsakt", () => {
+    expect(knowledgeLawLinkRemoveArgs(" link-1 ", 7)).toEqual({
+      p_link: "link-1",
+      p_expected_revision: 7,
+    });
+  });
+
+  it("trennt Anlegen, Bearbeiten und Entfernen nach Frage und Rechtsakt", () => {
+    expect(
+      knowledgeLawLinkActions({ canWrite: true, legalActAvailable: true }),
+    ).toEqual({ canCreate: true, canEdit: true, canRemove: true });
+    expect(
+      knowledgeLawLinkActions({ canWrite: true, legalActAvailable: false }),
+    ).toEqual({ canCreate: true, canEdit: false, canRemove: true });
+    expect(
+      knowledgeLawLinkActions({
+        canWrite: true,
+        isArchived: true,
+        legalActAvailable: true,
+      }),
+    ).toEqual({ canCreate: false, canEdit: false, canRemove: true });
+    expect(
+      knowledgeLawLinkActions({
+        canWrite: true,
+        isSuperseded: true,
+        legalActAvailable: true,
+      }),
+    ).toEqual({ canCreate: true, canEdit: true, canRemove: false });
+    expect(
+      knowledgeLawLinkActions({
+        canWrite: true,
+        isMerged: true,
+        legalActAvailable: true,
+      }),
+    ).toEqual({ canCreate: false, canEdit: false, canRemove: false });
+    expect(
+      knowledgeLawLinkActions({ canWrite: false, legalActAvailable: true }),
+    ).toEqual({ canCreate: false, canEdit: false, canRemove: false });
   });
 });

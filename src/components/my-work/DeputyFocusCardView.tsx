@@ -84,8 +84,8 @@ export function DeputyFocusCardView({
     </Link>
     {after.departure && <p className="text-xs text-muted-foreground">Losfahren {clockWithDay(after.departure.toISOString(), now)}</p>}
   </div>;
-  const conflictNote = conflict && <p role="status" className="flex items-start gap-2 rounded-lg border-l-2 border-[#965806] bg-[#965806]/10 px-2.5 py-1.5 text-xs">
-    <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[#965806] dark:text-amber-300" />
+  const conflictNote = conflict && <p role="status" className="flex items-start gap-2 rounded-lg border-l-2 border-palette-amber/60 bg-palette-amber/10 px-2.5 py-1.5 text-xs">
+    <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-palette-amber" />
     <span className="min-w-0 break-words">
       <span className="font-medium">Anschlusstermin:</span>{" "}
       {conflict.kind === "overlap"
@@ -114,7 +114,7 @@ export function DeputyFocusCardView({
           {!running && (overdueMinutes !== null
             ? <span className={cn(badge, "bg-[#f8e5c8] text-[#7a4705]")}>seit {overdueMinutes} Min.</span>
             : countdown && <span className={cn(badge, imminent && green)}>{imminent ? "Jetzt" : countdown}</span>)}
-          {conflict && <span className={cn(badge, "inline-flex items-center gap-1 bg-[#f8e5c8] text-[#7a4705]")}
+          {conflict && <span className={cn(badge, "inline-flex items-center gap-1 bg-palette-amber/10 text-palette-amber")}
             title={conflict.kind === "overlap"
               ? `Überschneidet sich um ${conflict.minutes} Min. mit dem Anschlusstermin`
               : `Abfahrt zum Anschlusstermin liegt ${conflict.minutes} Min. vor dem Ende`}>

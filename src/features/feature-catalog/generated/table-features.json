@@ -2858,6 +2858,11 @@
   ],
   "knowledge_law_links": [
     {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
       "area": "wissen"
@@ -3005,6 +3010,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
       "area": "wissen"
@@ -3075,6 +3085,11 @@
     }
   ],
   "law_fraktion_notes": [
+    {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-faction-notes",
       "name": "Fraktionsweiter Fachvermerk an Normen",
@@ -3208,6 +3223,11 @@
   ],
   "legal_act_versions": [
     {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
       "area": "wissen"
@@ -3269,6 +3289,11 @@
     }
   ],
   "legal_acts": [
+    {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
+      "area": "wissen"
+    },
     {
       "id": "knowledge.law-chronicle",
       "name": "Chronik der Gesetzesakte",
@@ -3355,6 +3380,13 @@
       "area": "vorgaenge"
     }
   ],
+  "legal_hyphenation_reports": [
+    {
+      "id": "knowledge.legal-admin",
+      "name": "Verwaltung des zentralen Rechtsdatenbestands und Import von Gesetzesfassungen",
+      "area": "wissen"
+    }
+  ],
   "legal_import_conflict_events": [
     {
       "id": "knowledge.legal-quality",
@@ -3412,6 +3444,11 @@
       "area": "wissen"
     },
     {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
+      "area": "wissen"
+    },
+    {
       "id": "knowledge.law-fulltext-search",
       "name": "Serverseitige Volltextsuche im Gesetzeswortlaut",
       "area": "wissen"
@@ -3456,6 +3493,11 @@
     {
       "id": "knowledge.law-annotations",
       "name": "Textmarker, private Notizen, Erwähnungen und Aufgabenbezüge am Gesetzestext",
+      "area": "wissen"
+    },
+    {
+      "id": "knowledge.law-change-impacts",
+      "name": "Auswirkungen von Normänderungen auf Wissen und Fraktionsvermerke",
       "area": "wissen"
     },
     {

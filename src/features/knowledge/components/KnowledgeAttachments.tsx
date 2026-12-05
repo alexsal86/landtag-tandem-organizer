@@ -6,11 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ATTACHMENT_TYPES, validateAttachment } from "../logic";
 import {
-  knowledgeKey,
   useKnowledgeAttachments,
   useKnowledgeScope,
   useKnowledgeWrite,
 } from "../hooks/useKnowledgeQuestions";
+import { invalidateKnowledgeRoots } from "../queryRoots";
 import type { KnowledgeAttachment, KnowledgeQuestion } from "../types";
 
 export function KnowledgeAttachments({
@@ -135,6 +135,10 @@ export function KnowledgeAttachments({
                   setError(invalid);
                   return;
                 }
+                if (!scope.userId || !scope.tenantId) {
+                  setError("Bitte anmelden und ein Büro wählen.");
+                  return;
+                }
                 setBusy(true);
                 setError("");
                 let reservation: KnowledgeAttachment | null = null;
@@ -190,9 +194,11 @@ export function KnowledgeAttachments({
                   );
                 } finally {
                   setBusy(false);
-                  await client.invalidateQueries({
-                    queryKey: knowledgeKey(scope.userId, scope.tenantId),
-                  });
+                  invalidateKnowledgeRoots(
+                    client,
+                    scope.userId,
+                    scope.tenantId,
+                  );
                 }
               }}
             />

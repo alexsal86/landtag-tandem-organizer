@@ -9,6 +9,7 @@ import {
   defaultLawTextProvision,
   defaultLawTextVersion,
   findLawTextProvision,
+  isLawTextVersionAvailable,
   isLawTextVersionCurrent,
   lawTextParagraphAnchor,
   lawTextPath,
@@ -24,8 +25,10 @@ import {
   normalizeLawTextDate,
   parseLegalActVersionDocument,
   promulgatedFutureVersions,
+  readLawTextComparisonVersionId,
   readLawTextCutoffDate,
   parseLegalProvisionParagraphs,
+  withLawTextComparison,
   readLawTextUrl,
   searchLawTextProvisions,
   withLawTextCutoffDate,
@@ -81,6 +84,34 @@ const provision = (
   }) as unknown as LegalProvisionVersion;
 
 describe("law text reader rules", () => {
+
+  it("reads and writes a direct comparison link", () => {
+    const params = new URLSearchParams(
+      "reiter=gesetzestext&fassung=11111111-1111-4111-8111-111111111111&vergleich=22222222-2222-4222-8222-222222222222&norm=de-bw%2Ftest%2Fparagraph-1",
+    );
+    expect(readLawTextComparisonVersionId(params)).toBe(
+      "22222222-2222-4222-8222-222222222222",
+    );
+    expect(
+      withLawTextComparison(params, "33333333-3333-4333-8333-333333333333").get(
+        "vergleich",
+      ),
+    ).toBe("33333333-3333-4333-8333-333333333333");
+    expect(withLawTextComparison(params, null).has("vergleich")).toBe(false);
+    expect(
+      lawTextPath(
+        "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        {
+          versionId: "11111111-1111-4111-8111-111111111111",
+          normKey: "de-bw/test/paragraph-1",
+        },
+        { comparisonVersionId: "22222222-2222-4222-8222-222222222222" },
+      ),
+    ).toBe(
+      "/wissen/gesetze/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?reiter=gesetzestext&fassung=11111111-1111-4111-8111-111111111111&norm=de-bw%2Ftest%2Fparagraph-1&vergleich=22222222-2222-4222-8222-222222222222",
+    );
+  });
+
   it("reads and writes shareable law, version and norm links", () => {
     const params = new URLSearchParams(
       "reiter=gesetzestext&fassung=11111111-1111-4111-8111-111111111111&norm=de-bw%2Ftest%2Fparagraph-1&wahlperiode=18",
@@ -134,6 +165,11 @@ describe("law text reader rules", () => {
 
     expect(lawTextParagraphAnchor("#law-abs-2")).toBe("law-abs-2");
     expect(lawTextParagraphAnchor("law-abs-2a")).toBe("law-abs-2a");
+    expect(lawTextParagraphAnchor("#law-abs-2~2")).toBe("law-abs-2~2");
+    expect(lawTextParagraphAnchor("#law-abs-~0000a7~0000202")).toBe(
+      "law-abs-~0000a7~0000202",
+    );
+    expect(lawTextParagraphAnchor("#law-abs-C2A7202")).toBe("law-abs-C2A7202");
     expect(lawTextParagraphAnchor("#law-text-selected-norm")).toBeNull();
     expect(lawTextParagraphAnchor("#")).toBeNull();
     expect(lawTextParagraphAnchor("#law-abs-2<script>")).toBeNull();
@@ -310,6 +346,7 @@ describe("law text reader rules", () => {
     expect(legalVersionKindLabel("official_promulgation")).toBe(
       "Amtliche Verkündung",
     );
+    expect(legalVersionKindLabel("amendment")).toBe("Änderungsgesetz");
     expect(legalVersionStatusLabel("in_force")).toBe("In Kraft");
     expect(legalProvisionTypeLabel("part")).toBe("Teil");
     expect(legalProvisionTypeLabel("section")).toBe("Abschnitt");
@@ -319,7 +356,7 @@ describe("law text reader rules", () => {
     expect(legalCompletenessLabel("partial")).toBe("Unvollständig");
     expect(legalCompletenessLabel("partial", true)).toBe("Vollständig");
     expect(legalCompletenessLabel("complete", false)).toBe("Unvollständig");
-    expect(legalVerificationLabel("verified")).toBe("Verifiziert");
+    expect(legalVerificationLabel("verified")).toBe("Fachlich verifiziert");
     expect(isLawTextVersionCurrent(version(), "2026-06-01")).toBe(true);
     expect(
       isLawTextVersionCurrent(version({ status: "future" }), "2026-06-01"),
@@ -345,6 +382,61 @@ describe("law text reader rules", () => {
         "2026-06-01",
       )?.id,
     ).toBe("newer");
+    expect(
+      isLawTextVersionCurrent(version({ status: "unknown" }), "2026-06-01"),
+    ).toBe(false);
+    expect(
+      isLawTextVersionAvailable(
+        version({ status: "draft", is_published: true, valid_from: "2026-01-01" }),
+        "2026-06-01",
+      ),
+    ).toBe(false);
+    expect(
+      isLawTextVersionAvailable(
+        version({ status: "future", valid_from: "2026-07-01" }),
+        "2026-06-01",
+      ),
+    ).toBe(false);
+    expect(
+      isLawTextVersionAvailable(
+        version({ status: "in_force", valid_from: "2026-07-01" }),
+        "2026-06-01",
+      ),
+    ).toBe(false);
+    expect(
+      isLawTextVersionAvailable(
+        version({
+          status: "repealed",
+          valid_from: "2020-01-01",
+          valid_to: "2025-12-31",
+        }),
+        "2026-06-01",
+      ),
+    ).toBe(true);
+    expect(
+      defaultLawTextVersion(
+        [
+          version({
+            id: "draft",
+            status: "draft",
+            is_published: true,
+            valid_from: "2026-02-01",
+          }),
+          version({
+            id: "future",
+            status: "future",
+            valid_from: "2026-08-01",
+          }),
+          version({
+            id: "repealed",
+            status: "repealed",
+            valid_from: "2020-01-01",
+            valid_to: "2025-12-31",
+          }),
+        ],
+        "2026-06-01",
+      )?.id,
+    ).toBe("repealed");
   });
 
   it("parses the RPC document and ignores malformed provision payloads", () => {
