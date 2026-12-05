@@ -816,7 +816,9 @@ ausgestrahlt wird (kein reines Sperr-Signal im Kanal).
   erreicht die Offline-Kopie eines bereits gespeicherten Geräts nicht. Deshalb
   begrenzen R1 und R3 die Lebensdauer der Kopie, statt sie für unbegrenzt zu
   halten. Ein Editor-Entwurf verschwindet dagegen, sobald der Server den
-  Zugriff bei einem Lese- oder Schreibversuch ausdrücklich mit `42501` ablehnt.
+  Zugriff auf genau diese Notiz bei einem Lese- oder Schreibversuch ausdrücklich
+  ablehnt. Ein abgelaufenes JWT oder die generische Mandanten-Ablehnung der
+  Liste genügt dafür nicht.
 - Bildschirmsperre und Geräteverschlüsselung bleiben vorausgesetzt; die App
   ersetzt sie nicht.
 
@@ -825,7 +827,7 @@ ausgestrahlt wird (kein reines Sperr-Signal im Kanal).
 | Lokale Daten | Frist | Verhalten |
 | --- | --- | --- |
 | Offline-Kopie des Serverstands (IndexedDB-Snapshot) | 14 Tage | Beim Lesen verworfen und gelöscht; ohne Verbindung erscheint die Notizliste leer. |
-| Editor-Entwurf (localStorage) | 30 Tage nach letzter Änderung | Beim Öffnen des Editors gelöscht; der Entwurf wird nicht mehr angeboten. Zusätzlich nach bestätigter Löschung oder ausdrücklicher Serverablehnung (`42501`) der betroffenen Notiz; eine fehlende Seite oder ein Offline-Stand genügt nicht. |
+| Editor-Entwurf (localStorage) | 30 Tage nach letzter Änderung | Beim Öffnen des Editors gelöscht; der Entwurf wird nicht mehr angeboten. Zusätzlich nach bestätigter Löschung oder ausdrücklicher Serverablehnung (`42501`) der betroffenen Notiz; ein abgelaufenes JWT, die generische Mandanten-Ablehnung, eine fehlende Seite oder ein Offline-Stand genügen nicht. |
 | Wartende Schreibvorgänge (Outbox) | keine automatische Frist | Sie sind ungesendete Arbeit. Sie verschwinden nur durch erfolgreiche Synchronisierung, ausdrückliche Bestätigung bei der Abmeldung oder „Lokale Kopie löschen“. |
 
 Bestände aus der Zeit vor dieser Regel haben keinen Zeitstempel. Sie bleiben
@@ -843,8 +845,13 @@ nur durch ein bestätigtes Serverereignis:
 - ein Echtzeit-Ereignis, das `deleted_at` setzt oder die Zeile endgültig
   löscht;
 - eine ausdrückliche Serverablehnung mit `42501` beim Schreiben oder gezielten
-  Laden einer Notiz. Lehnt die mandantenweite Lese-RPC ab, werden alle
-  Editor-Entwürfe dieses Arbeitsbereichs entfernt.
+  Laden einer Notiz; ein Sitzungsfehler (abgelaufenes JWT) entwertet keinen
+  Entwurf, weil der Zugriff nach dem Neuanmelden wieder gilt.
+- Nur bei ausdrücklicher Ablehnung des ganzen Arbeitsbereichs (etwa „gesperrt“
+  oder „Mitgliedschaft beendet“) werden alle Editor-Entwürfe dieses
+  Arbeitsbereichs entfernt. Die generische Meldung „Kein Zugriff auf diesen
+  Mandanten“ der mandantenweiten Lese-RPC zählt nicht dazu: Sie kann auch eine
+  abgelaufene Sitzung oder einen einzelnen Zugriff meinen.
 
 Eine unvollständige Seite, ein leerer Offline-Snapshot oder ein Netzfehler sind
 kein Löschbeweis und lösen nichts aus. Erfassungsentwürfe (`capture`) und
@@ -1091,7 +1098,7 @@ Supabase-Instanz stehen in dieser Umgebung nicht zur Verfügung.
 ### RPC-Namen und Argumente gegen die Database-Args (QN-01)
 
 `scripts/check-supabase-rpc-types.mjs` prüft neben dem Funktionsnamen jetzt auch
-die Argumentnamen statisch lesbarer Aufrufe gegen `Functions[name].Args` in
+die Argumentnamen statisch auflösbarer Aufrufe gegen `Functions[name].Args` in
 `types.ts`:
 
 - **fehlendes Pflichtargument**: In der Signatur ohne `?` deklariert, im
@@ -1106,11 +1113,38 @@ die Argumentnamen statisch lesbarer Aufrufe gegen `Functions[name].Args` in
   Pflicht ist nur, was in jeder Signatur fehlt; erlaubt ist die Vereinigung
   aller Namen. Das vermeidet falsche Fehlende-Meldungen bei Aufrufen, die eine
   der Varianten bedienen.
-- Nicht prüfbar und deshalb **gesondert, ohne Fehlerstatus** berichtet:
-  dynamische Funktionsnamen, Argumente ohne Objekt-Literal, Objekt-Literale mit
-  Spread oder berechnetem Namen (dort wird bewusst keine Fehlend-Prüfung
-  durchgeführt, weil die Liste unvollständig ist) und `Args`, die kein Literal
-  sind.
+
+Argumentnamen werden statisch aufgelöst aus:
+
+- **Objekt-Literalen** im Aufruf, auch über `as const` oder `satisfies`;
+- **lokalen `const`-Objekten** derselben Datei (`const args = { … } satisfies …;`
+  `supabase.rpc("…", args)`), auch wenn sie vor dem Aufruf deklariert werden;
+- **Spreads aus diesen Quellen**, auch verschachtelt (`{ ...basis, p_limit: 10 }`,
+  `{ ...seite, ...(cursor ? { p_cursor: cursor } : {}) }`);
+- **bedingten Spreads mit zwei Objekt-Literalen** (`...(aktiv ? { p_watch: true } : {})`).
+
+Die Auflösung ist bereichsbewusst und konservativ: Sie nimmt nur die
+nächstgelegene vorherige Bindung, respektiert verdeckende Parameter, `let`,
+Importe und Destrukturierung, bricht Zyklen ab und endet nach fünf
+Verschachtelungen. Ein Aufruf bleibt lieber ungeprüft als falsch gemeldet.
+
+**Weiterhin ungeprüft** – gesondert und ohne Fehlerstatus berichtet:
+
+- **dynamische Funktionsnamen** aus generischen RPC-Helfern, Test-Doubles und
+  zusammengesetzten Namen (8 Aufrufe, z. B. `decisionRpc(name, args)` in
+  `src/features/decisions/api.ts`, RPC-Fälschungen in Tests);
+- **Argumente ohne auflösbare Quelle** (9 Aufrufe): Funktionsparameter und deren
+  Felder (`args: PageArgs` in `src/features/parlis/page.ts`, `request.args` in
+  `src/features/knowledge/laws/hooks.ts` und `proceedingsHooks.ts`) sowie
+  Rückgaben von Funktionsaufrufen (`followUpTaskFromLive(...)` in
+  `src/pages/BriefingLivePage.tsx`);
+- **Spreads aus nicht auflösbarer Quelle** (2 Aufrufe): Parameter-Objekte wie
+  `{ _tenant: tenant, ...args }` in `useOfficeDebriefInbox.ts` und
+  `{ ...request.args, p_tenant }` in `proceedingsHooks.ts`. Dort werden nur die
+  bekannten Namen geprüft; auf fehlende Pflichtargumente wird bewusst nicht
+  geschlossen;
+- **berechnete Eigenschaftsnamen**, `Args`, die im Typ kein Literal sind, und
+  Aufrufe ohne Argumentobjekt.
 
 Vorbestehende Abweichungen stehen mit Begründung in
 `scripts/supabase-rpc-args-baseline.json`. Sie bleiben im Bericht sichtbar,
@@ -1121,9 +1155,10 @@ und `advance_appointment_briefing` zusätzlich `_note`, obwohl die SQL-Signature
 diese Argumente nicht kennen (beide außerhalb der Notizen; offen ist, ob der
 Aufruf korrigiert oder die Signatur per Migration erweitert wird).
 
-Aktueller Stand: 342 RPC-Namen aus 574 Aufrufen abgebildet, 551 Argumentlisten
-geprüft, 0 neue Abweichungen, 8 dynamische Namen und 27 nicht statisch
-aulösbare Argumentlisten bleiben ungeprüft.
+Aktueller Stand: 346 RPC-Namen aus 578 Aufrufen abgebildet, 558 Argumentlisten
+statisch geprüft (davon 2 mit unvollständiger Liste), 0 neue Abweichungen,
+8 dynamische Namen und 11 nicht statisch auflösbare Argumentlisten bleiben
+ungeprüft.
 
 ```sh
 npm run check:supabase-rpc-types

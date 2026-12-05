@@ -65,6 +65,28 @@ export function isPermissionError(message: string): boolean {
   return /42501|permission|berechtig|kein zugriff|nicht angemeldet|jwt|row-level|rls/i.test(message);
 }
 
+/**
+ * Ein Sitzungsfehler (abgelaufenes oder ungültiges JWT, fehlende Anmeldung)
+ * ist kein Berechtigungsentzug auf Dauer: nach dem Neuanmelden gilt der
+ * Zugriff wieder. Editor-Entwürfe bleiben deshalb stehen, statt verworfen zu
+ * werden.
+ */
+export function isSessionError(message: string): boolean {
+  return /\bPGRST301\b|jwt|nicht angemeldet|not authenticated|token[^.]{0,30}(?:expired|invalid|abgelaufen|ungültig)|session[^.]{0,20}(?:expired|abgelaufen)/i.test(message);
+}
+
+/**
+ * Nur eine ausdrückliche Ablehnung des ganzen Arbeitsbereichs rechtfertigt,
+ * alle Editor-Entwürfe zu verwerfen. Die generische Mandanten-Ablehnung
+ * („Kein Zugriff auf diesen Mandanten“, 42501) und ein abgelaufenes JWT sind
+ * das nicht: Beide können eine bloße Sitzungs- oder Einzelnotiz-Lage sein.
+ * Eine Ablehnung, die eine Notiz nennt, entwertet weiterhin nur deren Entwurf.
+ */
+export function isConfirmedWorkspaceLoss(message: string): boolean {
+  if (!message || isSessionError(message)) return false;
+  return /(?:arbeitsbereich|mandant)[^.]{0,40}(?:gesperrt|deaktiviert|nicht mehr verfügbar|gelöscht)|mitgliedschaft[^.]{0,30}(?:beendet|entzogen)/i.test(message);
+}
+
 /** Fehlerklasse getrennt vom technischen Text; die Anzeige bleibt auch bei rohen Meldungen verständlich. */
 export function classifyNoteWriteError(write: NoteWrite): NoteWriteErrorInfo {
   if (write.status === "conflict") {

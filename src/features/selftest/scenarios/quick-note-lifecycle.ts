@@ -11,7 +11,7 @@ import { describeError, expectFields } from "../verify";
 import type { QuickNote } from "@/features/quick-notes/types";
 import { chainWrite, normalizeNoteWrites, releasedSuccessors, type NoteWrite } from "@/features/quick-notes/storage";
 import { overlayWrites } from "@/features/quick-notes/overlay";
-import { chainForWrite, classifyNoteWriteError, describeNoteWrite, failedChainRoots, formatWriteAge, summarizeNoteSync } from "@/features/quick-notes/syncStatus";
+import { chainForWrite, classifyNoteWriteError, describeNoteWrite, failedChainRoots, formatWriteAge, isConfirmedWorkspaceLoss, isSessionError, summarizeNoteSync } from "@/features/quick-notes/syncStatus";
 import { OUTBOX_STALLED_AFTER_MS, buildStalledOutboxTelemetry, buildSyncFailureTelemetry, syncAgeBucket } from "@/features/quick-notes/syncTelemetry";
 import { LOCAL_DATA_DYNAMIC_KEY_SITES, LOCAL_DATA_RULES, LOCAL_DATA_STORES, classifyLocalDataKey, clearLocalSignOutMarker, countPendingDaySlips, localDataIdentity, localSignOutMarker, markLocalSignOut, matchesLocalDataPattern, matrixCryptoStoreNames, matrixRecoveryConfirmationKey, matrixRecoveryKeyBackupState, planLocalDataPurge, planSignOutWarning, recoveryPassphraseError, storedLocalDataCleanupTargets } from "@/features/privacy/localData";
 import { flushLocalChanges, registerLocalFlush } from "@/features/privacy/localSync";
@@ -34,10 +34,10 @@ import { revokeMatrixServerSessionForSignOut } from "@/features/privacy/matrixSe
 import { assessSignOutRisk, performSignOut, prepareSignOut, verifyLocalCleanup } from "@/features/privacy/signOutSequence";
 import { PENDING_CLEANUP_STORAGE_KEY, enqueuePendingCleanup, listPendingCleanups, planPendingCleanups, removePendingCleanup, runPendingCleanupQueue } from "@/features/privacy/pendingCleanup";
 import { SIGN_OUT_RECHECK_NOTE, signOutRiskIncreased, signOutRiskOf } from "@/features/privacy/signOutRecheck";
-import { QUICK_NOTE_LIMITS, QUICK_NOTE_QUOTAS, QUICK_NOTE_RETENTION, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
+import { QUICK_NOTE_LIMITS, QUICK_NOTE_QUOTAS, QUICK_NOTE_RETENTION, newNoteEmptyError, noteLengthError, planVersionRetention } from "@/features/quick-notes/limits";
 import { NOTE_PAGE_SIZE, appendNotePage, noteCursorOf, parseNoteCursor } from "@/features/quick-notes/pagination";
 import { NOTE_ARCHIVE_PAGE_SIZE, normalizeNoteArchiveQuery, parseNoteArchiveCursor } from "@/features/quick-notes/archive";
-import { mergeLocalSearchResults, noteMatchesSearch, noteSearchSnippet, parseNoteSearchCursor } from "@/features/quick-notes/search";
+import { mergeLocalSearchResults, noteMatchesSearch, noteSearchSnippet, noteSnippetFor, parseNoteSearchCursor, searchSnippetSegments } from "@/features/quick-notes/search";
 import { DRAFT_MAX_AGE_MS, SNAPSHOT_MAX_AGE_MS, createSnapshot, draftStorageKey, isRetentionExpired, parseDraft, parseSnapshot, planEditDraftRemoval, planLocalPurge } from "@/features/quick-notes/localRetention";
 
 export const quickNoteLifecycleScenario: TestScenario = {
@@ -281,13 +281,18 @@ export const quickNoteLifecycleScenario: TestScenario = {
             && noteLengthError("T".repeat(QUICK_NOTE_LIMITS.title + 1), "x") !== null,
           contentBoundary: noteLengthError("Titel", "x".repeat(QUICK_NOTE_LIMITS.content)) === null
             && noteLengthError("Titel", "x".repeat(QUICK_NOTE_LIMITS.content + 1)) !== null,
+          // Eine Neuanlage ohne sichtbaren Text wird schon vor dem Ausgangskorb abgelehnt.
+          emptyNewNoteRejected: newNoteEmptyError("  ", "<p>&nbsp;</p><p><br></p>") !== null
+            && newNoteEmptyError(null, "") !== null,
+          textAloneAccepted: newNoteEmptyError("Nur Titel", "") === null
+            && newNoteEmptyError(null, "Nur Inhalt") === null,
         };
         const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failedChecks.length === 0;
         return {
           ok,
           message: ok
-            ? "Versionen bleiben auf 20 bzw. 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Obergrenzen."
+            ? "Versionen bleiben auf 20 bzw. 90 Tage begrenzt (neueste immer), Titel und Inhalt haben feste Obergrenzen, und eine Neuanlage ohne sichtbaren Text wird abgelehnt."
             : `Aufbewahrung oder Längen weichen ab: ${failedChecks.join(", ")}.`,
           details: { checks, oldPlan, recentPlan },
         };
@@ -416,7 +421,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           color: null, is_pinned: false, created_at: createdAt, updated_at: createdAt,
         }) as unknown as QuickNote;
         const server = [note("s1", "Haushaltsplan", "<p>Der <b>Haushaltsplan</b> 2027</p>")];
-        const local = [note("lokal", "Haushaltsplan offline", "offline erfasst"), note("unrelated", "Schule", "Schulgesetz")];
+        const local = [note("lokal", "Haushaltsplan offline", "<p>Haushaltsplan offline</p>"), note("unrelated", "Schule", "Schulgesetz")];
         const cursor = { version: 1 as const, q: "Haushaltsplan", rank: 0.4, created_at: createdAt, id: "s1" };
         const merged = mergeLocalSearchResults(server, local, "Haushaltsplan");
         const checks = {
@@ -428,13 +433,18 @@ export const quickNoteLifecycleScenario: TestScenario = {
           unrelatedLocalExcluded: !merged.some(entry => entry.id === "unrelated"),
           localEditMatches: noteMatchesSearch(local[0], "HAUSHALT") && !noteMatchesSearch(local[1], "Haushalt"),
           snippetMarked: noteSearchSnippet(server[0], "Haushaltsplan").includes("[[[Haushaltsplan]]]"),
+          // Die Oberfläche zerlegt die Marker in markierte und unmarkierte Stücke.
+          snippetSegmentsMarked: searchSnippetSegments("Der [[[Haushaltsplan]]] 2027")
+            .some(segment => segment.marked && segment.text === "Haushaltsplan"),
+          snippetServerPreferred: noteSnippetFor({ ...server[0], search_snippet: "[[[Server]]]" }, "Haushaltsplan") === "[[[Server]]]"
+            && noteSnippetFor(local[0], "Haushaltsplan").includes("[[[Haushaltsplan]]]"),
         };
         const failedChecks = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failedChecks.length === 0;
         return {
           ok,
           message: ok
-            ? "Die Suche bindet ihren Cursor an den Begriff, ergänzt passende lokale Notizen einmalig und markiert den Ausschnitt."
+            ? "Die Suche bindet ihren Cursor an den Begriff, ergänzt passende lokale Notizen einmalig und zeigt den markierten Ausschnitt mit Vorrang für den Serverausschnitt."
             : `Volltextsuche oder Offline-Zusammenführung weicht ab: ${failedChecks.join(", ")}.`,
           details: { checks, merged: merged.map(entry => entry.id) },
         };
@@ -615,13 +625,20 @@ export const quickNoteLifecycleScenario: TestScenario = {
             && !workspace.includes("theme"),
           unknownNoteUntouched: unknownNote.length === 0,
           incompleteIdentityDoesNothing: incomplete.length === 0,
+          // Ein abgelaufenes JWT oder die generische Mandanten-Ablehnung der
+          // Liste darf nicht alle Entwürfe des Arbeitsbereichs verwerfen.
+          sessionErrorKeepsWorkspaceDrafts: isSessionError("JWT expired")
+            && !isConfirmedWorkspaceLoss("JWT expired"),
+          tenantDenialKeepsWorkspaceDrafts: !isConfirmedWorkspaceLoss("Kein Zugriff auf diesen Mandanten (42501)"),
+          explicitWorkspaceLossCoversAll: isConfirmedWorkspaceLoss("Arbeitsbereich gesperrt: Mitgliedschaft beendet")
+            && workspace.length === 2,
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         const ok = failed.length === 0;
         return {
           ok,
           message: ok
-            ? "Die Entwurfsentwertung trifft genau die bestätigte Notiz bzw. den verlorenen Arbeitsbereich; Erfassungsentwürfe, fremde Konten und andere Mandanten bleiben erhalten."
+            ? "Die Entwurfsentwertung trifft genau die bestätigte Notiz bzw. den ausdrücklich verlorenen Arbeitsbereich; ein abgelaufenes JWT und die generische Mandanten-Ablehnung lassen alle Entwürfe stehen."
             : `Entwurfsentwertung greift falsch: ${failed.join(", ")}.`,
           details: { checks, exact, workspace },
         };

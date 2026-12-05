@@ -67,6 +67,36 @@ export function noteSearchSnippet(note: QuickNote, query: string, maxLength = 16
   return `${window.slice(0, localIndex)}[[[${window.slice(localIndex, end)}]]]${window.slice(end)}`;
 }
 
+/** Ein Stück eines Ausschnitts: markiert (`[[[` … `]]]`) oder unmarkiert. */
+export type SearchSnippetSegment = { text: string; marked: boolean };
+
+/**
+ * Zerlegt den Ausschnitt der Such-RPC in Text- und Markierungsstücke. Die Marker
+ * `[[[`/`]]]` aus `ts_headline` werden so in der Oberfläche zu `<mark>`, ohne
+ * dass Ausschnitttext als HTML gerendert wird. Unpaarige Marker bleiben Text.
+ */
+export function searchSnippetSegments(snippet: string): SearchSnippetSegment[] {
+  const segments: SearchSnippetSegment[] = [];
+  const pattern = /\[\[\[(.*?)\]\]\]/gs;
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(snippet)) !== null) {
+    if (match.index > cursor) segments.push({ text: snippet.slice(cursor, match.index), marked: false });
+    segments.push({ text: match[1], marked: true });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < snippet.length) segments.push({ text: snippet.slice(cursor), marked: false });
+  return segments;
+}
+
+/**
+ * Ausschnitt eines Treffers: Der Serverausschnitt hat Vorrang; lokal erzeugte
+ * Treffer (Ausgangskorb, Offline) bekommen denselben Ausschnitt aus dem Text.
+ */
+export function noteSnippetFor(note: QuickNote, query: string): string {
+  return note.search_snippet ?? noteSearchSnippet(note, query);
+}
+
 /**
  * Hängt lokale Treffer vor die Servertreffer. Eine bereits geladene Notiz bleibt
  * genau einmal enthalten; der Serverausschnitt hat Vorrang.

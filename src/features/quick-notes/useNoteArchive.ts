@@ -9,7 +9,21 @@ import {
   type NoteArchiveBucket,
   type NoteArchiveCursor,
   type NoteArchiveFilter,
+  type NoteArchiveItem,
+  type NoteArchivePage,
 } from "./archive";
+
+/** Seiten einer Sicht als eindeutige Zeilenfolge. */
+const collectItems = (data: { pages: NoteArchivePage[] } | undefined): NoteArchiveItem[] => {
+  const seen = new Set<string>();
+  return (data?.pages ?? [])
+    .flatMap(page => page.items)
+    .filter(item => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+};
 
 /**
  * Eine Sicht (Archiv oder Papierkorb) als serverseitige Keyset-Liste.
@@ -64,16 +78,7 @@ export function useNoteArchive(
     retry: false,
   });
 
-  const items = useMemo(() => {
-    const seen = new Set<string>();
-    return (result.data?.pages ?? [])
-      .flatMap(page => page.items)
-      .filter(item => {
-        if (seen.has(item.id)) return false;
-        seen.add(item.id);
-        return true;
-      });
-  }, [result.data]);
+  const items = useMemo(() => collectItems(result.data), [result.data]);
 
   return {
     enabled,

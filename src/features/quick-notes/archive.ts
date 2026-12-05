@@ -103,6 +103,31 @@ export const noteArchiveKey = (
   bucket: NoteArchiveBucket,
 ) => ["quick-notes", scope.userId, scope.tenantId, "archive", bucket] as const;
 
+/**
+ * Gezielter Papierkorb-Stand genau einer Notiz, unabhängig von Suche und
+ * Filter der Liste. Ein Filter wie „Läuft bald ab“ darf eine noch vorhandene
+ * Notiz nicht so aussehen lassen, als wäre sie verschwunden; sonst würde ein
+ * echter Berechtigungsfehler stillschweigend unterdrückt. Nur eigene Notizen
+ * des gewählten Mandanten zählen.
+ */
+export async function fetchTrashedNote(
+  scope: { userId: string; tenantId: string },
+  noteId: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  if (!scope.userId || !scope.tenantId || !noteId) return false;
+  let request = supabase.from("quick_notes")
+    .select("id")
+    .eq("id", noteId)
+    .eq("user_id", scope.userId)
+    .eq("tenant_id", scope.tenantId)
+    .not("deleted_at", "is", null);
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return Boolean(data && data.length > 0);
+}
+
 /** Eine Seite Archiv oder Papierkorb mit serverseitiger Suche und Filter. */
 export async function fetchNoteArchivePage(
   bucket: NoteArchiveBucket,

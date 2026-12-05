@@ -8,7 +8,7 @@ import { NOTE_PAGE_SIZE, NotePagination, appendNotePage } from "./pagination";
 import { NOTE_SEARCH_PAGE_SIZE, noteMatchesSearch, type NoteSearchCursor } from "./search";
 import { noteStorage, scopeKey, type NoteScope, type NoteWrite } from "./storage";
 import { overlayWrites } from "./overlay";
-import { noteLengthError } from "./limits";
+import { newNoteEmptyError, noteLengthError } from "./limits";
 import { assertSyncWriteAllowed, syncWriteAllowedNow, trackLocalSync } from "@/features/privacy/syncSessionState";
 import { LocalWritesLockedError, localWritesAllowed, subscribeLocalWriteLock } from "@/features/privacy/localWriteLock";
 import { MAX_SCOPE_REPOSITORIES } from "./boundedCache";
@@ -16,7 +16,7 @@ import { NotesCacheBridge } from "./cacheBridge";
 import { classifyWriteFailure } from "./conflict";
 import { buildQueuedWrite, canRetryWrite, isWriteSendable } from "./outbox";
 import { SyncTelemetryReporter } from "./syncTelemetry";
-import { classifyNoteWriteError, isPermissionError, isQuotaError } from "./syncStatus";
+import { classifyNoteWriteError, isConfirmedWorkspaceLoss, isPermissionError, isQuotaError, isSessionError } from "./syncStatus";
 import { removeEditDraft, removeEditDrafts } from "./localRetention";
 import type { QuickNote } from "./types";
 
@@ -160,10 +160,12 @@ export class QuickNotesRepository {
     } catch (error) {
       if (signal?.aborted) throw error;
       if (!isNetworkError(error)) {
-        // Ein 42501 der mandantenweiten Lese-RPC ist ein bestätigter
-        // Berechtigungsverlust. Nur dann fallen alle Editor-Entwürfe dieses
-        // Arbeitsbereichs weg; eine leere Seite oder ein Netzfehler genügt nie.
-        if (isPermissionError(getErrorMessage(error))) {
+        // Ein abgelaufenes JWT oder die generische Mandanten-Ablehnung der
+        // Liste belegt keinen dauerhaften Verlust des Arbeitsbereichs. Nur eine
+        // ausdrückliche Arbeitsbereichs-Ablehnung verwirft alle Editor-Entwürfe;
+        // sonst bleibt der Entwurf stehen (eine leere Seite oder ein Netzfehler
+        // genügt ohnehin nie).
+        if (isConfirmedWorkspaceLoss(getErrorMessage(error))) {
           removeEditDrafts(this.scope.userId, this.scope.tenantId);
         }
         this.setNotes([]);
@@ -287,7 +289,10 @@ export class QuickNotesRepository {
     try {
       notes = await fetchNotes(this.scope.tenantId, noteId);
     } catch (error) {
-      if (isPermissionError(getErrorMessage(error))) this.forgetEditorDraft(noteId);
+      const message = getErrorMessage(error);
+      // Ein Sitzungsfehler belegt keinen Entzug dieser Notiz; der Entwurf
+      // bleibt bis zur nächsten Anmeldung erhalten.
+      if (isPermissionError(message) && !isSessionError(message)) this.forgetEditorDraft(noteId);
       throw error;
     }
     const server = notes.find(note => note.id === noteId);
@@ -309,6 +314,23 @@ export class QuickNotesRepository {
     const notes = await fetchNotes(this.scope.tenantId, id);
     return notes.find(note => note.id === id) ?? null;
   }
+  /**
+   * Setzt die eingebettete Sitzung einer Notiz lokal, direkt nach einem
+   * bestätigten Verknüpfungs-Patch. Der Server liefert `meetings` erst mit der
+   * nächsten Listenabfrage; bis dahin zeigt der Karten-Badge Titel und Datum aus
+   * der Auswahl, ohne auf den Sync zu warten – auch offline. `null` entfernt die
+   * eingebettete Sitzung wieder.
+   */
+  async setMeetingPreview(
+    noteId: string,
+    meeting: { title: string; meeting_date: string; status?: string | null } | null,
+  ) {
+    if (this.disposed) return;
+    this.setNotes(old => old.map(note => note.id === noteId
+      ? { ...note, meetings: meeting ? { title: meeting.title, meeting_date: meeting.meeting_date, status: meeting.status ?? null } : null }
+      : note));
+    await this.persist();
+  }
   async refreshNote(id: string) {
     if (!navigator.onLine) return;
     const notes = await fetchNotes(this.scope.tenantId, id);
@@ -328,6 +350,12 @@ export class QuickNotesRepository {
     if (input.note?.tenant_id && input.note.tenant_id !== this.scope.tenantId) throw new Error("Notiz gehört zu einem anderen Arbeitsbereich");
     if (input.patch && !input.note) throw new Error("Notiz nicht gefunden");
     if (input.patch === undefined) {
+      // Eine Neuanlage braucht sichtbaren Text: Die Oberfläche ist nicht die
+      // einzige Verteidigung gegen eine leere Notiz im Ausgangskorb.
+      if (!input.note) {
+        const emptyError = newNoteEmptyError(input.title, input.content);
+        if (emptyError) throw new Error(emptyError);
+      }
       // Dieselbe Grenze wie die CHECK-Constraint, aber als verständliche Meldung
       // bevor der Text im lokalen Ausgangskorb landet.
       const lengthError = noteLengthError(input.title ?? null, input.content ?? "");
@@ -443,7 +471,9 @@ export class QuickNotesRepository {
               this.setNotes(old => overlayWrites(old, pending, this.scope));
               // Ein ausdrücklich verweigerter Zugriff entwertet den Editor-Entwurf
               // dieser Notiz. Netzfehler kehren oben zurück und löschen nichts.
-              if (classifyNoteWriteError(failed).code === "permission") this.forgetEditorDraft(write.noteId);
+              if (classifyNoteWriteError(failed).code === "permission" && !isSessionError(failed.error ?? "")) {
+                this.forgetEditorDraft(write.noteId);
+              }
               // Nur technische Metadaten; der rohe Fehlertext bleibt in der lokalen Anzeige.
               this.telemetry.reportFailure(failed, pending, navigator.onLine);
               this.emit({ error: failure.message });

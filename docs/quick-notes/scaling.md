@@ -241,7 +241,12 @@ Mitgliedschaft und `quick_note_access`, schließt Papierkorb und Archiv aus und
 liefert `items`, `total_count` und einen Cursor aus
 `(search_rank desc, created_at desc, id desc)`. Der Cursor trägt Version und
 Suchbegriff; ein fremder oder beschädigter Cursor wird mit `22023` abgewiesen.
-Jeder Treffer enthält `search_snippet` mit den Markern `[[[` und `]]]`. Der
+Jeder Treffer enthält `search_snippet` mit den Markern `[[[` und `]]]`; die
+Notizkarte zeigt den Ausschnitt in Suchtreffern, zerlegt die Marker über
+`searchSnippetSegments` in markierte Stellen und Text (kein HTML aus dem
+Ausschnitt) und bevorzugt den Serverausschnitt. Lokal erzeugte oder wartende
+Treffer ohne Serverausschnitt bekommen denselben Ausschnitt aus
+`noteSearchSnippet`; außerhalb der Suche bleibt die Karte unverändert. Der
 Suchvektor wird aus der Zeilenfunktion der Liste entfernt, und der Schreibtrigger
 nimmt ihn von seinen Zeilenvergleichen aus, damit freigegebene Notizen weiterhin
 nur Inhalt und Farbe ändern dürfen. Der Client (`useQuickNoteSearch`,

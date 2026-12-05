@@ -4,6 +4,7 @@ import {
   QUICK_NOTE_QUOTAS,
   QUICK_NOTE_RETENTION,
   characterCount,
+  newNoteEmptyError,
   noteLengthError,
   planVersionRetention,
 } from "./limits";
@@ -18,6 +19,14 @@ describe("Notizgrenzen", () => {
     expect(noteLengthError("Titel", "x".repeat(QUICK_NOTE_LIMITS.content))).toBeNull();
     expect(noteLengthError("Titel", "x".repeat(QUICK_NOTE_LIMITS.content + 1))).toContain("Inhalt");
     expect(noteLengthError(null, "")).toBeNull();
+  });
+
+  it("lehnt eine Neuanlage ohne sichtbaren Titel und Inhalt ab", () => {
+    expect(newNoteEmptyError(null, "")).toContain("Titel oder Inhalt");
+    expect(newNoteEmptyError("   ", "<p>&nbsp;</p><p><br></p>")).toContain("Titel oder Inhalt");
+    expect(newNoteEmptyError("Nur Titel", "")).toBeNull();
+    expect(newNoteEmptyError(null, "Nur Inhalt")).toBeNull();
+    expect(newNoteEmptyError(undefined, undefined)).toContain("Titel oder Inhalt");
   });
 
   it("zählt Zeichen wie PostgreSQL char_length", () => {

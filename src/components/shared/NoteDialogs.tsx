@@ -26,7 +26,7 @@ interface NoteDialogsProps {
   meetingSelectorOpen: boolean;
   setMeetingSelectorOpen: (open: boolean) => void;
   noteForMeeting: QuickNote | null;
-  addNoteToMeeting: (noteId: string, meetingId: string, meetingTitle: string) => void;
+  addNoteToMeeting: (noteId: string, meetingId: string, meetingTitle: string, meetingDate?: string) => void;
   markForNextJourFixe: (noteId: string) => void;
 
   // Date picker
@@ -130,7 +130,7 @@ export function NoteDialogs(props: NoteDialogsProps) {
         <MeetingNoteSelector
           open={props.meetingSelectorOpen}
           onOpenChange={props.setMeetingSelectorOpen}
-          onSelect={(meetingId, meetingTitle) => props.addNoteToMeeting(props.noteForMeeting!.id, meetingId, meetingTitle)}
+          onSelect={(meetingId, meetingTitle, meetingDate) => props.addNoteToMeeting(props.noteForMeeting!.id, meetingId, meetingTitle, meetingDate)}
           onMarkForNextJourFixe={() => props.markForNextJourFixe(props.noteForMeeting!.id)}
         />
       )}

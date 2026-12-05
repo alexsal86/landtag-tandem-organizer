@@ -24,6 +24,7 @@ const note: QuickNote = {
 let patch: ReturnType<typeof vi.fn>;
 let sync: ReturnType<typeof vi.fn>;
 let refreshNote: ReturnType<typeof vi.fn>;
+let setMeetingPreview: ReturnType<typeof vi.fn>;
 let writes: Array<{ noteId: string }>;
 const dialogs = {
   setConfirmRemoveDecision: vi.fn(), setConfirmDeleteTaskNote: vi.fn(),
@@ -33,7 +34,7 @@ const dialogs = {
 function render() {
   const repository = {
     scope: { userId: "user", tenantId: "tenant" },
-    patch, sync, refreshNote, getNotes: () => [note],
+    patch, sync, refreshNote, setMeetingPreview, getNotes: () => [note],
     getSnapshot: () => ({ writes }),
   };
   const data = {
@@ -54,6 +55,7 @@ beforeEach(() => {
   patch = vi.fn().mockResolvedValue(undefined);
   sync = vi.fn().mockResolvedValue(undefined);
   refreshNote = vi.fn().mockResolvedValue(undefined);
+  setMeetingPreview = vi.fn().mockResolvedValue(undefined);
   vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
 });
 
@@ -112,6 +114,37 @@ describe("note link metadata through repository.patch", () => {
     expect(Number.isNaN(Date.parse(String(applied.added_to_meeting_at)))).toBe(false);
     expect(dialogs.setMeetingSelectorOpen).toHaveBeenCalledWith(false);
     expect(dialogs.setNoteForMeeting).toHaveBeenCalledWith(null);
+  });
+
+  it("setzt die eingebettete Sitzung sofort nach dem lokalen Commit, nicht erst nach dem Server-Sync", async () => {
+    const { result } = render();
+
+    await act(async () => { await result.current.addNoteToMeeting("note", "meeting-1", "Jour Fixe", "2026-12-10"); });
+
+    // Die Erfolgsmeldung hängt nur am lokalen Patch …
+    expect(notify.success).toHaveBeenCalledOnce();
+    expect(sync).not.toHaveBeenCalled();
+    // … und der Karten-Badge kennt Titel und Datum ohne Listenabruf.
+    expect(setMeetingPreview).toHaveBeenCalledWith("note", { title: "Jour Fixe", meeting_date: "2026-12-10" });
+    expect(refreshNote).not.toHaveBeenCalled();
+  });
+
+  it("entfernt die eingebettete Sitzung zusammen mit der Verknüpfung", async () => {
+    const { result } = render();
+
+    await act(async () => { await result.current.removeNoteFromMeeting("note"); });
+
+    expect(setMeetingPreview).toHaveBeenCalledWith("note", null);
+  });
+
+  it("setzt keine eingebettete Sitzung, wenn der lokale Patch scheitert", async () => {
+    patch.mockRejectedValueOnce(new Error("Notiz nicht gefunden"));
+    const { result } = render();
+
+    await act(async () => { await result.current.addNoteToMeeting("note", "meeting-1", "Jour Fixe", "2026-12-10"); });
+
+    expect(setMeetingPreview).not.toHaveBeenCalled();
+    expect(notify.success).not.toHaveBeenCalled();
   });
 
   it("meldet einen Fehler statt Erfolg, wenn der lokale Commit scheitert", async () => {

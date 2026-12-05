@@ -109,6 +109,28 @@ describe("offline notes and sync", () => {
     const fresh = new QuickNotesRepository(scope, new QueryClient());
     expect((await fresh.read()).find(note => note.id === created.id)?.content).toBe("Im Funkloch");
   });
+  it("rejects a new note without visible title and content before it reaches the outbox", async () => {
+    await expect(repo.queue({ title: "   ", content: "<p>&nbsp;</p><p><br></p>" })).rejects.toThrow("Titel oder Inhalt");
+    await expect(repo.queue({ title: null, content: "" })).rejects.toThrow("Titel oder Inhalt");
+    expect(noteStorage.enqueue).not.toHaveBeenCalled();
+    expect(writes.size).toBe(0);
+    expect(sendWrite).not.toHaveBeenCalled();
+    // Titel oder Inhalt allein bleiben gültige Neuanlagen.
+    await repo.queue({ title: "Nur Titel", content: "" });
+    await repo.queue({ title: null, content: "Nur Inhalt" });
+    expect(writes.size).toBe(2);
+  });
+  it("sets the embedded meeting right after the confirmed link patch, without a server refresh", async () => {
+    await repo.patch("note", { meeting_id: "meeting-1" });
+    await repo.setMeetingPreview("note", { title: "Jour Fixe", meeting_date: "2026-12-10", status: "planned" });
+
+    expect(repo.getNotes().find(note => note.id === "note")?.meetings)
+      .toEqual({ title: "Jour Fixe", meeting_date: "2026-12-10", status: "planned" });
+    expect(fetchNotes).not.toHaveBeenCalled();
+
+    await repo.setMeetingPreview("note", null);
+    expect(repo.getNotes().find(note => note.id === "note")?.meetings).toBeNull();
+  });
   it("keeps the editor's draft when the durable local commit fails", async () => {
     vi.mocked(noteStorage.enqueue).mockRejectedValueOnce(new Error("QuotaExceeded"));
     await expect(repo.queue({ title: "Entwurf", content: "Nicht verlieren" })).rejects.toThrow("QuotaExceeded");
@@ -275,13 +297,43 @@ describe("orphaned editor drafts", () => {
     expect(localStorage.getItem(draftKey())).not.toBeNull();
   });
 
-  it("leert bei einem 42501 der Arbeitsbereichsliste nur dessen Editor-Entwürfe", async () => {
+  it("behält bei der generischen Mandanten-Ablehnung der Liste alle Editor-Entwürfe", async () => {
     localStorage.setItem(draftKey("one"), draft("Eins"));
     localStorage.setItem(draftKey("two"), draft("Zwei"));
     localStorage.setItem("quick-note-draft:user:tenant:capture", draft("Erfassung"));
     localStorage.setItem(draftKey("one", "other", "tenant"), draft("Fremdes Konto"));
     connected = true;
-    vi.mocked(fetchNotesPage).mockRejectedValueOnce({ message: "Kein Zugriff", code: "42501" });
+    vi.mocked(fetchNotesPage).mockRejectedValueOnce({ message: "Kein Zugriff auf diesen Mandanten", code: "42501" });
+
+    await expect(repo.read()).rejects.toMatchObject({ code: "42501" });
+
+    expect(localStorage.getItem(draftKey("one"))).not.toBeNull();
+    expect(localStorage.getItem(draftKey("two"))).not.toBeNull();
+    expect(localStorage.getItem("quick-note-draft:user:tenant:capture")).not.toBeNull();
+    expect(localStorage.getItem(draftKey("one", "other", "tenant"))).not.toBeNull();
+  });
+
+  it("behält bei einem abgelaufenen JWT der Liste alle Editor-Entwürfe", async () => {
+    localStorage.setItem(draftKey("one"), draft("Eins"));
+    localStorage.setItem(draftKey("two"), draft("Zwei"));
+    localStorage.setItem("quick-note-draft:user:tenant:capture", draft("Erfassung"));
+    connected = true;
+    vi.mocked(fetchNotesPage).mockRejectedValueOnce({ message: "JWT expired", code: "PGRST301" });
+
+    await expect(repo.read()).rejects.toMatchObject({ code: "PGRST301" });
+
+    expect(localStorage.getItem(draftKey("one"))).not.toBeNull();
+    expect(localStorage.getItem(draftKey("two"))).not.toBeNull();
+    expect(localStorage.getItem("quick-note-draft:user:tenant:capture")).not.toBeNull();
+  });
+
+  it("leert nur bei ausdrücklicher Ablehnung des Arbeitsbereichs dessen Editor-Entwürfe", async () => {
+    localStorage.setItem(draftKey("one"), draft("Eins"));
+    localStorage.setItem(draftKey("two"), draft("Zwei"));
+    localStorage.setItem("quick-note-draft:user:tenant:capture", draft("Erfassung"));
+    localStorage.setItem(draftKey("one", "other", "tenant"), draft("Fremdes Konto"));
+    connected = true;
+    vi.mocked(fetchNotesPage).mockRejectedValueOnce({ message: "Arbeitsbereich gesperrt: Mitgliedschaft beendet", code: "42501" });
 
     await expect(repo.read()).rejects.toMatchObject({ code: "42501" });
 
@@ -289,6 +341,27 @@ describe("orphaned editor drafts", () => {
     expect(localStorage.getItem(draftKey("two"))).toBeNull();
     expect(localStorage.getItem("quick-note-draft:user:tenant:capture")).not.toBeNull();
     expect(localStorage.getItem(draftKey("one", "other", "tenant"))).not.toBeNull();
+  });
+
+  it("entfernt bei abgelaufenem JWT auch beim gezielten Laden keinen Entwurf", async () => {
+    localStorage.setItem(draftKey(), draft("Betroffen"));
+    connected = true;
+    vi.mocked(fetchNotes).mockRejectedValueOnce(Object.assign(new Error("JWT expired"), { code: "PGRST301" }));
+
+    await expect(repo.loadNote("note")).rejects.toMatchObject({ code: "PGRST301" });
+
+    expect(localStorage.getItem(draftKey())).not.toBeNull();
+  });
+
+  it("behält den Entwurf, wenn ein Schreibversuch am abgelaufenen JWT scheitert", async () => {
+    localStorage.setItem(draftKey(), draft());
+    await repo.queue({ note: base, title: base.title, content: "<p>Neu</p>" });
+    connected = true;
+    vi.mocked(sendWrite).mockRejectedValueOnce({ message: "JWT expired", code: "PGRST301" });
+
+    await repo.sync();
+
+    expect(localStorage.getItem(draftKey())).not.toBeNull();
   });
 
   it("entfernt beim gezielten Laden ohne Berechtigung nur den Entwurf dieser Notiz", async () => {

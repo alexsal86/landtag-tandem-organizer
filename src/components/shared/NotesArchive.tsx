@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getNotesRepository } from "@/features/quick-notes/repository";
 import type { QuickNote } from "@/features/quick-notes/types";
 import { createQuickNoteGateway } from "@/features/quick-notes/gateway";
-import { noteArchiveKey, type NoteArchiveBucket, type NoteArchiveFilter, type NoteArchiveItem } from "@/features/quick-notes/archive";
+import { fetchTrashedNote, noteArchiveKey, type NoteArchiveBucket, type NoteArchiveFilter, type NoteArchiveItem } from "@/features/quick-notes/archive";
 import { useNoteArchive } from "@/features/quick-notes/useNoteArchive";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -83,6 +83,17 @@ export function NotesArchive({ refreshTrigger, onRestore }: NotesArchiveProps) {
     void invalidateBucket("trash");
   }, [refreshTrigger, invalidateBucket]);
 
+  /**
+   * Eine leere Antwort heißt nicht automatisch „keine Berechtigung“: Ein anderer
+   * Tab kann die Notiz bereits wiederhergestellt haben. Deshalb gezielt den
+   * Papierkorb-Stand dieser Notiz prüfen – unabhängig von Suche und Filter der
+   * Liste, damit ein Filter die Berechtigungsmeldung nicht unterdrückt.
+   */
+  const stillInTrash = (noteId: string) =>
+    user?.id && currentTenant?.id
+      ? fetchTrashedNote({ userId: user.id, tenantId: currentTenant.id }, noteId)
+      : Promise.resolve(false);
+
   const handleRestore = async (noteId: string) => {
     if (!user?.id) {
       notify.error("Nicht angemeldet");
@@ -94,8 +105,13 @@ export function NotesArchive({ refreshTrigger, onRestore }: NotesArchiveProps) {
         userId: user.id, tenantId: currentTenant?.id ?? "",
       });
       if (!restored) {
-        notify.error("Keine Berechtigung zum Wiederherstellen dieser Notiz");
-        await invalidateBucket("trash");
+        if (await stillInTrash(noteId)) {
+          notify.error("Keine Berechtigung zum Wiederherstellen dieser Notiz");
+        } else {
+          // Bereits anderswo wiederhergestellt (oder endgültig entfernt): Liste
+          // und Notizansicht nachziehen, ohne Berechtigungsfehler.
+          onRestore?.();
+        }
         return;
       }
 
@@ -156,8 +172,9 @@ export function NotesArchive({ refreshTrigger, onRestore }: NotesArchiveProps) {
         userId: user?.id ?? "", tenantId: currentTenant?.id ?? "",
       });
       if (!changed) {
-        notify.error("Keine Berechtigung zum Ändern dieser Löschfrist");
-        await invalidateBucket("trash");
+        // Gleiche Regel wie beim Wiederherstellen: erst der tatsächliche Stand
+        // nach dem Neuladen entscheidet über den Berechtigungsfehler.
+        if (await stillInTrash(noteId)) notify.error("Keine Berechtigung zum Ändern dieser Löschfrist");
         return;
       }
 

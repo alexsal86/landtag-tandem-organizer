@@ -6,7 +6,9 @@ import {
   describeNoteWrite,
   failedChainRoots,
   formatWriteAge,
+  isConfirmedWorkspaceLoss,
   isQuotaError,
+  isSessionError,
 } from "./syncStatus";
 
 const write = (overrides: Partial<NoteWrite>): NoteWrite => ({
@@ -56,6 +58,14 @@ describe("syncStatus diagnostics", () => {
     expect(classifyNoteWriteError(write({ status: "error", error: "PGRST116 keine Zeile" }))).toMatchObject({
       code: "missing", label: "Nicht gefunden",
     });
+  });
+
+  it("wertet ein abgelaufenes JWT oder eine generische Mandanten-Ablehnung nicht als Arbeitsbereichsverlust", () => {
+    expect(isSessionError("JWT expired")).toBe(true);
+    expect(isConfirmedWorkspaceLoss("JWT expired")).toBe(false);
+    expect(isConfirmedWorkspaceLoss("Kein Zugriff auf diesen Mandanten (42501)")).toBe(false);
+    expect(isConfirmedWorkspaceLoss("42501 permission denied")).toBe(false);
+    expect(isConfirmedWorkspaceLoss("Arbeitsbereich gesperrt: Mitgliedschaft beendet")).toBe(true);
   });
 
   it("trennt eine erschöpfte Serverquote von Datenfehlern und behandelt sie als wiederholbar", () => {

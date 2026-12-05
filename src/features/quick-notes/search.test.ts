@@ -3,8 +3,10 @@ import {
   mergeLocalSearchResults,
   noteMatchesSearch,
   noteSearchSnippet,
+  noteSnippetFor,
   parseNoteSearchCursor,
   plainNoteText,
+  searchSnippetSegments,
 } from "./search";
 import type { QuickNote } from "./types";
 
@@ -61,6 +63,26 @@ describe("local snippets", () => {
   it("falls back to the beginning when the word appears only in the title", () => {
     const snippet = noteSearchSnippet(note({ title: "Haushalt", content: "<p>Etwas anderes</p>" }), "Haushalt");
     expect(snippet).toBe("Etwas anderes");
+  });
+});
+
+describe("search snippets in the results", () => {
+  it("splits the ts_headline markers into marked and plain segments", () => {
+    expect(searchSnippetSegments("Der [[[Haushaltsplan]]] 2027")).toEqual([
+      { text: "Der ", marked: false },
+      { text: "Haushaltsplan", marked: true },
+      { text: " 2027", marked: false },
+    ]);
+  });
+
+  it("keeps missing or unpaired markers as plain text", () => {
+    expect(searchSnippetSegments("ohne Marker")).toEqual([{ text: "ohne Marker", marked: false }]);
+    expect(searchSnippetSegments("kaputt [[[ offen")).toEqual([{ text: "kaputt [[[ offen", marked: false }]);
+  });
+
+  it("prefers the server snippet and falls back to the note text", () => {
+    expect(noteSnippetFor(note({ search_snippet: "[[[Haushalt]]]" }), "Haushalt")).toBe("[[[Haushalt]]]");
+    expect(noteSnippetFor(note(), "Haushaltsplan")).toContain("[[[Haushaltsplan]]]");
   });
 });
 

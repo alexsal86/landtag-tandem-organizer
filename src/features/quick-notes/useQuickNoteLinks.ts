@@ -58,12 +58,17 @@ export function useQuickNoteLinks(data: ReturnType<typeof useQuickNotesData>, di
       setConfirmDeleteTaskNote(null);
     }
   };
-  const addNoteToMeeting = async (noteId: string, meetingId: string, _meetingTitle: string) => {
+  const addNoteToMeeting = async (noteId: string, meetingId: string, meetingTitle: string, meetingDate?: string) => {
     if (!user?.id) { notify.error("Nicht angemeldet"); return; }
     const added = await patchLink(noteId, {
       meeting_id: meetingId, added_to_meeting_at: new Date().toISOString(), pending_for_jour_fixe: false,
     }, "Notiz zum Jour Fixe hinzugefügt");
-    if (added) { setMeetingSelectorOpen(false); setNoteForMeeting(null); }
+    if (!added) return;
+    // Titel und Datum kennt nur die Auswahl; der Server liefert die eingebettete
+    // Sitzung erst mit der nächsten Listenabfrage. Sie wird deshalb nach dem
+    // lokal bestätigten Patch gesetzt – die Erfolgsmeldung hängt nicht am Sync.
+    if (meetingDate) await repository.setMeetingPreview(noteId, { title: meetingTitle, meeting_date: meetingDate });
+    setMeetingSelectorOpen(false); setNoteForMeeting(null);
   };
   const markForNextJourFixe = async (noteId: string) => {
     if (!user?.id) { notify.error("Nicht angemeldet"); return; }
@@ -75,7 +80,8 @@ export function useQuickNoteLinks(data: ReturnType<typeof useQuickNotesData>, di
   };
   const removeNoteFromMeeting = async (noteId: string) => {
     if (!user?.id) { notify.error("Nicht angemeldet"); return; }
-    await patchLink(noteId, { meeting_id: null, added_to_meeting_at: null }, "Notiz vom Jour Fixe entfernt");
+    const removed = await patchLink(noteId, { meeting_id: null, added_to_meeting_at: null }, "Notiz vom Jour Fixe entfernt");
+    if (removed) await repository.setMeetingPreview(noteId, null);
   };
   const createCaseItemFromNote = async (note: QuickNote) => {
     if (!user || !currentTenant) { notify.error("Nicht angemeldet"); return; }

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { stripHtml, useQuickNotes } from "@/hooks/useQuickNotes";
 import { useNotificationHighlight } from "@/hooks/useNotificationHighlight";
 import { useQuickNoteDeepLink } from "@/features/quick-notes/useQuickNoteDeepLink";
+import { noteSnippetFor } from "@/features/quick-notes/search";
 import { InlineActionFeedback, useInlineActionFeedback } from "@/components/ui/inline-action-feedback";
 import { NoteCard } from "@/components/shared/NoteCard";
 import { NoteDialogs } from "@/components/shared/NoteDialogs";
@@ -293,6 +294,9 @@ export function QuickNotesList({
     selectable,
     selected: selectedIds?.has(note.id) ?? false,
     onToggleSelect,
+    // In Suchtreffern zeigt die Karte die Fundstelle; der Serverausschnitt hat
+    // Vorrang, lokal erzeugte Treffer bekommen denselben Ausschnitt aus dem Text.
+    searchSnippet: hook.searchActive ? noteSnippetFor(note, effectiveSearchQuery) : undefined,
     note,
     userId: hook.user?.id,
     isExpanded: hook.expandedNotes.has(note.id),

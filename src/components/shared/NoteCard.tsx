@@ -29,6 +29,7 @@ import { getCardBackground, stripHtml } from "@/hooks/useQuickNotes";
 import type { QuickNote } from "@/components/shared/QuickNotesList";
 import { applyMentionColors } from "@/utils/mentionColors";
 import { renderChecklistHtml, countChecklist, isNoteStale } from "@/components/shared/quickNoteBoard";
+import { searchSnippetSegments } from "@/features/quick-notes/search";
 
 interface NoteCardProps {
   note: QuickNote;
@@ -78,6 +79,8 @@ interface NoteCardProps {
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: (noteId: string) => void;
+  /** Markierter Ausschnitt der Volltextsuche; nur in Suchtreffern gesetzt. */
+  searchSnippet?: string | null;
 }
 
 export function NoteCard({
@@ -95,6 +98,7 @@ export function NoteCard({
   isInThemenspeicher = false,
   isTransferringToThemenspeicher = false,
   onSendToDaySlip, onToggleChecklist, selectable = false, selected = false, onToggleSelect,
+  searchSnippet,
 }: NoteCardProps) {
   const checklist = countChecklist(note.content);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -350,6 +354,15 @@ export function NoteCard({
         {note.sync_status === "pending" ? "Auf diesem Gerät gespeichert · Synchronisierung ausstehend" : note.sync_status === "conflict" ? "Synchronisierungskonflikt · lokaler Text bleibt erhalten" : "Synchronisierung fehlgeschlagen · lokaler Text bleibt erhalten"}
       </p>}
       <InlineActionFeedback message={actionFeedback} className="mt-1" />
+
+      {searchSnippet && (
+        <p className="mt-2 mb-1 rounded bg-primary/10 px-2 py-1 text-[13px] leading-[1.45] text-foreground" data-note-search-snippet>
+          <span className="sr-only">Fundstelle: </span>
+          {searchSnippetSegments(searchSnippet).map((segment, index) => segment.marked
+            ? <mark key={index} className="rounded-sm bg-primary/25 px-0.5 text-foreground">{segment.text}</mark>
+            : <span key={index}>{segment.text}</span>)}
+        </p>
+      )}
 
       <div
         ref={contentRef}

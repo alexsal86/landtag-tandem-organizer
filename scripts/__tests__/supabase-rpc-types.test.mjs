@@ -128,25 +128,77 @@ test('unterscheidet unbekannte und falsch benannte Argumente', t => {
   assert.match(renderReport(report), /Unbekannte Argumente bei supabase\.rpc/);
 });
 
-test('Spread-Objekte erzeugen keine falschen fehlenden Argumente', t => {
+test('löst lokale Objekt-Konstanten und einfache Spreads statisch auf', t => {
+  const report = collectRpcTypeReport(
+    fixture(t, {
+      functions: [['list_notes', 'p_tenant_id: string; p_limit: number; p_cursor?: string']],
+      sources: {
+        'src/features/g.ts': `
+          const filters = { p_tenant_id: "t" };
+          const page = { ...filters, p_limit: 10 } satisfies Record<string, unknown>;
+          export const load = (cursor?: string, request?: { args: object }) => {
+            supabase.rpc("list_notes", { ...filters, p_limit: 10 });
+            supabase.rpc("list_notes", page);
+            supabase.rpc("list_notes", { ...page, ...(cursor ? { p_cursor: cursor } : {}) });
+            supabase.rpc("list_notes", build());
+            supabase.rpc("list_notes", request?.args);
+          };
+        `,
+      },
+    }),
+  );
+  // Literal, Konstante, Spread aus Konstante und bedingter Spread sind prüfbar.
+  assert.equal(report.argumentChecks, 3);
+  assert.deepEqual(report.missingArguments, []);
+  assert.deepEqual(report.unknownArguments, []);
+  // Aufruf-Ergebnis und Parameter-Objekt bleiben ungeprüft, ohne Fehlermeldung.
+  assert.equal(report.unresolvedArguments.length, 2);
+  assert.doesNotMatch(renderReport(report), /Fehlende Pflichtargumente/);
+  assert.match(renderReport(report), /2 Aufruf\(e\) mit nicht statisch auflösbaren Argumenten/);
+  assert.match(renderReport(report), /keine auflösbare lokale Objekt-Konstante/);
+});
+
+test('meldet fehlende Pflichtargumente auch in aufgelösten Konstanten', t => {
+  const report = collectRpcTypeReport(
+    fixture(t, {
+      functions: [['save_note', 'p_tenant_id: string; p_content: string']],
+      sources: {
+        'src/features/j.ts': `
+          const args = { p_tenant_id: "t" };
+          supabase.rpc("save_note", args);
+        `,
+      },
+    }),
+  );
+  assert.deepEqual(report.missingArguments, [
+    { name: 'save_note', file: 'src/features/j.ts', line: 3, argument: 'p_content' },
+  ]);
+  assert.match(renderReport(report), /„p_content“ fehlt/);
+});
+
+test('nähere Bindungen verdecken äußere Objekt-Konstanten ohne falschen Befund', t => {
   const report = collectRpcTypeReport(
     fixture(t, {
       functions: [['list_notes', 'p_tenant_id: string; p_limit: number']],
       sources: {
-        'src/features/g.ts': `
-          const filters = { p_tenant_id: "t" };
-          supabase.rpc("list_notes", { ...filters, p_limit: 10 });
-          supabase.rpc("list_notes", build());
+        'src/features/i.ts': `
+          const args = { p_tenant_id: "t", p_limit: 5 };
+          export const withParameter = (args: unknown) => supabase.rpc("list_notes", args);
+          export const withLocal = () => {
+            let local = build();
+            local = args;
+            supabase.rpc("list_notes", local);
+          };
+          export const outer = () => supabase.rpc("list_notes", args);
         `,
       },
     }),
   );
   assert.deepEqual(report.missingArguments, []);
   assert.deepEqual(report.unknownArguments, []);
+  // Parameter und `let` verdecken die äußere Konstante; nur der äußere Aufruf wird geprüft.
+  assert.equal(report.argumentChecks, 1);
   assert.equal(report.unresolvedArguments.length, 2);
-  assert.match(renderReport(report), /2 Aufruf\(e\) mit nicht statisch auflösbaren Argumenten/);
-  assert.match(renderReport(report), /Argumente sind kein Objekt-Literal/);
-  assert.match(renderReport(report), /Spread oder berechnetem Namen/);
 });
 
 test('Baseline dokumentiert vorbestehende Abweichungen ohne neuen Befund', t => {

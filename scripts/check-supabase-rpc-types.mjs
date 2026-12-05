@@ -151,6 +151,148 @@ function stringConstants(sourceFile) {
   return constants;
 }
 
+/** Größte Spread-/Verweis-Tiefe; danach bleibt der Aufruf bewusst ungeprüft. */
+const MAX_ARGUMENT_DEPTH = 5;
+
+// Funktionsknoten zählen mit, damit Parameter (auch bei Arrow-Funktionen mit
+// Ausdruckskörper) nur im eigenen Funktionsbereich verdecken.
+const isScopeNode = node =>
+  ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node) || ts.isCaseBlock(node) || ts.isFunctionLike(node);
+
+/** Bereich, in dem eine Deklaration gilt (Block, Modul oder Quelldatei). */
+function declarationScope(node) {
+  for (let current = node.parent; current; current = current.parent) {
+    if (isScopeNode(current)) return current;
+  }
+  return undefined;
+}
+
+/** Gültigkeitsbereiche eines Verweises, innewohnend zuerst. */
+function enclosingScopes(node) {
+  const scopes = [];
+  for (let current = node.parent; current; current = current.parent) {
+    if (isScopeNode(current)) scopes.push(current);
+  }
+  return scopes;
+}
+
+/**
+ * Alle Namensbindungen einer Datei in Quelltextreihenfolge. Auch Parameter,
+ * Importe und Destrukturierung zählen mit, damit eine nähere nicht-konstante
+ * Bindung eine äußere Objekt-Konstante verdeckt, statt einen falschen Befund
+ * auf deren Argumente zu erzeugen. Nur `const` mit Initialisierer gilt als
+ * auflösbar.
+ */
+function localBindings(sourceFile) {
+  const bindings = [];
+  const add = (name, node, { constant = false, initializer } = {}) => {
+    bindings.push({
+      name,
+      node,
+      constant,
+      initializer,
+      scope: declarationScope(node),
+      start: node.getStart(sourceFile),
+    });
+  };
+  const bindingNames = name => {
+    if (ts.isIdentifier(name)) return [name.text];
+    if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+      return name.elements.flatMap(element =>
+        ts.isBindingElement(element) ? bindingNames(element.name) : [],
+      );
+    }
+    return [];
+  };
+  const visit = node => {
+    if (ts.isVariableDeclaration(node)) {
+      const constant = ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) !== 0;
+      for (const name of bindingNames(node.name)) {
+        add(name, node, { constant: constant && Boolean(node.initializer), initializer: node.initializer });
+      }
+    } else if (ts.isParameter(node)) {
+      for (const name of bindingNames(node.name)) add(name, node);
+    } else if (ts.isImportSpecifier(node) || ts.isImportClause(node) || ts.isNamespaceImport(node)) {
+      if (node.name) for (const name of bindingNames(node.name)) add(name, node);
+    } else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name) {
+      add(node.name.text, node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return bindings;
+}
+
+/**
+ * Nächstgelegene vorherige Bindung desselben Namens im Gültigkeitsbereich des
+ * Verweises. Verdeckt eine nähere Bindung eine äußere Konstante, bleibt der
+ * Aufruf ungeprüft.
+ */
+function resolveLocalBinding(identifier, bindings) {
+  const start = identifier.getStart();
+  for (const scope of enclosingScopes(identifier)) {
+    let found;
+    for (const binding of bindings) {
+      if (binding.scope !== scope || binding.name !== identifier.text || binding.start >= start) continue;
+      if (!found || binding.start > found.start) found = binding;
+    }
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Löst Argumentnamen statisch auf: Objekt-Literale, lokale `const`-Objekte und
+ * Spreads daraus, auch bedingte Spreads mit zwei Objekt-Literalen. Alles andere
+ * (Aufrufe, Parameter, Importe, berechnete Namen, Zyklen, zu tiefe Ketten)
+ * bleibt unaufgelöst, damit keine falschen Befunde entstehen.
+ */
+function resolveArgumentNames(node, sourceFile, bindings) {
+  const resolve = (current, seen, depth) => {
+    const value = unwrap(current);
+    if (!value || depth > MAX_ARGUMENT_DEPTH) return null;
+    if (ts.isObjectLiteralExpression(value)) {
+      const names = [];
+      let dynamic = false;
+      for (const property of value.properties) {
+        if (ts.isSpreadAssignment(property)) {
+          const spread = resolve(property.expression, seen, depth + 1);
+          if (!spread) {
+            dynamic = true;
+            continue;
+          }
+          names.push(...spread.names);
+          dynamic = dynamic || spread.dynamic;
+          continue;
+        }
+        if (property.name && !ts.isComputedPropertyName(property.name)) {
+          names.push(unquote(property.name.getText(sourceFile)));
+        } else {
+          dynamic = true;
+        }
+      }
+      return { names: [...new Set(names)], dynamic };
+    }
+    if (ts.isIdentifier(value)) {
+      const binding = resolveLocalBinding(value, bindings);
+      if (!binding || !binding.constant || !binding.initializer || seen.has(binding.node)) return null;
+      seen.add(binding.node);
+      return resolve(binding.initializer, seen, depth + 1);
+    }
+    if (ts.isConditionalExpression(value)) {
+      const left = resolve(value.whenTrue, new Set(seen), depth + 1);
+      const right = resolve(value.whenFalse, new Set(seen), depth + 1);
+      if (!left || !right) return null;
+      return {
+        names: [...new Set([...left.names, ...right.names])],
+        dynamic: left.dynamic || right.dynamic,
+      };
+    }
+    return null;
+  };
+  return resolve(node, new Set(), 0);
+}
+
 function rpcNames(node, constants) {
   const expression = unwrap(node);
   if (!expression) return [];
@@ -164,12 +306,14 @@ function rpcNames(node, constants) {
 
 /**
  * Sammelt supabase.rpc-Aufrufe mit auflösbarem Namen; dynamische Namen landen in
- * `unresolved`. Argumentobjekte werden nur geprüft, wenn sie als Objekt-Literal
- * mit festen Namen vorliegen; alles andere landet in `unresolvedArguments`.
+ * `unresolved`. Argumentnamen werden geprüft, wenn sie sich statisch auflösen
+ * lassen (Objekt-Literale, lokale const-Objekte, Spreads daraus); alles andere
+ * landet in `unresolvedArguments`.
  */
 export function parseClientCalls(source, fileName, functions = new Map()) {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
   const constants = stringConstants(sourceFile);
+  const bindings = localBindings(sourceFile);
   const calls = [];
   const unresolved = [];
   const missingArguments = [];
@@ -177,6 +321,7 @@ export function parseClientCalls(source, fileName, functions = new Map()) {
   const misnamedArguments = [];
   const unresolvedArguments = [];
   let argumentChecks = 0;
+  let dynamicChecks = 0;
   const visit = node => {
     if (
       ts.isCallExpression(node) &&
@@ -190,20 +335,18 @@ export function parseClientCalls(source, fileName, functions = new Map()) {
         calls.push({ name, file: fileName, line });
         const signature = functions.get(name);
         if (!signature || node.arguments.length < 2) continue;
-        const args = unwrap(node.arguments[1]);
-        if (!args || !ts.isObjectLiteralExpression(args)) {
-          unresolvedArguments.push({ name, file: fileName, line, reason: 'Argumente sind kein Objekt-Literal' });
+        const args = resolveArgumentNames(node.arguments[1], sourceFile, bindings);
+        if (!args) {
+          unresolvedArguments.push({
+            name,
+            file: fileName,
+            line,
+            reason: 'Argumente sind kein Objekt-Literal und keine auflösbare lokale Objekt-Konstante',
+          });
           continue;
         }
-        const provided = [];
-        let dynamic = false;
-        for (const property of args.properties) {
-          if (!property.name || ts.isComputedPropertyName(property.name) || ts.isSpreadAssignment(property)) {
-            dynamic = true;
-            continue;
-          }
-          provided.push(unquote(property.name.getText(sourceFile)));
-        }
+        const provided = args.names;
+        const dynamic = args.dynamic;
         if (!signature.resolvable) {
           unresolvedArguments.push({ name, file: fileName, line, reason: 'Args im Typ nicht als Literal hinterlegt' });
           continue;
@@ -230,11 +373,12 @@ export function parseClientCalls(source, fileName, functions = new Map()) {
           }
         }
         if (dynamic) {
+          dynamicChecks += 1;
           unresolvedArguments.push({
             name,
             file: fileName,
             line,
-            reason: 'Objekt-Literal mit Spread oder berechnetem Namen',
+            reason: 'Spread aus nicht auflösbarer Quelle oder berechneter Name',
           });
         }
       }
@@ -242,7 +386,16 @@ export function parseClientCalls(source, fileName, functions = new Map()) {
     ts.forEachChild(node, visit);
   };
   visit(sourceFile);
-  return { calls, unresolved, missingArguments, unknownArguments, misnamedArguments, unresolvedArguments, argumentChecks };
+  return {
+    calls,
+    unresolved,
+    missingArguments,
+    unknownArguments,
+    misnamedArguments,
+    unresolvedArguments,
+    argumentChecks,
+    dynamicChecks,
+  };
 }
 
 function sourceFiles(root) {
@@ -269,6 +422,7 @@ export function collectRpcTypeReport(root, options = {}) {
   const misnamedArguments = [];
   const unresolvedArguments = [];
   let argumentChecks = 0;
+  let dynamicChecks = 0;
   for (const file of sourceFiles(absoluteRoot)) {
     const fileName = relative(absoluteRoot, file).replaceAll('\\', '/');
     const parsed = parseClientCalls(readFileSync(file, 'utf8'), fileName, functions);
@@ -279,6 +433,7 @@ export function collectRpcTypeReport(root, options = {}) {
     misnamedArguments.push(...parsed.misnamedArguments);
     unresolvedArguments.push(...parsed.unresolvedArguments);
     argumentChecks += parsed.argumentChecks;
+    dynamicChecks += parsed.dynamicChecks;
   }
   const referenced = [...new Set(calls.map(call => call.name))].sort();
   const missing = referenced.filter(name => !functions.has(name));
@@ -294,6 +449,7 @@ export function collectRpcTypeReport(root, options = {}) {
     unresolved,
     missing,
     argumentChecks,
+    dynamicChecks,
     missingArguments: absent.open,
     unknownArguments: unknown.open,
     misnamedArguments: misnamed.open,
@@ -414,7 +570,12 @@ export function renderReport(report) {
     !report.unknownArguments?.length &&
     !report.misnamedArguments?.length
   ) {
-    lines.push(`[supabase-rpc-types] ${report.argumentChecks ?? 0} Argumentliste(n) stimmen mit den Database-Args überein.`);
+    const partial = report.dynamicChecks
+      ? `, davon ${report.dynamicChecks} mit unvollständiger Liste (nur bekannte Namen geprüft)`
+      : '';
+    lines.push(
+      `[supabase-rpc-types] ${report.argumentChecks ?? 0} Argumentliste(n) statisch geprüft${partial}; keine Abweichung zu den Database-Args.`,
+    );
   }
   return lines.join('\n');
 }

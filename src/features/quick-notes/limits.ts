@@ -52,6 +52,24 @@ export function noteLengthError(title: string | null | undefined, content: strin
   return null;
 }
 
+/** Sichtbarer Text einer Notiz: leere HTML-Gerüste zählen nicht als Inhalt. */
+const noteText = (value: string | null | undefined) =>
+  (value ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/gi, " ").trim();
+
+/**
+ * Eine Neuanlage braucht sichtbaren Titel oder Inhalt. Die Oberfläche prüft das
+ * bereits vor dem Absenden; dieselbe Regel steht hier, damit kein anderer
+ * Aufrufer eine leere Notiz in den Ausgangskorb legen kann. Änderungen einer
+ * vorhandenen Notiz und reine Metadaten sind nicht betroffen.
+ */
+export function newNoteEmptyError(
+  title: string | null | undefined,
+  content: string | null | undefined,
+): string | null {
+  if (noteText(title) || noteText(content)) return null;
+  return "Eine neue Notiz braucht einen Titel oder Inhalt.";
+}
+
 export type VersionCandidate = { id: string; createdAt: number };
 
 /**
