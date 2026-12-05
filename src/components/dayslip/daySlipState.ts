@@ -64,6 +64,14 @@ export function appendEntries(day: DaySlipDayData, entries: Array<DaySlipLineEnt
   const timestamps = { ...day.lineTimestamps };
   const texts = new Set(existing.filter(line => !sources[line.id]).map(line => normalizeLineText(line.text)));
   const sourceLines = new Map(Object.entries(sources).map(([lineId, source]) => [`${source.type}:${source.id}`, lineId]));
+  // Eine noch offene, unverknüpfte Zeile mit demselben Text ist dieselbe Arbeit:
+  // Die Quelle wird an sie gehängt, statt eine zweite identische Zeile anzulegen.
+  // Abgehakte oder bereits zugeordnete Zeilen bleiben unberührt.
+  const struck = new Set(day.struckLineIds ?? day.struckLines ?? []);
+  const resolvedIds = new Set((day.resolved ?? []).map(item => item.lineId));
+  const freeTextIds = new Map(existing
+    .filter(line => !sources[line.id] && !struck.has(line.id) && !resolvedIds.has(line.id))
+    .map(line => [normalizeLineText(line.text), line.id]));
   const upgraded = new Set<string>();
   const added = entries.filter(entry => {
     if (!entry.text.trim()) return false;
@@ -77,12 +85,21 @@ export function appendEntries(day: DaySlipDayData, entries: Array<DaySlipLineEnt
         }
         return false;
       }
+      const sameTextId = deduplicateText ? freeTextIds.get(normalizeLineText(entry.text)) : undefined;
+      if (sameTextId) {
+        sources[sameTextId] = entry.source;
+        sourceLines.set(key, sameTextId);
+        freeTextIds.delete(normalizeLineText(entry.text));
+        upgraded.add(sameTextId);
+        return false;
+      }
       sourceLines.set(key, entry.id);
       sources[entry.id] = entry.source;
     } else {
       const key = normalizeLineText(entry.text);
       if (deduplicateText && texts.has(key)) return false;
       texts.add(key);
+      freeTextIds.set(key, entry.id);
     }
     timestamps[entry.id] = { addedAt: new Date().toISOString() };
     return true;

@@ -926,6 +926,10 @@ export const daySlipLifecycleScenario: TestScenario = {
         };
         freshStore["2026-11-12"] = { ...freshStore["2026-11-12"], carriedTo: { "old-3": "2026-11-13" } };
         const freshAges = carryAgesForDay(freshStore, "2026-11-13");
+        // Eine Brücke (z. B. aus einer Aufgabe) mit demselben Text hängt sich an die
+        // offene Zeile, statt sie zu verdoppeln; deren Alter bleibt bestehen.
+        const linked = appendEntries(oldStore["2026-11-13"], [{ id: "bridge", text: oldText, source: { type: "task", id: "task-age" } }]);
+        const linkedAge = carryAgesForDay({ ...oldStore, "2026-11-13": linked }, "2026-11-13")["old-4"];
         const { day: without, removed } = removeLineFromDay(sheet, id);
         const restored = removed ? restoreLineToDay(without, removed) : without;
         const merged = mergeDaySlipsWithBase(sheet, sheet, { ...sheet, carryCount: undefined }).day;
@@ -952,6 +956,9 @@ export const daySlipLifecycleScenario: TestScenario = {
           alterNenntHerkunft: oldAges["old-4"]?.sinceDayKey === "2026-11-10" && oldAges["old-4"].evidence === "text",
           alterLoestFrageAus: oldStale.length === 1 && oldStale[0].count === 3 && oldStale[0].derived === true,
           neueZeilenErbenKeinAlter: !freshAges.fresh && !freshAges["fresh-same"],
+          verknuepfenBehaeltZeile: extractLinesFromHtml(linked.html).length === 1 && linked.sources?.["old-4"]?.id === "task-age",
+          verknuepfenBehaeltAlter: linkedAge?.count === 3 && linkedAge.derived === true,
+          verknuepfenStempeltNichtNeu: linked.lineTimestamps?.["old-4"] === undefined,
         };
         const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
         return failed.length
