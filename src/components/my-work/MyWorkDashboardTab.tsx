@@ -1,5 +1,6 @@
 import { DeputyAppointmentFocus } from "./DeputyAppointmentFocus";
 import { TodayPrioritiesCard } from "./TodayPrioritiesCard";
+import { DashboardTimeQuickCard } from "./time/DashboardTimeQuickCard";
 import { DashboardSpecialDayHint } from "./DashboardSpecialDayHint";
 import { SignatureFolder } from "./SignatureFolder";
 import { AppointmentChangeBanner, AppointmentChangeSentList, useAlerts as useChangeAlerts } from "@/features/appointments/change-alerts/AppointmentChangeAlerts";
@@ -207,6 +208,7 @@ export function MyWorkDashboardTab() {
       {isDeputyView && <TodayBriefingPanel />}
       <div className="grid grid-cols-1 gap-4 items-start lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
+          {isEmployeeView && <DashboardTimeQuickCard />}
           {isEmployeeView && <TodayPrioritiesCard deadlines={deadlines} />}
           {!isDeputyView && <UrgentRequestsWidget />}
           <AppointmentsWidget isDeputyView={isDeputyView} dashboardData={dashboardData} now={now} />

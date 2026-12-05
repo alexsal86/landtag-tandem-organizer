@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { mentionColors } from "@/utils/mentionColors";
 import { getHashedColor } from "@/utils/userColors";
 import { cn } from "@/lib/utils";
+import { useUserStatus } from "@/hooks/useUserStatus";
 import type { TeamDataIssues, TeamMemberViewModel } from "@/components/my-work/hooks/useMyWorkTeamData";
 import { formatWorkdays, isDefaultWorkdays } from "@/features/timetracking/weeklyTarget";
 
@@ -29,6 +30,9 @@ export function TeamMemberRow({ member, onOpenEmployeeArea, dataIssues }: TeamMe
   const hours = (minutes: number) => (minutes / 60).toLocaleString("de-DE", { maximumFractionDigits: 1 });
   const percentage = member.weeklyTargetMinutes > 0
     ? Math.min(100, (member.weeklyWorkedMinutes / member.weeklyTargetMinutes) * 100) : 0;
+  const { usersWithStatus, getStatusDisplay } = useUserStatus();
+  const presence = usersWithStatus.find((entry) => entry.user_id === member.userId);
+  const reachability = getStatusDisplay(presence?.status);
   const displayName = dataIssues?.profiles ? "Profil nicht geladen" : member.displayName;
   const timeEntriesAvailable = !dataIssues?.timeEntries;
   // Die Tagesnamen nur zeigen, wenn der Plan von Mo–Fr abweicht.
@@ -48,6 +52,10 @@ export function TeamMemberRow({ member, onOpenEmployeeArea, dataIssues }: TeamMe
           <p className="text-sm text-muted-foreground">
             {member.hoursPerWeek.toLocaleString("de-DE")} h/Woche · {member.daysPerWeek} {member.daysPerWeek === 1 ? "Tag" : "Tage"}
             {workdaysLabel && ` (${workdaysLabel})`}
+          </p>
+          <p className="text-xs text-muted-foreground" aria-label={`Erreichbarkeit: ${reachability.label}`}>
+            <span aria-hidden="true">{reachability.emoji}</span> {presence ? reachability.label : "Nicht angemeldet"}
+            {presence?.status?.custom_message ? ` · ${presence.status.custom_message}` : ""}
           </p>
         </div>
       </div>
