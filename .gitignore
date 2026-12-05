@@ -31,3 +31,6 @@ __pycache__/
 
 # Lokale Exporte (z. B. PARLIS-CSV)
 exports/
+
+# Generierte Coverage-Berichte (npm run test:coverage)
+coverage/
