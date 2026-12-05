@@ -71,11 +71,10 @@ export function ActiveSessionsCard(): React.JSX.Element {
 
       const { data, error } = await supabase
         .from("user_sessions")
-        .select("id, device_info, session_id, device_id, ip_address, last_active_at, created_at, is_current")
+        .select("id, user_id, device_info, session_id, device_id, ip_address, last_active_at, created_at, is_current")
         .eq("user_id", user.id)
         .order("last_active_at", { ascending: false })
-        .limit(10)
-        .returns();
+        .limit(10);
 
       if (error) throw error;
       setSessions(data ?? []);

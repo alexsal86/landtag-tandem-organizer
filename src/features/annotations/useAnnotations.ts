@@ -1,11 +1,93 @@
 import { useEffect, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import { annotationPatchMatches } from "./annotationModel";
-import type { AnnotationPatch, AnnotationColor, DocumentAnnotation, DraftAnnotation, AnnotationFileKind } from "./types";
+import type { AnnotationPatch, AnnotationColor, AnnotationSelector, AnnotationTextPage, AnnotationType, DocumentAnnotation, DraftAnnotation, AnnotationFileKind, FracPoint, FracRect } from "./types";
 
-const BASE_COLS = "id, tenant_id, document_id, parent_id, file_kind, file_version, annotation_type, page_number, target_selector, quote_text, color, content, resolved, created_by, created_at, updated_at";
-const COLS = `${BASE_COLS}, assigned_to`;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const parseRect = (value: unknown): FracRect | null => {
+  if (!isRecord(value) || typeof value.x !== "number" || typeof value.y !== "number"
+    || typeof value.w !== "number" || typeof value.h !== "number") return null;
+  return { x: value.x, y: value.y, w: value.w, h: value.h };
+};
+
+const parsePoint = (value: unknown): FracPoint | null => {
+  if (!isRecord(value) || typeof value.x !== "number" || typeof value.y !== "number") return null;
+  return { x: value.x, y: value.y };
+};
+
+const parseTextPage = (value: unknown): AnnotationTextPage | null => {
+  if (!isRecord(value) || !Array.isArray(value.rects) || typeof value.page_number !== "number"
+    || typeof value.quote_text !== "string") return null;
+  const rects = value.rects.flatMap((rect) => parseRect(rect) ?? []);
+  return { page_number: value.page_number, rects, quote_text: value.quote_text };
+};
+
+const parseSelector = (value: unknown): AnnotationSelector => {
+  if (!isRecord(value)) return {};
+  const selector: AnnotationSelector = {};
+  if (Array.isArray(value.pages)) {
+    selector.pages = value.pages.flatMap((page) => parseTextPage(page) ?? []);
+  }
+  if (Array.isArray(value.rects)) {
+    selector.rects = value.rects.flatMap((rect) => parseRect(rect) ?? []);
+  }
+  if (Array.isArray(value.points)) {
+    selector.points = value.points.flatMap((point) => parsePoint(point) ?? []);
+  }
+  return selector;
+};
+
+const parseFileKind = (value: string): AnnotationFileKind => value === "image" ? "image" : "pdf";
+const parseAnnotationType = (value: string): AnnotationType => {
+  switch (value) {
+    case "highlight":
+    case "rect":
+    case "polygon":
+    case "arrow":
+    case "note":
+      return value;
+    default:
+      return "note";
+  }
+};
+const parseColor = (value: string): AnnotationColor => {
+  switch (value) {
+    case "green":
+    case "red":
+    case "blue":
+      return value;
+    default:
+      return "yellow";
+  }
+};
+
+const normalizeDocumentAnnotation = (
+  row: Database["public"]["Tables"]["document_annotations"]["Row"],
+): DocumentAnnotation => ({
+  id: row.id,
+  tenant_id: row.tenant_id,
+  document_id: row.document_id,
+  parent_id: row.parent_id,
+  assigned_to: row.assigned_to,
+  task_id: null,
+  task_status: null,
+  file_kind: parseFileKind(row.file_kind),
+  file_version: row.file_version,
+  annotation_type: parseAnnotationType(row.annotation_type),
+  page_number: row.page_number,
+  target_selector: parseSelector(row.target_selector),
+  quote_text: row.quote_text,
+  color: parseColor(row.color),
+  content: row.content,
+  resolved: row.resolved,
+  created_by: row.created_by,
+  created_at: row.created_at,
+  updated_at: row.updated_at,
+});
 const key = (documentId: string) => ["document-annotations", documentId];
 
 export function useAnnotations(documentId: string | null) {
@@ -16,23 +98,16 @@ export function useAnnotations(documentId: string | null) {
     staleTime: 30_000,
     queryFn: async (): Promise<{ rows: DocumentAnnotation[]; workflowReady: boolean }> => {
       const [annotations, links] = await Promise.all([
-        supabase.from("document_annotations").select(COLS).eq("document_id", documentId!)
+        supabase.from("document_annotations").select("*").eq("document_id", documentId!)
           .order("page_number", { ascending: true, nullsFirst: true }).order("created_at"),
         supabase.from("document_annotation_tasks").select("annotation_id,task_id").eq("document_id", documentId!),
       ]);
-      let rows = annotations.data as unknown as DocumentAnnotation[] | null;
-      let assignedReady = true;
-      if (annotations.error) {
-        if (!["42703", "PGRST204"].includes(annotations.error.code) || !annotations.error.message.includes("assigned_to")) throw annotations.error;
-        const previous = await supabase.from("document_annotations").select(BASE_COLS).eq("document_id", documentId!)
-          .order("page_number", { ascending: true, nullsFirst: true }).order("created_at");
-        if (previous.error) throw previous.error;
-        rows = previous.data as unknown as DocumentAnnotation[]; assignedReady = false;
-      }
+      if (annotations.error) throw annotations.error;
+      const rows = (annotations.data ?? []).map(normalizeDocumentAnnotation);
       if (links.error && !["42P01", "PGRST205"].includes(links.error.code)) throw links.error;
       const tasks = new Map<string, string>((links.data ?? []).filter(link => !!link.annotation_id).map(link => [link.annotation_id!, link.task_id] as [string, string]));
-      return { rows: (rows ?? []).map(row => ({ ...row, assigned_to: row.assigned_to ?? null, task_id: tasks.get(row.id) ?? null, task_status: null })),
-        workflowReady: assignedReady && !links.error };
+      return { rows: rows.map(row => ({ ...row, task_id: tasks.get(row.id) ?? null, task_status: null })),
+        workflowReady: !links.error };
     },
   });
   const taskIdsKey = (list.data?.rows ?? []).flatMap(row => row.task_id ? [row.task_id] : []).sort().join(',');
@@ -49,7 +124,6 @@ export function useAnnotations(documentId: string | null) {
   const annotations = useMemo(() => (list.data?.rows ?? []).map(row => ({ ...row,
     task_status: row.task_id ? taskStatuses.data?.get(row.task_id) ?? null : null,
   })), [list.data, taskStatuses.data]);
-  const columns = list.data?.workflowReady ? COLS : BASE_COLS;
   const invalidate = () => {
     return Promise.all([
       qc.invalidateQueries({ queryKey: key(documentId ?? "none") }),
@@ -92,9 +166,9 @@ export function useAnnotations(documentId: string | null) {
         annotation_type: args.draft.annotation_type, page_number: args.draft.page_number,
         target_selector: JSON.parse(JSON.stringify(args.draft.target_selector)), quote_text: args.draft.quote_text,
         color: args.color, content: args.content, created_by: args.userId,
-      }).select(columns).single();
+      }).select("*").single();
       if (error) throw error;
-      return { ...data, assigned_to: (data as unknown as DocumentAnnotation).assigned_to ?? null, task_id: null, task_status: null } as unknown as DocumentAnnotation;
+      return normalizeDocumentAnnotation(data);
     },
     onSuccess: invalidate,
   });
@@ -103,14 +177,14 @@ export function useAnnotations(documentId: string | null) {
       let query = supabase.from("document_annotations").update({ ...args.patch, ...(args.patch.target_selector ? { target_selector: JSON.parse(JSON.stringify(args.patch.target_selector)) } : {}) })
         .eq("id", args.id).eq("document_id", documentId!);
       if (args.expected) {
-        const current = await supabase.from("document_annotations").select(columns).eq("id", args.id).eq("document_id", documentId!).single();
+        const current = await supabase.from("document_annotations").select("*").eq("id", args.id).eq("document_id", documentId!).single();
         if (current.error) throw current.error;
-        if (!annotationPatchMatches(current.data, args.expected)) throw new Error("Diese Anmerkung wurde inzwischen geändert. Bitte die aktuelle Fassung prüfen.");
+        if (!annotationPatchMatches(normalizeDocumentAnnotation(current.data), args.expected)) throw new Error("Diese Anmerkung wurde inzwischen geändert. Bitte die aktuelle Fassung prüfen.");
         query = query.eq("updated_at", current.data.updated_at);
       }
-      const { data, error } = await query.select(columns).single();
+      const { data, error } = await query.select("*").single();
       if (error) throw error;
-      return { ...data, assigned_to: (data as unknown as DocumentAnnotation).assigned_to ?? null, task_id: null, task_status: null } as unknown as DocumentAnnotation;
+      return normalizeDocumentAnnotation(data);
     },
     onSuccess: invalidate,
   });

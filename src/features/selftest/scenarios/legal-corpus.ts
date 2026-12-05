@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { TestScenario } from "../types";
 import { applyLegalImport, prepareLegalImport } from "@/features/knowledge/legal-import/adapters/flow";
+import { legalActImportFixture } from "@/features/knowledge/legal-import/fixtures";
 import { analyzeImportPreview } from "@/features/knowledge/legal-import/preview";
 import {
   confirmationHints,
@@ -483,16 +484,9 @@ export const legalCorpusScenario: TestScenario = {
     },
     {
       id: "admin-access",
-      label: "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht",
+      label: "Verwaltungszugriff: Dateiprüfung und Bestätigungspflicht",
       kind: "logic",
       run: async () => {
-        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
-        const overview = await call("legal_corpus_admin_overview");
-        const denied = overview.error?.code === "42501";
-        const readable = overview.error === null
-          && overview.data !== null
-          && typeof overview.data === "object"
-          && typeof (overview.data as { acts?: unknown }).acts === "number";
         const jsonOk = validateImportFile({ name: "fassung.json", size: 1024 }).ok;
         const xmlOk = validateImportFile({ name: "fassung.xml", size: 1024 }).ok;
         const executableRejected = !validateImportFile({ name: "fassung.exe", size: 1024 }).ok;
@@ -506,15 +500,37 @@ export const legalCorpusScenario: TestScenario = {
             requiresConfirmation: true,
           }],
         }).length === 1;
-        const ok = (denied || readable) && jsonOk && xmlOk && executableRejected && synthetic && confirmations;
+        const ok = jsonOk && xmlOk && executableRejected && synthetic && confirmations;
+        return {
+          ok,
+          message: ok
+            ? "Dateitypen, synthetische Kennzeichnung und Bestätigungspflicht sind geprüft."
+            : "Verwaltungs-Selbsttest nicht bestanden.",
+          details: { jsonOk, xmlOk, executableRejected, synthetic, confirmations },
+        };
+      },
+    },
+    {
+      id: "admin-access-rpc",
+      label: "Verwaltungs-RPC liefert Kennzahlen nur an Superadmins",
+      kind: "db",
+      run: async () => {
+        const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
+        const overview = await call("legal_corpus_admin_overview");
+        const denied = overview.error?.code === "42501";
+        const readable = overview.error === null
+          && overview.data !== null
+          && typeof overview.data === "object"
+          && typeof (overview.data as { acts?: unknown }).acts === "number";
+        const ok = denied || readable;
         return {
           ok,
           message: ok
             ? denied
-              ? "Die Verwaltungs-RPC verweigert regulären Nutzern den Zugriff; Dateitypen, synthetische Kennzeichnung und Bestätigungspflicht sind geprüft."
-              : "Die Verwaltungs-RPC liefert Superadmins aggregierte Kennzahlen; Dateitypen, synthetische Kennzeichnung und Bestätigungspflicht sind geprüft."
-            : "Verwaltungs-Selbsttest nicht bestanden.",
-          details: { denied, readable, jsonOk, xmlOk, executableRejected, synthetic, confirmations, error: overview.error?.code ?? null },
+              ? "Die Verwaltungs-RPC verweigert regulären Nutzern den Zugriff."
+              : "Die Verwaltungs-RPC liefert Superadmins aggregierte Kennzahlen."
+            : "Verwaltungs-RPC lieferte ein unerwartetes Ergebnis.",
+          details: { denied, readable, error: overview.error?.code ?? null },
         };
       },
     },
@@ -523,8 +539,11 @@ export const legalCorpusScenario: TestScenario = {
       label: "Importvorschau weist Struktur, Fassungsdaten und Abweichungen aus",
       kind: "logic",
       run: async () => {
+        // Eine Vorschau mit Übernahmeabsicht stammt aus einem geparsten Entwurf.
+        // Die synthetische Importfixture liefert genau die Fassungsdaten, die der
+        // Assistent vor der Übernahme prüfen muss.
         const analysis = analyzeImportPreview({
-          document: null,
+          document: legalActImportFixture,
           outline: [
             { label: "§ 1", heading: "Zweck", type: "paragraph", depth: 1, page: null },
             { label: "§ 3", heading: "Geltung", type: "paragraph", depth: 1, page: null },
@@ -536,7 +555,7 @@ export const legalCorpusScenario: TestScenario = {
         });
         const gap = analysis.structure.findings.some((finding) => finding.code === "numbering_gap");
         const unreadable = analysis.deviations.some((finding) => finding.code === "identity_unchecked");
-        const counts = analysis.structure.provisions === 2 && analysis.structure.paragraphs === 2;
+        const counts = analysis.structure.provisions === 3 && analysis.structure.paragraphs === 2;
         const notBlocking = analysis.blocking === false;
         const ok = gap && unreadable && counts && notBlocking;
         return {
@@ -551,7 +570,7 @@ export const legalCorpusScenario: TestScenario = {
     {
       id: "quality-workflow",
       label: "Qualitätsdashboard, Konfliktworkflow und anonyme Nutzungszähler",
-      kind: "logic",
+      kind: "db",
       run: async () => {
         const call = (supabase.rpc as unknown as RpcCall).bind(supabase);
         const quality = await call("legal_corpus_quality_dashboard", { p_days: 365 });

@@ -1,6 +1,53 @@
 # Architektur für Fraktion und Abgeordnetenbüros
 
-**Stand** 3. Dezember 2026 · **Repository-Basis** eda4b57d295f08e9ed0c6a6b4945205f293be63b
+**Stand** 5. Dezember 2026 · **Repository-Basis** eda4b57d295f08e9ed0c6a6b4945205f293be63b
+
+## Vereinfachtes Integrationsmodell (verbindlich ab 5. Dezember 2026)
+
+Dieser Abschnitt ersetzt den bisherigen Zielvertrag für die Fraktion-Büro-Zusammenarbeit.
+Ziel ist keine eigenständige parlamentarische Managementsoftware, sondern die
+unkomplizierte gemeinsame Nutzung der vorhandenen Aufgaben-, Entscheidungs-,
+Kommentar-, Benachrichtigungs- und Meine-Arbeit-Funktionen. Es gelten genau zwei
+Arbeitsabläufe:
+
+1. **Entscheidung mit Abgeordneten.** Ein parlamentarischer Berater erstellt eine
+   normale Entscheidung im Fraktionsmandanten, wählt Abgeordnete als Teilnehmer und
+   fügt bei Bedarf einen Entwurf bei. Die Abgeordneten sehen die Entscheidung unter
+   *Meine Arbeit*, antworten mit Ja, Nein oder Enthaltung, und der Berater sieht
+   Antworten und Ergebnis in der bestehenden Entscheidungsübersicht.
+2. **Aufgabe vom Büro an den Berater.** Ein Abgeordnetenbüro erstellt eine normale
+   Aufgabe und weist sie einem parlamentarischen Berater der zugeordneten Fraktion zu.
+   Der Berater sieht die Aufgabe unter *Meine Arbeit*, bearbeitet sie, ergänzt seine
+   Antwort und gibt sie an das Büro zurück. Das Büro sieht jederzeit den normalen
+   Bearbeitungsstatus.
+
+Grundlagen und Grenzen:
+
+- Verwendet werden ausschließlich die vorhandenen Fachfunktionen. Die
+  Aufgaben-Stafette wird nur für die Rückgabe der Aufgabe genutzt.
+- Zugriff entsteht ausschließlich durch die ausdrückliche Zuordnung am Objekt:
+  Teilnahme an der Entscheidung bzw. Zeile in `task_assignees`. Nicht zugewiesene
+  interne Büro- und Fraktionsdaten bleiben geschützt.
+- Fraktion und Büro verbindet allein eine aktive, zeitlich gültige
+  `fraktion_buero_links`-Zuordnung (`private.active_link_between`).
+- Der aktive Mandant wird nicht gewechselt: Jede Anfrage trägt den Mandanten des
+  Objekts (`x-tenant-id`, `DecisionRequestContext`); die Fraktionsteilnahme der
+  Abgeordneten folgt aus der abgeleiteten Mitgliedschaft, die Aufgabenfreigabe aus
+  `public.task_linked_access` und `list_task_assignees`.
+- Empfängerauswahl: eigene aktive Mitglieder sowie – aus einem Büro – die
+  parlamentarischen Berater der zugeordneten Fraktion bzw. – aus der Fraktion – die
+  Abgeordneten der zugeordneten Büros.
+- Nicht mehr benötigt und deshalb nicht weiter ausgebaut (Bestand und Daten bleiben
+  erhalten): Austauschpakete (`fraktion_exchange_*`), die Berater-Werkbank als
+  eigener Fraktionsvorgang, Kollaborationsbestätigungen (`tenant_collaborations`),
+  Fraktions-Fachvermerke, Arbeitskreise, Beschlussregister und zusätzliche
+  Freigabeketten. Die Abschnitte 2–7 dieses Dokuments bleiben als Bestandsaufnahme
+  und Sicherheitsinventar gültig; ihre Zielaussagen zu diesen Modulen sind nicht mehr
+  verbindlich.
+- Abnahme der beiden Arbeitsabläufe: getrennte Konten, ein Büro mit Abgeordnetem und
+  ein Fraktionsberater, gemeinsame Zuordnung; Prüfung von Anlage, Empfängerauswahl,
+  Antwort, Rückgabe, Sichtbarkeit des Status und Sperre nach Zuordnungsende.
+  Datenbanktest: `npm run test:fraktion-shared-workflows:db`.
 
 Das Zielmodell ist verbindlich für die Umsetzung. Eine Installation betreibt null oder eine Fraktion und beliebig viele eigenständige Abgeordnetenbüros. Fraktion und Büros sind gleichrangige Mandanten mit eigenen Daten, Mitgliedschaften und Berechtigungen. Eine Person kann mit demselben Konto in mehreren Mandanten mitarbeiten. Jede fachliche Berechtigung auf Mandantendaten entsteht durch eine ausdrückliche Mitgliedschaft im betreffenden Mandanten und eine dort erlaubte Aktion. Mandantenübergreifend werden ausschließlich freigegebene, versionierte Datenpakete ausgetauscht.
 
@@ -12,7 +59,7 @@ Der [Prüfbericht zur Umsetzung](fraktion-audit.md) dokumentiert den bestätigte
 
 Die Migration `20261204000000_fraktion_tenant_foundation.sql` ergänzt `tenants.tenant_type`. Bestehende Mandanten und bisherige Aufrufe ohne Typ bleiben `buero`, einschließlich Vorlagen und deaktivierter Datensätze. Namen und Einstellungen werden bei der Zuordnung nicht ausgewertet. Eine bestehende Fraktion, die im Bestand bereits als Büro geführt wurde, erfordert eine geprüfte Umklassifizierung. Die Neuanlage im vorhandenen Assistenten akzeptiert `fraktion` mit Grundeinstellungen und ohne Bürokonto. Der eindeutige Index zählt auch die deaktivierte Fraktion.
 
-`fraktion_buero_links` speichert ausschließlich die organisatorische Zuordnung. Plattformadministratoren verwalten sie per Datenbankschnittstelle. `tenant_collaborations` bleibt für eine spätere fachliche Zusammenarbeit vorgesehen. Eine Organisationszuordnung übernimmt keine vorhandene Kollaborationsfreigabe und ändert weder Mitgliedschaften noch Fach-RLS.
+`fraktion_buero_links` speichert die organisatorische Zuordnung. Plattformadministratoren verwalten sie per Datenbankschnittstelle. `tenant_collaborations` bleibt für eine spätere fachliche Zusammenarbeit vorgesehen. Eine Organisationszuordnung übernimmt keine vorhandene Kollaborationsfreigabe und ändert keine Fach-RLS. Sie leitet ausschließlich die Fraktionsmitgliedschaft der Abgeordneten des Büros ab (`abgeordneter`, Migration `20261204010200`): Lesen und persönliche Stimme in Fraktionsverfahren, kein Fraktionsarbeitsbereich, keine Berater-Werkbank, keine Arbeitskreise und keine Mitgliederverwaltung. Mit dem Ende der Zuordnung endet diese abgeleitete Mitgliedschaft; Fassungs-, Runden- und Stimmhistorie bleiben erhalten.
 
 - Eine Zuordnung hat eine aktive Fraktion und ein aktives Büro, das keine Vorlage ist. Das Intervall beginnt einschließlich `valid_from` und endet ausschließlich `valid_until`. Ein leeres Enddatum steht für ein offenes Intervall. Pro Büro sind Überschneidungen gesperrt. Mehrere Büros können parallel derselben Fraktion angehören.
 - Bei einem geplanten Wechsel wird die bisherige Periode gekürzt und die folgende ab demselben Zeitpunkt angelegt. Beide Schritte gehören in dieselbe Transaktion. Endpunkte und Beginn eines vorhandenen Eintrags sind unveränderlich. Noch nicht begonnene Perioden können in der Plattformverwaltung storniert werden. Begonnene Perioden bleiben erhalten und lassen sich nur beenden bzw. kürzen.
@@ -60,6 +107,7 @@ Die folgenden Rollen sind Soll-Rollen. Aktionen werden je Mandantentyp explizit 
 | Geltung | Rolle | Ausdrücklicher Auftrag |
 | --- | --- | --- |
 | Büro | `abgeordneter` | Leitung des eigenen Büros, lokale Mitgliedschaftsverwaltung und Freigabe ausgehender Büromeldungen. Teilnahme und Entscheidung nach den jeweiligen Objektregeln. |
+| Fraktion (abgeleitet) | `abgeordneter` | Ausschließlich aus einer aktiven `fraktion_buero_links`-Zuordnung des eigenen Büros. Lesen und persönliche Stimme in Fraktionsverfahren; kein Fraktionsarbeitsbereich, keine Berater-Werkbank, keine Arbeitskreise, keine Fachvermerke und keine Mitgliederverwaltung. Nicht von Hand vergebbar. |
 | Büro | `bueroleitung` | Büroabläufe und erlaubte Verwaltungsaktionen im eigenen Büro. Freigabe eines Austauschs nur über ein ausdrücklich erlaubtes lokales Aktionsrecht. |
 | Büro | `mitarbeiter` | Operative Arbeit im eigenen Büro, Entwürfe für einen erlaubten Austausch und Teilnahme an zugewiesenen Entscheidungen. |
 | Büro | `praktikant` | Definierte lokale Leserechte und zugewiesene Aufgaben. Austauschfreigabe, Rollenverwaltung und HR-Daten bleiben gesperrt. |

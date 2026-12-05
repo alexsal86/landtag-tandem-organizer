@@ -624,7 +624,12 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `event_planning_speakers` | veranstaltungen, verwaltung |
 | `event_plannings` | veranstaltungen, verwaltung |
 | `field_permissions` | kontakte, verwaltung |
+| `fraktion_arbeitskreis_verknuepfungen` | entscheidungen, fraktion |
+| `fraktion_arbeitskreis_zustaendigkeiten` | entscheidungen, fraktion |
+| `fraktion_berater_runden` | entscheidungen, fraktion |
+| `fraktion_berater_vorgaenge` | entscheidungen, fraktion |
 | `fraktion_buero_links` | austausch, verwaltung |
+| `fraktion_exchange_packages` | austausch, entscheidungen |
 | `gdpr_requests` | kontakte, verwaltung |
 | `knowledge_question_topics` | organisation, wissen |
 | `law_proceedings` | vorgaenge, wissen |

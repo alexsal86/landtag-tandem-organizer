@@ -68,16 +68,25 @@ export function DecisionComments({
 
     if (reactionProfilesError) throw reactionProfilesError;
 
-    const reactionProfileMap = new Map<string, ReactionProfile>(
-      (reactionProfiles || []).map((profile: Record<string, any>) => [profile.user_id, { ...profile, display_name: profile.display_name ?? null }]),
-    );
+    const reactionProfileMap = new Map<string, ReactionProfile>();
+    for (const profile of reactionProfiles ?? []) {
+      if (profile.user_id) {
+        reactionProfileMap.set(profile.user_id, {
+          user_id: profile.user_id,
+          display_name: profile.display_name ?? null,
+        });
+      }
+    }
 
-    return (reactionRows || []).map((row: Record<string, any>) => ({
-      ...row,
-      profile: reactionProfileMap.get(row.user_id)
-        ? { display_name: reactionProfileMap.get(row.user_id)?.display_name ?? null }
-        : null,
-    })) as ReactionRow[];
+    return (reactionRows ?? []).map((row) => {
+      const profile = reactionProfileMap.get(row.user_id);
+      return {
+        comment_id: row.comment_id,
+        emoji: row.emoji,
+        user_id: row.user_id,
+        profile: profile ? { display_name: profile.display_name } : null,
+      };
+    });
   }, []);
 
   const loadComments = useCallback(async () => {
@@ -114,18 +123,31 @@ export function DecisionComments({
         .select('user_id, display_name, badge_color, avatar_url')
         .in('user_id', userIds);
 
-      const profileMap = new Map<string, DecisionCommentProfile>(
-        (profiles ?? []).map((profile: Record<string, any>) => [profile.user_id, profile]),
-      );
+      const profileMap = new Map<string, DecisionCommentProfile>();
+      for (const profile of profiles ?? []) {
+        if (profile.user_id) {
+          profileMap.set(profile.user_id, {
+            user_id: profile.user_id,
+            display_name: profile.display_name ?? null,
+            badge_color: profile.badge_color ?? null,
+            avatar_url: profile.avatar_url ?? null,
+          });
+        }
+      }
 
       const reactionsByCommentId = buildReactionMap(reactionRows || [], user?.id);
 
       // Build nested structure
-      const commentsWithProfiles: CommentData[] = (data || []).map((c: Record<string, any>) => ({
-        ...c,
-        profile: profileMap.get(c.user_id) ?? undefined,
+      const commentsWithProfiles: CommentData[] = (data ?? []).map((comment) => ({
+        id: comment.id,
+        user_id: comment.user_id,
+        content: comment.content,
+        created_at: comment.created_at,
+        updated_at: comment.updated_at ?? undefined,
+        parent_id: comment.parent_id,
+        profile: profileMap.get(comment.user_id),
         replies: [],
-        reactions: sortReactionEntries(reactionsByCommentId.get(c.id) ?? []),
+        reactions: sortReactionEntries(reactionsByCommentId.get(comment.id) ?? []),
       }));
 
       // Organize into tree structure

@@ -416,7 +416,7 @@ export const quickNoteLifecycleScenario: TestScenario = {
           color: null, is_pinned: false, created_at: createdAt, updated_at: createdAt,
         }) as unknown as QuickNote;
         const server = [note("s1", "Haushaltsplan", "<p>Der <b>Haushaltsplan</b> 2027</p>")];
-        const local = [note("lokal", "Haushaltsnotiz", "offline erfasst"), note("unrelated", "Schule", "Schulgesetz")];
+        const local = [note("lokal", "Haushaltsplan offline", "offline erfasst"), note("unrelated", "Schule", "Schulgesetz")];
         const cursor = { version: 1 as const, q: "Haushaltsplan", rank: 0.4, created_at: createdAt, id: "s1" };
         const merged = mergeLocalSearchResults(server, local, "Haushaltsplan");
         const checks = {

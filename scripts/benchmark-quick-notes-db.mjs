@@ -56,7 +56,7 @@ for (const migration of ['20261104220000_quick_notes_tenants_and_sync.sql', '202
   await db.exec(await readFile(new URL(`../supabase/legacy/migrations/${migration}`, import.meta.url), 'utf8'));
 }
 await db.exec(await readFile(new URL('../supabase/migrations/20261204009400_quick_note_tenant_boundary.sql', import.meta.url), 'utf8'));
-await db.exec(await readFile(new URL('../supabase/migrations/20261205100000_quick_note_fulltext_search.sql', import.meta.url), 'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261205141000_quick_note_fulltext_search.sql', import.meta.url), 'utf8'));
 
 // Realistische Verteilung: 20 Eigentümer, 2.000 aktive Notizen (einige
 // angeheftet, verknüpft, fällig, archiviert oder im Papierkorb) sowie explizite
@@ -121,7 +121,7 @@ const oldPageTime = await measure(page);
 const oldCountTime = await measure(counts);
 
 await db.exec("reset role; set test.uid='';");
-await db.exec(await readFile(new URL('../supabase/migrations/20261205110000_quick_note_query_performance.sql', import.meta.url), 'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261205142000_quick_note_query_performance.sql', import.meta.url), 'utf8'));
 
 await db.exec(`reset role; set role authenticated; set test.uid = '${reader}';`);
 const newPage = await page();

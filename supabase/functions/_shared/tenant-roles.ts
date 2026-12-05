@@ -12,8 +12,24 @@ export const FRAKTION_ROLES = [
   { value: "fraktionsmitglied", label: "Fraktionsmitglied" },
 ] as const;
 
+/**
+ * Zusätzliche Fraktionsrolle aus der Büro-Zuordnung. Sie wird nie von Hand
+ * vergeben: `set_fraktion_membership` und `provision_fraktion_user` lehnen sie
+ * ab. Die Mitgliedschaft entsteht ausschließlich aus einer aktiven
+ * `fraktion_buero_links`-Zuordnung und endet mit ihr (siehe Migration
+ * 20261204010200).
+ */
+export const FRAKTION_DEPUTY_ROLE = {
+  value: "abgeordneter",
+  label: "Abgeordneter (aus Büro-Zuordnung)",
+} as const;
+
+/** Anzeige- und Auswertungsrollen der Fraktion einschließlich abgeleiteter Abgeordneter. */
+export const FRAKTION_DISPLAY_ROLES = [...FRAKTION_ROLES, FRAKTION_DEPUTY_ROLE] as const;
+
 export type OfficeRole = (typeof OFFICE_ROLES)[number]["value"];
 export type FraktionRole = (typeof FRAKTION_ROLES)[number]["value"];
+export type FraktionDisplayRole = (typeof FRAKTION_DISPLAY_ROLES)[number]["value"];
 
 export function isOfficeRole(role: unknown): role is OfficeRole {
   return OFFICE_ROLES.some(({ value }) => value === role);

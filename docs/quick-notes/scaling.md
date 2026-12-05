@@ -11,7 +11,7 @@ Auslöser und die Reihenfolge fest. Der Umsetzungsstand steht je Stufe dabei.
 | Bereich | Verhalten heute | Fundstelle |
 | --- | --- | --- |
 | Aktive Liste | Seit Stufe 2 liefert `list_quick_notes_page` 50er-Seiten über einen Keyset-Cursor (`is_pinned desc, created_at desc, id desc`). `list_quick_notes` bleibt ohne Limit für Einzelnotiz-Aufrufe (Editor, Konflikt-Rebase) und liefert weiterhin alle aktiven Notizen in derselben Zeilenform. | `20261129090000_quick_note_keyset_pagination.sql` |
-| Archiv & Papierkorb | Seit QN-19 je 50er-Seiten über `list_quick_notes_archive` und `list_quick_notes_trash` mit Keyset-Cursor, serverseitiger Teilstringsuche und Filtern. Die Sicht bleibt auf eigene Notizen des Mandanten beschränkt. | `20261205120000_quick_note_archive_pagination.sql` |
+| Archiv & Papierkorb | Seit QN-19 je 50er-Seiten über `list_quick_notes_archive` und `list_quick_notes_trash` mit Keyset-Cursor, serverseitiger Teilstringsuche und Filtern. Die Sicht bleibt auf eigene Notizen des Mandanten beschränkt. | `20261205143000_quick_note_archive_pagination.sql` |
 | Zähler | `count_quick_notes` zählt Alle/Angeheftet/Fällig/Geteilt/Offen/Verknüpft/Älter als 30 Tage über **alle** aktiven Notizen; die geladene Seite taugt nicht als Zählquelle. | ebd. |
 | Index | `quick_notes_tenant_page_idx (tenant_id, coalesce(is_pinned,false) desc, created_at desc, id desc) where deleted_at is null and not coalesce(is_archived,false)` für die aktive Liste; `quick_notes_archive_page_idx` und `quick_notes_trash_page_idx` für die Seitensortierung der beiden anderen Sichten. | ebd., QN-19 |
 | Client | Seitenweise Abfrage mit „Mehr laden“, `staleTime` 30 s, `gcTime` 15 min, Refetch bei Fensterfokus lädt genau die zuvor geladenen Seiten; Realtime aktualisiert einzelne Notizen. Listen-Invalidierungen wirken seit QN-17 nur auf die Liste, nicht auf Zähler und Suchabfragen. | `useQuickNotesData.ts`, `QuickNotesList.tsx` |
@@ -20,7 +20,7 @@ Auslöser und die Reihenfolge fest. Der Umsetzungsstand steht je Stufe dabei.
 | Schreibquittungen | Eine Zeile je Vorgang; `result` enthält weiterhin die ganze Notiz. Seit Stufe 1 löscht ein täglicher Lauf alles älter als 30 Tage; Index auf `created_at`. | ebd. |
 | Papierkorb | `permanent_delete_at` wird auf +30 Tage gesetzt; seit Stufe 1 löscht ein täglicher Lauf fällige Zeilen endgültig (Versionen und Quittungen per Cascade). | ebd. |
 | Größe | Seit Stufe 1: `content ≤ 100.000` und `title ≤ 300` Zeichen als CHECK (`not valid`, Altbestand ungeprüft), zusätzlich clientseitig vor dem Absenden. | Tabelle `quick_notes`, `src/features/quick-notes/limits.ts` |
-| Suche | Seit Auftrag 23 sucht `search_quick_notes` serverseitig über einen deutschen Suchvektor (Titel vor Inhalt, GIN) und paginiert per Keyset-Cursor. Wartende Offline-Änderungen legt der Client über die Treffer; ohne Verbindung durchsucht er den lokalen Bestand. Die globale Suche bleibt ein PostgREST-Fan-out. | `20261205100000_quick_note_fulltext_search.sql`, `useQuickNoteSearch.ts` |
+| Suche | Seit Auftrag 23 sucht `search_quick_notes` serverseitig über einen deutschen Suchvektor (Titel vor Inhalt, GIN) und paginiert per Keyset-Cursor. Wartende Offline-Änderungen legt der Client über die Treffer; ohne Verbindung durchsucht er den lokalen Bestand. Die globale Suche bleibt ein PostgREST-Fan-out. | `20261205141000_quick_note_fulltext_search.sql`, `useQuickNoteSearch.ts` |
 
 Rechenbeispiel für die Dimensionierung: 200 Personen × 500 aktive Notizen × 4 KB
 Inhalt ≈ **400 MB** aktive Liste pro Mandant. Bei 15 Autosave-Pausen pro
@@ -232,7 +232,7 @@ Zähler und dass fremde Mandanten gesperrt bleiben.
   filtern; Treffer werden mit Ausschnitt angezeigt. Das ist eine sichtbare
   Änderung und setzt Stufe 2 voraus.
 
-**Umsetzung (05.12.2026):** `20261205100000_quick_note_fulltext_search.sql`
+**Umsetzung (05.12.2026):** `20261205141000_quick_note_fulltext_search.sql`
 legt `quick_note_plain_text(text)` (immutable), die generierte Spalte
 `quick_notes.search` mit gewichtetem deutschen Suchvektor (Titel A, Inhalt B),
 den Teil-GIN-Index `quick_notes_search_idx` und

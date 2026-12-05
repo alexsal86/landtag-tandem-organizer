@@ -143,7 +143,9 @@
     "test:law-annotations:db": "node scripts/test-law-annotations.mjs",
     "test:legal-quality:db": "node scripts/test-legal-quality.mjs",
     "test:legal-watchlist:db": "node scripts/test-legal-watchlist.mjs",
-    "test:fraktion-user-provisioning:db": "node scripts/test-fraktion-user-provisioning.mjs"
+    "test:fraktion-user-provisioning:db": "node scripts/test-fraktion-user-provisioning.mjs",
+    "test:fraktion-abgeordnete-teilnahme:db": "node scripts/test-fraktion-abgeordnete-teilnahme.mjs",
+    "test:fraktion-shared-workflows:db": "node scripts/test-fraktion-shared-workflows.mjs"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",

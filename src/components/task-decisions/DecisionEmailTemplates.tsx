@@ -86,46 +86,23 @@ export const DecisionEmailTemplates = () => {
 
     try {
       setSaving(true);
-      const basePayload = {
+      const payload = {
         subject: template.subject,
         greeting: template.greeting,
         introduction: template.introduction,
         instruction: template.instruction,
         question_prompt: template.question_prompt,
+        details_block_template: template.details_block_template ?? 'Aufgabe: {task_title}\nEntscheidung: {decision_title}',
         closing: template.closing,
         signature: template.signature,
       };
 
-      const payloadWithDetailsBlock = {
-        ...basePayload,
-        details_block_template: template.details_block_template,
-      };
-
-      const { error: saveWithDetailsError } = await supabase
+      const { error: saveError } = await supabase
         .from('decision_email_templates')
-        .update(payloadWithDetailsBlock)
+        .update(payload)
         .eq('id', template.id).eq('tenant_id', currentTenant.id);
 
-      if (saveWithDetailsError) {
-        const isMissingDetailsColumn =
-          saveWithDetailsError.code === '42703' ||
-          saveWithDetailsError.code === 'PGRST204' ||
-          saveWithDetailsError.message?.includes('details_block_template');
-
-        if (!isMissingDetailsColumn) throw saveWithDetailsError;
-
-        debugConsole.warn(
-          'decision_email_templates.details_block_template not available in current DB schema, saving without it.',
-          saveWithDetailsError,
-        );
-
-        const { error: fallbackError } = await supabase
-          .from('decision_email_templates')
-          .update(basePayload)
-          .eq('id', template.id).eq('tenant_id', currentTenant.id);
-
-        if (fallbackError) throw fallbackError;
-      }
+      if (saveError) throw saveError;
 
       notify.success("Gespeichert", {
         description: "E-Mail-Template wurde erfolgreich aktualisiert."

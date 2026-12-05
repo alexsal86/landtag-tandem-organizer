@@ -9,7 +9,7 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
 - Review-Hinweise: **0**
-- Nicht zugeordnete Objekte: **6**, davon ohne Ausnahme: **0**
+- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -289,11 +289,15 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-## Deaktivierte, veraltete und entfernte Funktionen (8)
+## Deaktivierte, veraltete und entfernte Funktionen (12)
 
 - `platform.self-registration` — Öffentliche Selbstregistrierung (entfernt)
 - `tasks.classic-view` — Klassische Aufgabenansicht (nicht mehr angeboten) (veraltet)
+- `exchange.workspace` — Kontrollierter Austauschdienst (veraltet)
 - `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe (deaktiviert)
+- `fraktion.arbeitskreise` — Arbeitskreise und parlamentarische Zuständigkeiten (veraltet)
+- `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke (veraltet)
+- `fraktion.berater-werkbank` — Parlamentarische Berater-Werkbank (veraltet)
 - `drucksachen.view` — Drucksachen anzeigen (entfernt)
 - `events.legacy-rsvp` — Legacy-Einladungslinks (veraltet)
 - `platform.notification-delivery-legacy-policy` — Frühere fachübergreifende Zustellrichtlinie (ersetzt) (entfernt)
@@ -692,6 +696,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.notification-actions`
 
+- Das Ausblenden der Erinnerung ist pro Konto und Büro im jeweiligen Browser gespeichert; ein neuer Anstupser kann wieder erscheinen.
 - Geprüft sind RPC-Verhalten mit eigenen Optionen, Kommentarpflicht und Ersteller-Sperre sowie die Formatierung; echte Klicks, Scrollen und Hervorhebung im Browser sowie Push sind nicht ausgeführt.
 
 ### `decisions.attachments`
@@ -738,8 +743,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.fraktion-procedures`
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
-- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die Profil-/Fassungsprojektion, alternative Schreibpfade und zwei getrennte Konten ab: parlamentarische Beratung erstellt, der aus der Büro-Zuordnung abgeleitete Abgeordnete liest und antwortet mit Ja, Nein und Enthaltung. Der Lauf ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen, keinen Browserlauf und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied oder die abgeleitete Rolle abgeordneter; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Bestehende Mandanten erhalten die Rolle abgeordneter in den Entscheidungsaktionen erst durch 20261205130000; Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
 - Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus.
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
@@ -1459,3 +1464,8 @@ Ausnahmen liegen versioniert in `src/features/feature-catalog/exceptions.json`; 
 | rpc | `storage_folder_uuid` | Technische UUID-Hilfsfunktion aus dem generierten Schema. Im Repository ist kein fachlicher Client-Aufruf belegt. |
 | rpc | `law_provision_notes_guard_published_version` | Triggerfunktion auf law_provision_notes; sie verhindert Notizen an unveröffentlichten Fassungen und ist kein aufrufbarer Endpunkt. Geprüft in scripts/test-legal-security-hardening.mjs. |
 | rpc | `private.law_fraktion_note_context` | Interner Resolver für den Fraktions-Fachvermerk; löst Fraktion, verknüpftes Büro und Schreibrolle serverseitig auf. Kein öffentlicher Endpunkt, sondern ausschließlich von den drei Fach-RPCs aufgerufen. |
+| rpc | `private.beschlussregister_allowed` | Interner Freigabehelfer des Beschlussregisters; prüft Freischaltung, Mitgliedschaft und Mandantenkontext serverseitig. Kein aufrufbarer Endpunkt, sondern von den Register-RPCs verwendet. |
+| rpc | `private.beschlussregister_filter` | Interner Filtervalidator des Beschlussregisters; normalisiert und prüft die Filter-Whitelist. Wird ausschließlich von get_fraktion_decision_register aufgerufen. |
+| rpc | `private.beschlussregister_item` | Interne Projektion eines Registereintrags; setzt Fassung, Runden, Zuständigkeiten, Veröffentlichungen, Folgeaufgaben und Umsetzung zusammen. Kein öffentlicher Endpunkt. |
+| rpc | `private.beschlussregister_rows` | Interne Zeilenquelle für Zählungen und Keyset-Pagination des Registers; wendet Suche, Filter und Zugriffsprüfung an. Wird nur von get_fraktion_decision_register aufgerufen. |
+| rpc | `private.beschlussveroeffentlichungen` | Interne Projektion der veröffentlichten Beschlusszusammenfassungen über Beratungsvorgang und Austauschpaket. Wird ausschließlich von den Registerfunktionen aufgerufen; das Paket besitzt keine decision_id. |

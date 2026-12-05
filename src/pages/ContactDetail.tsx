@@ -15,7 +15,7 @@ import { ActivityTimeline, type Activity } from "@/components/contacts/ActivityT
 import { ContactBriefingMemoryTab } from "@/components/contacts/ContactBriefingMemoryTab";
 import { ContactFactsSection } from "@/features/facts/components/ContactFactsSection";
 import { debugConsole } from "@/utils/debugConsole";
-import type { Contact, ContactCategory, ContactPriority } from "@/types/contact";
+import { toContactCategory, toContactPriority, type Contact, type ContactCategory, type ContactPriority } from "@/types/contact";
 import { notify } from "@/lib/notify";
 
 export default function ContactDetail() {
@@ -42,7 +42,7 @@ export default function ContactDetail() {
       setLoading(true);
       const { data, error } = await supabase
         .from('contacts')
-        .select('id, name, role:position, organization, email, phone, location, category, priority, last_contact, avatar_url, notes, archived_at, archive_reason')
+        .select('id, name, role:position, organization, email, phone, address, category, priority, last_contact, avatar_url, notes, archived_at, archive_reason')
         .eq('id', id!)
         .single();
 
@@ -56,9 +56,9 @@ export default function ContactDetail() {
           organization: data.organization,
           email: data.email,
           phone: data.phone,
-          address: data.address,
-          category: data.category,
-          priority: data.priority,
+          address: data.address ?? undefined,
+          category: toContactCategory(data.category, null),
+          priority: toContactPriority(data.priority, null),
           last_contact: data.last_contact,
           avatar_url: data.avatar_url,
           notes: data.notes,
@@ -228,7 +228,7 @@ export default function ContactDetail() {
     try {
       const { error } = await supabase.rpc("archive_contact", {
         p_contact_id: contact.id,
-        p_reason: archiveReason.trim() || null,
+        p_reason: archiveReason.trim() || undefined,
       });
       if (error) throw error;
       notify.success("Kontakt archiviert", {

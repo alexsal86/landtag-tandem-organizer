@@ -36,6 +36,7 @@ import {
   type TaskDecisionDetailsProps,
 } from "./taskDecisionDetails/types";
 import { notify } from "@/lib/notify";
+import { parseDecisionRule, parseResponseOptions } from "./taskDecisionDetails/rowMapping";
 import { useTenant } from "@/hooks/useTenant";
 import { archiveDecision as archiveDecisionRequest, markDecisionNotificationsRead, replyToDecisionResponse, setDecisionCreatorResponse } from "@/features/decisions/api";
 
@@ -177,7 +178,17 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
       if (profilesError) throw profilesError;
 
-      const profileMap = new Map<string, DecisionProfile>((profiles ?? []).map((profile: Record<string, any>) => [profile.user_id, profile]));
+      const profileMap = new Map<string, DecisionProfile>();
+      for (const profile of profiles ?? []) {
+        if (profile.user_id) {
+          profileMap.set(profile.user_id, {
+            user_id: profile.user_id,
+            display_name: profile.display_name ?? null,
+            badge_color: profile.badge_color ?? null,
+            avatar_url: profile.avatar_url ?? null,
+          });
+        }
+      }
 
       const { data: commentsData, error: commentsError } = await supabase
         .from('task_decision_comments')
@@ -188,15 +199,25 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
       if (commentsError) throw commentsError;
 
-      const commentsWithProfiles: CommentData[] = (commentsData || []).map((comment: Record<string, any>) => ({
-        ...comment,
-        profile: {
-          display_name: profileMap.get(comment.user_id)?.display_name || null,
-          badge_color: profileMap.get(comment.user_id)?.badge_color || null,
-          avatar_url: profileMap.get(comment.user_id)?.avatar_url || null,
-        },
-        replies: [],
-      }));
+      const commentsWithProfiles: CommentData[] = (commentsData ?? []).map((comment) => {
+        const profile = profileMap.get(comment.user_id);
+        return {
+          id: comment.id,
+          user_id: comment.user_id,
+          content: comment.content,
+          created_at: comment.created_at,
+          updated_at: comment.updated_at ?? undefined,
+          parent_id: comment.parent_id,
+          profile: profile
+            ? {
+                display_name: profile.display_name ?? null,
+                badge_color: profile.badge_color ?? null,
+                avatar_url: profile.avatar_url ?? null,
+              }
+            : undefined,
+          replies: [],
+        };
+      });
 
       const commentMap = new Map<string, CommentData>();
       const rootComments: CommentData[] = [];
@@ -227,25 +248,32 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
       // Build participant-id-to-profile map for threading
       const participantProfileMap = new Map<string, { display_name: string | null; badge_color: string | null; avatar_url: string | null }>();
-      participantsData?.forEach((p: Record<string, any>) => {
-        const prof = profileMap.get(p.user_id);
-        participantProfileMap.set(p.id, {
-          display_name: prof?.display_name || null,
-          badge_color: prof?.badge_color || null,
-          avatar_url: prof?.avatar_url || null,
+      for (const participant of participantsData ?? []) {
+        const profile = profileMap.get(participant.user_id);
+        participantProfileMap.set(participant.id, {
+          display_name: profile?.display_name ?? null,
+          badge_color: profile?.badge_color ?? null,
+          avatar_url: profile?.avatar_url ?? null,
         });
-      });
+      }
 
       // Collect ALL responses across participants for threading
       const allResponses: ResponseThread[] = [];
-      participantsData?.forEach((p: Record<string, any>) => {
-        (p.task_decision_responses || []).forEach((r: Record<string, any>) => {
+      for (const participant of participantsData ?? []) {
+        for (const response of participant.task_decision_responses ?? []) {
           allResponses.push({
-            ...r,
-            participant_profile: participantProfileMap.get(r.participant_id),
-          } as ResponseThread);
-        });
-      });
+            id: response.id,
+            response_type: response.response_type,
+            comment: response.comment,
+            created_at: response.created_at,
+            updated_at: response.updated_at,
+            creator_response: response.creator_response,
+            parent_response_id: response.parent_response_id,
+            participant_id: response.participant_id,
+            participant_profile: participantProfileMap.get(response.participant_id),
+          });
+        }
+      }
 
       // Build thread tree
       const responseMap = new Map<string, ResponseThread>();
@@ -270,23 +298,45 @@ export const TaskDecisionDetails = ({ decisionId, isOpen, onClose, onArchived, h
 
       setResponseThreads(rootResponses);
 
-      const formattedParticipants = participantsData?.map((participant: Record<string, any>) => ({
-        id: participant.id,
-        user_id: participant.user_id,
-        profile: {
-          display_name: profileMap.get(participant.user_id)?.display_name || null,
-          badge_color: profileMap.get(participant.user_id)?.badge_color || null,
-        },
-        responses: (participant.task_decision_responses || [])
-          .filter((r: Record<string, any>) => !r.parent_response_id) // Only root responses for summary
-          .sort((a: Record<string, any>, b: Record<string, any>) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-          .map((response: Record<string, any>) => ({
-            ...response,
-            response_type: response.response_type
-          })),
-      })) || [];
+      const formattedParticipants = (participantsData ?? []).map((participant) => {
+        const profile = profileMap.get(participant.user_id);
+        const responses = (participant.task_decision_responses ?? [])
+          .filter((response) => !response.parent_response_id)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .map((response) => ({
+            id: response.id,
+            response_type: response.response_type,
+            comment: response.comment,
+            created_at: response.created_at,
+            creator_response: response.creator_response,
+            parent_response_id: response.parent_response_id,
+          }));
+        return {
+          id: participant.id,
+          user_id: participant.user_id,
+          profile: {
+            display_name: profile?.display_name ?? null,
+            badge_color: profile?.badge_color ?? null,
+          },
+          responses,
+        };
+      });
 
-      setDecision({ ...decisionData, topicIds });
+      setDecision({
+        id: decisionData.id,
+        title: decisionData.title,
+        description: decisionData.description,
+        response_options: parseResponseOptions(decisionData.response_options),
+        response_deadline: decisionData.response_deadline,
+        created_by: decisionData.created_by,
+        created_at: decisionData.created_at,
+        status: decisionData.status,
+        decided_at: decisionData.decided_at,
+        decision_rule: parseDecisionRule(decisionData.decision_rule),
+        decision_result: decisionData.decision_result,
+        tasks: decisionData.tasks,
+        topicIds,
+      });
       setParticipants(formattedParticipants);
     } catch (error) {
       debugConsole.error('Error loading decision details:', error);

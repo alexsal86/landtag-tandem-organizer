@@ -4,35 +4,22 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 
 import type { CaseItemIntakePayload } from "@/features/cases/items/types";
 import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { debugConsole } from "@/utils/debugConsole";
 
-type CaseItemsRow = Pick<
-  Database["public"]["Tables"]["case_items"]["Row"],
-  | "id"
-  | "visible_to_all"
-  | "subject"
-  | "resolution_summary"
-  | "summary"
-  | "source_channel"
-  | "source_received_at"
-  | "status"
-  | "completion_note"
-  | "completed_at"
-  | "priority"
-  | "due_at"
-  | "case_file_id"
-  | "user_id"
-  | "owner_user_id"
-  | "updated_at"
-  | "ball_owner"
-  | "next_action_label"
-  | "next_action_due_at"
-  | "next_action_assignee_id"
-  | "parliamentary_tool"
-> & {
+type CaseItemsRow = Database["public"]["Tables"]["case_items"]["Row"];
+
+export type CaseItem = Omit<CaseItemsRow, "intake_payload"> & {
   intake_payload: CaseItemIntakePayload | null;
 };
+
+const isIntakePayload = (value: Json): value is CaseItemIntakePayload =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const normalizeCaseItem = (row: CaseItemsRow): CaseItem => ({
+  ...row,
+  intake_payload: row.intake_payload && isIntakePayload(row.intake_payload) ? row.intake_payload : null,
+});
 
 type CaseFilesRow = Pick<
   Database["public"]["Tables"]["case_files"]["Row"],
@@ -55,7 +42,6 @@ type ProfileRow = Pick<
   "user_id" | "display_name" | "avatar_url"
 >;
 
-export type CaseItem = CaseItemsRow;
 export type CaseFile = CaseFilesRow;
 
 export type TeamUser = {
@@ -139,7 +125,7 @@ async function fetchTeamUsers(tenantId: string): Promise<TeamUser[]> {
 async function fetchItemsPage(tenantId: string, pageParam: number): Promise<ItemsPage> {
   const { data, error } = await supabase
     .from("case_items")
-    .select("id, visible_to_all, subject, summary, resolution_summary, source_channel, source_received_at, status, completion_note, completed_at, priority, due_at, case_file_id, user_id, owner_user_id, intake_payload, updated_at, ball_owner, next_action_label, next_action_due_at, next_action_assignee_id, parliamentary_tool")
+    .select("*")
     .eq("tenant_id", tenantId)
     .order("updated_at", { ascending: false, nullsFirst: false })
     .range(pageParam, pageParam + PAGE_SIZE - 1);
@@ -148,7 +134,7 @@ async function fetchItemsPage(tenantId: string, pageParam: number): Promise<Item
     logAndThrowQueryError(error, { scope: "items", tenantId, pageParam });
   }
 
-  const items: CaseItem[] = data ?? [];
+  const items: CaseItem[] = (data ?? []).map(normalizeCaseItem);
 
   return {
     items,

@@ -12,6 +12,7 @@ import {
 } from "@/lib/decisionTemplates";
 import type { DecisionParticipantProfile } from "../types/domain";
 import { notify } from "@/lib/notify";
+import { toJsonObject } from "@/components/administration/jsonValue";
 import { DEFAULT_DECISION_RULE, normalizeDecisionRule, type DecisionRule } from "@/features/decisions/model";
 import {
   createFraktionDecision,
@@ -401,7 +402,7 @@ export const useDecisionCreator = ({
       };
 
       const { data: decisionJson, error: decisionError } = await supabase.rpc("create_work_decision", {
-        p_id: creationId.current, p_data: insertData, p_participants: validSelectedUsers,
+        p_id: creationId.current, p_data: toJsonObject(insertData), p_participants: validSelectedUsers,
         p_tenant_id: resolvedTenantId, p_note_id: undefined,
       }).setHeader("x-tenant-id", resolvedTenantId);
       const decision = decisionJson as unknown as { id: string };
@@ -498,7 +499,7 @@ export const useDecisionCreator = ({
           if (inviteError || released !== true) {
             debugConsole.error("Einladungsversand konnte nicht freigegeben werden:", inviteError);
             notify.error("E-Mail-Fehler", {
-              description: `Einladungen konnten nicht vorbereitet werden: ${inviteError.message}`
+              description: `Einladungen konnten nicht vorbereitet werden: ${inviteError?.message ?? "Unbekannter Fehler"}`
             });
           } else {
             notify.success("Einladungen werden vorbereitet", {

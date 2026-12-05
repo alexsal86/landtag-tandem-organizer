@@ -358,7 +358,7 @@ try {
   // QN-14: danach haben Clients kein direktes INSERT mehr; Neuanlagen laufen
   // nur noch über public.save_quick_note.
   await db.exec(await readFile(
-    new URL('../supabase/migrations/20261205090000_quick_note_revoke_direct_insert.sql', import.meta.url), 'utf8'));
+    new URL('../supabase/migrations/20261205140000_quick_note_revoke_direct_insert.sql', import.meta.url), 'utf8'));
 
   // --- Nach der Migration ---
   await actor(alice);

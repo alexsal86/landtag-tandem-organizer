@@ -2,12 +2,12 @@
 
 _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktionskatalog (`src/features/feature-catalog/inventory/fraktion.json`). Nicht von Hand bearbeiten._
 
-**Zweck:** Rollenabhängiger parlamentarischer Arbeitsplatz mit Berater-Werkbank, Arbeitskreisen, Entscheidungen, Aufgaben, Gesetzgebung und Wissen im Fraktionsmandanten.
+**Zweck:** Rollenabhängiger parlamentarischer Arbeitsplatz mit Entscheidungen, Aufgaben, Gesetzgebung und Wissen im Fraktionsmandanten. Fraktion und Abgeordnetenbüros teilen vorhandene Entscheidungen und Aufgaben über die Büro-Zuordnung; Austauschpakete, Berater-Werkbank, Arbeitskreise und Fachvermerke sind nicht mehr benötigt und bleiben nur als Bestand erhalten.
 
 ## Kennzahlen
 
 - Funktionen: **4** in **4** Unterbereichen
-- implementiert: **4**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- implementiert: **1**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **0**
 - ohne Dokumentationsverweis: **0**
 
@@ -15,9 +15,9 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
-| `fraktion.arbeitskreise` Arbeitskreise und parlamentarische Zuständigkeiten | Arbeitskreise | fachlich | implementiert | rollenabhängig | Selbsttest |
-| `fraktion.berater-werkbank` Parlamentarische Berater-Werkbank | Berater-Werkbank | fachlich | implementiert | rollenabhängig | Selbsttest |
-| `fraktion.fachvermerke` Strukturierte parlamentarische Fachvermerke | Fachvermerke | fachlich | implementiert | rollenabhängig | Selbsttest |
+| `fraktion.arbeitskreise` Arbeitskreise und parlamentarische Zuständigkeiten | Arbeitskreise | fachlich | veraltet | rollenabhängig | Selbsttest |
+| `fraktion.berater-werkbank` Parlamentarische Berater-Werkbank | Berater-Werkbank | fachlich | veraltet | rollenabhängig | Selbsttest |
+| `fraktion.fachvermerke` Strukturierte parlamentarische Fachvermerke | Fachvermerke | fachlich | veraltet | rollenabhängig | Selbsttest |
 | `fraktion.startseite` Rollenabhängige operative Fraktionsstartseite | Startseite | fachlich | implementiert | rollenabhängig | Selbsttest |
 
 ## Unterbereiche
@@ -42,7 +42,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | 9 | 6 | — |
 | `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | 5 | 8 | — |
 | `fraktion-fachvermerke` | Strukturierte Fachvermerke der Fraktion | 6 | 6 | — |
-| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | 3 | 5 | — |
+| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | 5 | 5 | — |
 
 ## Selbsttest-Schritte
 
@@ -53,12 +53,14 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `fraktion-arbeitskreise` | `role-boundaries` | Rollen und Zuständigkeiten | logic | — |
 | `fraktion-arbeitskreise` | `visibility-rules` | Sichtbarkeit von Verknüpfungen und Wiedervorlagen | logic | — |
 | `fraktion-berater-werkbank` | `workbench-boundaries` | Werkbank- und Rundengrenzen | logic | — |
+| `fraktion-berater-werkbank` | `deputy-participation` | Abgeordnete aus der Büro-Zuordnung | logic | — |
 | `fraktion-fachvermerke` | `art-und-pruefung` | Arten, Fassungsbindung und Prüfungstrennung | logic | — |
 | `fraktion-fachvermerke` | `freigabe-und-herkunft` | Empfängerfreigabe und Herkunft | logic | — |
 | `fraktion-startseite` | `rollenlayout` | Rollenlayouts | logic | — |
 | `fraktion-startseite` | `registerauswahl` | Mitzeichnungen, Beschlüsse und Folgeaufgaben | logic | — |
 | `fraktion-startseite` | `arbeitskreise-und-wiedervorlagen` | Fristen, Zuständigkeiten und Wiedervorlagen | logic | — |
 | `fraktion-startseite` | `kennzahlen` | Kennzahlen ohne zweite Engine | logic | — |
+| `fraktion-startseite` | `beschlussregister` | Vollständige Registerprojektion und Umsetzung | logic | — |
 
 ## Deklarierter Prüfumfang
 
@@ -105,7 +107,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 Verwaltet Arbeitskreise mit Mitgliedschaften, genau einem Vorsitz, fachpolitischen Sprechern je Thema, parlamentarischen Beratern und Themenzuordnungen. Jeder Arbeitskreis verweist auf vorhandene Fachobjekte: Gesetzesvorhaben, PARLIS-Vorgänge, Dossiers, Beratungsvorgänge, Fachvermerke, Entscheidungen und Aufgaben. Zuständigkeiten, parlamentarische Fristen und persönliche Wiedervorlagen ergänzen die Übersicht. Eine Zuordnung verleiht niemals Zugriff: sichtbar bleiben nur Ziele, die die handelnde Person bereits lesen darf. Der Fraktionsarbeitsplatz bindet die bestehenden Ansichten für Entscheidungen, Aufgaben, Gesetzgebung, Gesetzesbeobachtung und Wissen nur über ausdrücklich konfigurierte Fraktionsaktionen ein.
 
 - **Kategorie:** fachlich
-- **Implementierung:** implementiert
+- **Implementierung:** veraltet
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
@@ -195,7 +197,7 @@ Die Übersicht des FraktionWorkspace ist eine operative Startseite je Fraktionsr
 Führt Fachvermerke in sechs getrennten Arten: Normkommentare, interne Bewertungen, politische Positionen, Handlungsempfehlungen, Argumentationsbausteine und freigegebene Veröffentlichungen. Fachvermerke bauen auf dem vorhandenen Wissens- und Dossiersystem auf und verweisen als Quellen auf Normen, Dossiers, Wissensdokumente, Entscheidungen und Aufgaben; ein zweiter Wissensbestand entsteht nicht. Jede Änderung erzeugt eine unveränderliche, versionierte Fassung. Die fachliche Prüfung ist personengetrennt: Autor und prüfende Person sind verschieden. Argumentationsbausteine und Veröffentlichungen werden ausdrücklich an einzelne verknüpfte Büros freigegeben und können widerrufen werden. Büros übernehmen freigegebene Bausteine ausdrücklich in Brief, Rede oder redaktionellen Inhalt; die Übernahme speichert Fraktion, Vermerk, Fassung, Autor und Quellen als Herkunft und verändert den Zielinhalt nicht.
 
 - **Kategorie:** fachlich
-- **Implementierung:** implementiert
+- **Implementierung:** veraltet
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
@@ -242,7 +244,7 @@ Führt Fachvermerke in sechs getrennten Arten: Normkommentare, interne Bewertung
 Verbindet die bestehenden Funktionen für zentrale Gesetze, intelligente Suche, Volltext, Norm-Notizen, persönliche Markierungen, Fraktions-Fachvermerke, PARLIS, Themenzuordnungen, Dossiers, Positionsversionen und Talking Points zu einem internen Vorgang. Der Vorgang führt eine versionierte Antragsfassung und mehrere aufeinanderfolgende Runden: fachliche Freigaben, Mitzeichnungen, Überarbeitungsrunden und politische Beschlüsse. Jede Runde ist dauerhaft an ihre festgestellte Fassung gebunden; administrative Freigaben sind von politischen Beschlüssen getrennt. Veröffentlicht wird erst nach dem festgestellten politischen Ergebnis, an mehrere ausdrücklich gewählte Empfänger, mit ausdrücklich bestätigtem Text über den Austauschdienst.
 
 - **Kategorie:** fachlich
-- **Implementierung:** implementiert
+- **Implementierung:** veraltet
 - **Einbindung:** rollenabhängig
 - **Testabdeckung:** Selbsttest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)

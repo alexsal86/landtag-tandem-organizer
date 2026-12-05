@@ -73,11 +73,20 @@ export function EmailTemplateManager() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setTemplates((data || []).map((t: Record<string, any>) => ({
-        ...t,
-        category: ((t as { category?: string }).category) || 'general',
-        variables: Array.isArray(t.variables) ? t.variables : []
-      })) as EmailTemplate[]);
+      setTemplates((data || []).map((t) => ({
+        id: t.id,
+        tenant_id: t.tenant_id,
+        name: t.name,
+        subject: t.subject ?? "",
+        body_html: t.body_html ?? "",
+        category: 'general',
+        variables: Array.isArray(t.variables)
+          ? t.variables.flatMap((value) => typeof value === 'string' ? [value] : [])
+          : [],
+        is_active: t.is_active ?? false,
+        created_at: t.created_at ?? "",
+        updated_at: t.updated_at ?? "",
+      })));
     } catch (error: unknown) {
       notify.actionError("E-Mail-Vorlagen laden", {
         error,
@@ -95,9 +104,11 @@ export function EmailTemplateManager() {
     setLoading(true);
     try {
       const templateData = {
-        ...formData,
+        name: formData.name,
+        subject: formData.subject,
+        body_html: formData.body_html,
+        variables: formData.variables,
         tenant_id: currentTenant.id,
-        user_id: user.id,
         is_active: true
       };
 

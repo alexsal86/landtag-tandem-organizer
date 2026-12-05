@@ -1,10 +1,12 @@
-export interface CaseItemIntakePayload extends Record<string, unknown> {
+import type { Json } from "@/integrations/supabase/types";
+
+export interface CaseItemIntakePayload extends Record<string, Json | undefined> {
   category?: string | null;
   assignee_ids?: string[];
   topic_ids?: string[];
   region_ids?: string[];
   committee_ids?: string[];
-  timeline_events?: unknown[];
+  timeline_events?: Json[];
   contact_name?: string | null;
   contact_detail?: string | null;
   contact_email?: string | null;

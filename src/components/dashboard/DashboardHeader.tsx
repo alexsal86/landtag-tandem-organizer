@@ -4,6 +4,7 @@ import { useState, useEffect, type ComponentType } from 'react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Sun, Moon, CloudSun, CloudMoon, Cloud, CloudFog, Wind, CloudRain, CloudSnow, CloudLightning } from 'lucide-react';
+import { useSharedNow } from '@/lib/clock';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '@/hooks/useTenant';
@@ -15,12 +16,8 @@ export const DashboardHeader = ({ showTeamRituals = true }: { showTeamRituals?: 
   const { user } = useAuth();
   const { currentTenant } = useTenant();
   const { data: greetings = [] } = useDashboardGreetings(currentTenant?.id);
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  // Geteilter Ticker statt eigenem setInterval: Datum/Begrüßung brauchen keine eigene Uhr.
+  const now = useSharedNow();
   const [userName, setUserName] = useState('');
   const [weatherKarlsruhe, setWeatherKarlsruhe] = useState<{ temp: number; icon: string } | null>(null);
   const [weatherStuttgart, setWeatherStuttgart] = useState<{ temp: number; icon: string } | null>(null);

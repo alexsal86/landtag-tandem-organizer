@@ -307,7 +307,13 @@ function DebriefMemoryHandoff({ report, tenantId }: { report: DebriefReport; ten
   const save = useMutation({
     mutationFn: async (input: { args: OfficeDebriefMemoryArgs; message: string }) => {
       const { error } = await supabase.rpc("save_office_debrief_memory", {
-        _tenant: tenantId, _feedback_id: report.id, _contact_id: activeId, ...input.args,
+        _tenant: tenantId,
+        _feedback_id: report.id,
+        _contact_id: activeId,
+        _content: input.args._content,
+        _task_title: input.args._task_title ?? undefined,
+        _task_description: input.args._task_description ?? undefined,
+        _due: input.args._due ?? undefined,
       });
       if (error) throw error;
       return input.message;

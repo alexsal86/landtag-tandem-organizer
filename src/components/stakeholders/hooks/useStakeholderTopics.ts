@@ -3,8 +3,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { debugConsole } from '@/utils/debugConsole';
 import { Contact } from '@/hooks/useInfiniteContacts';
 import { notify } from "@/lib/notify";
+import { useTenant } from '@/hooks/useTenant';
 
 export function useStakeholderTopics(stakeholders: Contact[], onRefresh?: () => void) {
+  const { currentTenant } = useTenant();
   const [stakeholderTopics, setStakeholderTopics] = useState<Record<string, string[]>>({});
   const [editingTopics, setEditingTopics] = useState<string | null>(null);
   const [localTopicUpdates, setLocalTopicUpdates] = useState<Record<string, string[]>>({});
@@ -42,9 +44,14 @@ export function useStakeholderTopics(stakeholders: Contact[], onRefresh?: () => 
     try {
       await supabase.from('contact_topics').delete().eq('contact_id', stakeholderId);
       if (pendingTopics.length > 0) {
+        if (!currentTenant) throw new Error('Kein aktiver Mandant für die Themenzuordnung.');
         const { error } = await supabase
           .from('contact_topics')
-          .insert(pendingTopics.map(topic_id => ({ contact_id: stakeholderId, topic_id })));
+          .insert(pendingTopics.map(topic_id => ({
+            contact_id: stakeholderId,
+            tenant_id: currentTenant.id,
+            topic_id,
+          })));
         if (error) throw error;
       }
       setStakeholderTopics(prev => ({ ...prev, [stakeholderId]: pendingTopics }));

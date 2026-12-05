@@ -226,7 +226,7 @@ const { data: freshItems } = await supabase.from("event_planning_checklist_items
             priority: 1,
             status: "idea",
             short_description: selectedPlanningTitle ? `Automatisch aus Veranstaltungsplanung "${selectedPlanningTitle}" angelegt.` : "Automatisch aus der Veranstaltungsplanung angelegt.",
-          } as Record<string, unknown>);
+          });
           if (topicError) throw topicError;
 
           const { error: plannerError } = await supabase.from("social_content_items").insert({
@@ -239,7 +239,7 @@ const { data: freshItems } = await supabase.from("event_planning_checklist_items
             format: "Social Media",
             notes: selectedPlanningTitle ? `Automatisch aus Veranstaltungsplanung "${selectedPlanningTitle}" angelegt.` : "Automatisch aus der Veranstaltungsplanung angelegt.",
             scheduled_for: selectedPlanningConfirmedDate || null,
-          } as Record<string, unknown>);
+          });
           if (plannerError) throw plannerError;
 
           const plannerUrl = `/mywork?tab=redaktion&highlight=${plannerItemId}`;
@@ -290,7 +290,7 @@ const { data: freshItems } = await supabase.from("event_planning_checklist_items
             .limit(100);
 
           const guestCount = rsvpGuests?.length || 0;
-          const sentCount = rsvpGuests?.filter((g: Record<string, any>) => g.invitation_sent)?.length || 0;
+          const sentCount = rsvpGuests?.filter((g) => g.invitation_sent)?.length || 0;
 
           const rsvpUrl = `/eventplanning/${selectedPlanningId}#rsvp-manager`;
           const { data: createdAction, error: actionError } = await supabase
@@ -316,9 +316,9 @@ const { data: freshItems } = await supabase.from("event_planning_checklist_items
 
           // If invitations were already sent, create a timeline assignment
           if (sentCount > 0) {
-            const earliestSent = rsvpGuests
-              ?.filter((g: Record<string, any>) => g.invitation_sent && g.invited_at)
-              ?.sort((a: Record<string, any>, b: Record<string, any>) => new Date(a.invited_at).getTime() - new Date(b.invited_at).getTime())?.[0];
+            const earliestSent = (rsvpGuests ?? [])
+              .filter((g): g is typeof g & { invited_at: string } => Boolean(g.invitation_sent && g.invited_at))
+              .sort((a, b) => new Date(a.invited_at).getTime() - new Date(b.invited_at).getTime())[0];
 
             if (earliestSent) {
               await supabase.from("event_planning_timeline_assignments").insert({
@@ -326,7 +326,7 @@ const { data: freshItems } = await supabase.from("event_planning_checklist_items
                 checklist_item_id: itemId,
                 due_date: earliestSent.invited_at.split("T")[0],
                 notes: `${sentCount} Einladung(en) versandt`,
-              } as Record<string, unknown>);
+              });
             }
           }
 

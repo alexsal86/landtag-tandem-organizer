@@ -16,6 +16,9 @@ interface ResponseHistoryEntry {
   };
 }
 
+const normalizeResponseType = (value: string): ResponseHistoryEntry["response_type"] =>
+  value === "no" || value === "question" ? value : "yes";
+
 interface ResponseHistoryTimelineProps {
   participantId: string;
   decisionId: string;
@@ -48,10 +51,12 @@ export const ResponseHistoryTimeline = ({ participantId, decisionId }: ResponseH
       if (error) {
         debugConsole.error('Error loading history:', error);
       } else if (data) {
-        // Type assertion after validating data structure
-        setHistory(data.map((item: Record<string, any>) => ({
-          ...item,
-          response_type: item.response_type as 'yes' | 'no' | 'question'
+        setHistory(data.map((item) => ({
+          id: item.id,
+          response_type: normalizeResponseType(item.response_type),
+          comment: item.comment,
+          created_at: item.created_at,
+          changed_by: item.changed_by,
         })));
       }
     } catch (error) {

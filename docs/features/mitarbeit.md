@@ -661,7 +661,7 @@ Unterscheidet fehlenden Hauptansprechpartner von gänzlich unbesetzten Bereichen
 - Keine.
 
 ### `teamrituals.weekly` — Wöchentliche Teamfrage
-Stellt wöchentliche Fragen, sammelt Antworten und zeigt Teilnahme sowie Historie.
+Stellt wöchentliche Fragen und sammelt Antworten. Im Dashboard bleibt vor der eigenen Antwort nur das Antwortfeld sichtbar; danach erscheinen Teilnahmestand und Antworten. Die Historie bleibt verfügbar.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert

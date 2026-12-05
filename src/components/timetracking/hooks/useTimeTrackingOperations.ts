@@ -80,6 +80,7 @@ export function useTimeTrackingOperations({
     pause: number,
     excludeId?: string,
   ): Promise<ArbzgDaySummary> => {
+    if (!userId) throw new Error("Kein Benutzer für die Tagesprüfung vorhanden.");
     const { data, error } = await supabase
       .from("time_entries")
       .select("id, started_at, ended_at, pause_minutes")

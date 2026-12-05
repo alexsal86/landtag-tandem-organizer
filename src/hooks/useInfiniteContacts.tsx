@@ -19,6 +19,7 @@ interface UseInfiniteContactsProps {
 }
 
 const ITEMS_PER_PAGE = 50;
+const CONTACT_LIST_COLUMNS = 'id, contact_type, name, role:position, organization, organization_id, email, phone, avatar_url, is_favorite, category, priority, last_contact, gender, address, business_city, birthday, notes, linkedin, archived_at' as const;
 
 export const useInfiniteContacts = ({
   searchTerm = "",
@@ -48,13 +49,7 @@ export const useInfiniteContacts = ({
   const buildQuery = useCallback((offset: number, limit: number) => {
     let query = supabase
       .from('contacts')
-      .select(
-        // Felder für Listenansicht (Detail-only: website, twitter, facebook, instagram, xing, business_street/postal/country/house_number)
-        'id, contact_type, name, role:position, organization, organization_id, email, phone, ' +
-        'avatar_url, is_favorite, category, priority, last_contact, gender, ' +
-        'address, business_city, birthday, notes, linkedin, archived_at',
-        { count: 'planned' }
-      )
+      .select(CONTACT_LIST_COLUMNS, { count: 'planned' })
       .eq('tenant_id', tenantId || '');
 
     // Archiv ist ein Status, kein eigener Tab: archivierte Kontakte erscheinen

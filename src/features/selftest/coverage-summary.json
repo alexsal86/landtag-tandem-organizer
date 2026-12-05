@@ -2,8 +2,8 @@
   "schemaVersion": 2,
   "source": "src/integrations/supabase/types.ts",
   "counts": {
-    "total": 431,
-    "scenario": 172,
+    "total": 434,
+    "scenario": 175,
     "deferred": 117,
     "excluded": 142,
     "missing": 0,
@@ -457,6 +457,7 @@
       "touches": [
         "appointments",
         "appointment_preparations",
+        "appointment_preparation_history",
         "appointment_feedback"
       ],
       "features": [
@@ -533,7 +534,8 @@
             "channel",
             "requester",
             "location",
-            "notes"
+            "notes",
+            "urgent_override"
           ]
         }
       ],
@@ -1604,7 +1606,9 @@
       "touches": [
         "task_decisions",
         "fraktion_arbeitskreise",
-        "task_decision_participants"
+        "task_decision_participants",
+        "fraktion_decision_umsetzung",
+        "fraktion_decision_task_adoptions"
       ],
       "features": [
         "fraktion"
@@ -3109,6 +3113,14 @@
         "kind": "excluded",
         "expiresOn": "2027-06-30"
       }
+    },
+    {
+      "table": "appointment_preparation_history",
+      "status": "scenario",
+      "scenarios": [
+        "appointment-lifecycle"
+      ],
+      "exception": null
     },
     {
       "table": "appointment_preparation_templates",
@@ -4651,6 +4663,22 @@
       "status": "scenario",
       "scenarios": [
         "access-boundaries"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_decision_task_adoptions",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-startseite"
+      ],
+      "exception": null
+    },
+    {
+      "table": "fraktion_decision_umsetzung",
+      "status": "scenario",
+      "scenarios": [
+        "fraktion-startseite"
       ],
       "exception": null
     },

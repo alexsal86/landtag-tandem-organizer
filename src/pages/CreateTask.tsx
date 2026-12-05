@@ -32,6 +32,7 @@ export default function CreateTask() {
   const contactContext = useContactTaskContext(contactId);
   const [topicsTouched,setTopicsTouched] = useState(false);
   const { currentTenant } = useTenant();
+  const tenantId = currentTenant?.id ?? null;
   const { saveTaskTopics } = useCreateTaskWithTopics();
   const [matrixAssignee,setMatrixAssignee] = useState<string|null>(null);
   const [loading, setLoading] = useState(false);
@@ -67,26 +68,52 @@ export default function CreateTask() {
         const [
           { data: profiles, error: profilesError },
           { data: categories, error: categoriesError },
-          { data: statuses, error: statusesError }
+          { data: statuses, error: statusesError },
+          assigneeOptions,
         ] = await Promise.all([
           supabase.from('profiles').select('id, display_name, user_id').order('display_name'),
           supabase.from('task_categories').select('name, label').eq('is_active', true).order('order_index'),
-          supabase.from('task_statuses').select('name, label').eq('is_active', true).order('order_index')
+          supabase.from('task_statuses').select('name, label').eq('is_active', true).order('order_index'),
+          tenantId
+            ? supabase.rpc('list_task_assignees', { p_tenant_id: tenantId }).then((result) => result.data)
+            : Promise.resolve(null),
         ]);
 
         if (profilesError) throw profilesError;
         if (categoriesError) throw categoriesError;
         if (statusesError) throw statusesError;
 
-        // Sort profiles with current user first
-        const sortedProfiles = (profiles || []).map((profile) => ({
-          ...profile,
-          isCurrentUser: profile.user_id === user.id
-        })).sort((a, b) => {
-          if (a.isCurrentUser) return -1;
-          if (b.isCurrentUser) return 1;
-          return 0;
-        });
+        // Ansprechpersonen der zugeordneten Seite (etwa parlamentarische
+        // Berater der Fraktion) stammen aus der Empfängerauswahl des
+        // Mandanten; sie werden nur für die Zuweisung angeboten und erhalten
+        // keinen Zugriff auf die übrigen Bürodaten.
+        const partnerProfiles = (assigneeOptions ?? [])
+          .filter((entry) => entry.is_linked)
+          .map((entry) => ({
+            id: entry.user_id,
+            user_id: entry.user_id,
+            display_name: `${entry.display_name} · ${entry.tenant_name}`,
+            isCurrentUser: false,
+          }));
+
+        const seenProfileIds = new Set<string>();
+        const sortedProfiles = [
+          ...(profiles || []).map((profile) => ({
+            ...profile,
+            isCurrentUser: profile.user_id === user.id,
+          })),
+          ...partnerProfiles,
+        ]
+          .filter((profile) => {
+            if (seenProfileIds.has(profile.user_id)) return false;
+            seenProfileIds.add(profile.user_id);
+            return true;
+          })
+          .sort((a, b) => {
+            if (a.isCurrentUser) return -1;
+            if (b.isCurrentUser) return 1;
+            return 0;
+          });
 
         setUserProfiles(sortedProfiles);
         setTaskCategories(categories || []);
@@ -102,7 +129,7 @@ export default function CreateTask() {
     };
 
     loadData();
-  }, []);
+  }, [tenantId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

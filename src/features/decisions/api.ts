@@ -1,8 +1,18 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveTenantScope } from "@/integrations/supabase/tenantScope";
 import { debugConsole } from "@/utils/debugConsole";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
+import { toJson } from "@/components/administration/jsonValue";
 import type { DecisionProfile, DecisionRequest } from "./model";
+import type {
+  RegisterBereich,
+  RegisterEintrag,
+  RegisterFilter,
+  RegisterPage,
+  RegisterSchritt,
+  RegisterUmsetzungsStatus,
+  StartOverview,
+} from "@/features/fraktion/registerModel";
 
 /**
  * Zentrale Datenquelle und Schreibpfade der Entscheidungen.
@@ -715,4 +725,140 @@ function normalizeFraktionDecisionVersion(
     draftVersion: draftVersionLabel(row.draft),
     contentHash: typeof row.hash === "string" ? row.hash : "",
   };
+}
+
+/**
+ * Vollständiges Beschlussregister: Suche, Filter und Keyset-Pagination liegen
+ * serverseitig; die Oberfläche hält nur den zurückgegebenen Cursor. Die
+ * Projektion zählt laufende und abgeschlossene Beschlüsse vollständig, ohne
+ * die frühere 50-Zeilen-Grenze.
+ */
+export interface DecisionRegisterOptions {
+  tenantId: string;
+  bereich?: RegisterBereich;
+  search?: string;
+  cursor?: string | null;
+  limit?: number;
+  filter?: RegisterFilter;
+  context?: DecisionRequestContext;
+}
+
+export async function loadDecisionRegister(
+  { tenantId, bereich = "alle", search = "", cursor = null, limit = 25, filter = {}, context }: DecisionRegisterOptions,
+): Promise<RegisterPage> {
+  const scopedTenantId = resolveDecisionTenant(context, tenantId);
+  const { data, error } = await decisionRpc("get_fraktion_decision_register", {
+    p_tenant_id: scopedTenantId,
+    p_bereich: bereich,
+    p_search: search.trim() || undefined,
+    p_cursor: cursor ?? undefined,
+    p_limit: limit,
+    p_filter: toJson(filter),
+  }, scopedTenantId);
+  if (error) throw error;
+  const page = (data as unknown as RegisterPage | null) ?? {
+    items: [], has_more: false, next_cursor: null,
+    counts: { gesamt: 0, laufend: 0, abgeschlossen: 0 },
+  };
+  return {
+    items: page.items ?? [],
+    has_more: page.has_more === true,
+    next_cursor: page.next_cursor ?? null,
+    counts: page.counts ?? { gesamt: 0, laufend: 0, abgeschlossen: 0 },
+  };
+}
+
+/** Vollständige Startseitenprojektion ohne begrenzte Registerabfrage. */
+export async function loadDecisionStartOverview(
+  context?: DecisionRequestContext,
+  fallbackTenantId?: string | null,
+): Promise<StartOverview> {
+  const tenantId = resolveDecisionTenant(context, fallbackTenantId);
+  const { data, error } = await decisionRpc("get_fraktion_decision_start_overview", {
+    p_tenant_id: tenantId,
+  }, tenantId);
+  if (error) throw error;
+  return (data as unknown as StartOverview | null) ?? {
+    kennzahlen: {
+      laufend: 0, gesamt: 0, mitzeichnungen: 0, beschluesse: 0,
+      folgeaufgaben: 0, veroeffentlichte: 0, verantwortlichkeiten: 0,
+    },
+    laufende: [],
+    abgeschlossene: [],
+  };
+}
+
+export async function saveDecisionUmsetzung(input: {
+  tenantId: string;
+  decisionId: string;
+  bezeichnung: string;
+  status?: RegisterUmsetzungsStatus;
+  faelligAm?: string | null;
+  verantwortlichUserId?: string | null;
+  notiz?: string | null;
+  stepId?: string | null;
+  context?: DecisionRequestContext;
+}): Promise<string> {
+  const tenantId = resolveDecisionTenant(input.context, input.tenantId);
+  const { data, error } = await decisionRpc("fraktion_decision_umsetzung_save", {
+    _tenant_id: tenantId,
+    _decision_id: input.decisionId,
+    _bezeichnung: input.bezeichnung.trim(),
+    _status: input.status ?? "offen",
+    _faellig_am: input.faelligAm ?? undefined,
+    _verantwortlich_user_id: input.verantwortlichUserId ?? undefined,
+    _notiz: input.notiz ?? undefined,
+    _id: input.stepId ?? undefined,
+  }, tenantId);
+  if (error) throw error;
+  return data as string;
+}
+
+export async function completeDecisionUmsetzung(input: {
+  tenantId: string;
+  decisionId: string;
+  step: Pick<RegisterSchritt, "id" | "bezeichnung" | "status" | "faellig_am" | "verantwortlich_user_id" | "notiz">;
+  context?: DecisionRequestContext;
+}): Promise<string> {
+  return saveDecisionUmsetzung({
+    tenantId: input.tenantId,
+    decisionId: input.decisionId,
+    stepId: input.step.id,
+    bezeichnung: input.step.bezeichnung,
+    status: "erledigt",
+    faelligAm: input.step.faellig_am,
+    verantwortlichUserId: input.step.verantwortlich_user_id,
+    notiz: input.step.notiz,
+    context: input.context,
+  });
+}
+
+/** Ausdrückliche, idempotente Übernahme als lokale Büroaufgabe. */
+export async function adoptDecisionAsOfficeTask(input: {
+  tenantId: string;
+  packageId: string;
+  idempotencyKey: string;
+  faelligAm?: string | null;
+}): Promise<{ adoption_id?: string; task_id?: string; created?: boolean }> {
+  const { data, error } = await decisionRpc("adopt_fraktion_decision_task", {
+    _tenant_id: input.tenantId,
+    _package_id: input.packageId,
+    _idempotency_key: input.idempotencyKey.trim(),
+    _faellig_am: input.faelligAm ?? undefined,
+  }, input.tenantId);
+  if (error) throw error;
+  return (data as { adoption_id?: string; task_id?: string; created?: boolean } | null) ?? {};
+}
+
+export async function loadDecisionAdoptions(
+  tenantId: string,
+  decisionIds?: string[],
+): Promise<Array<{ decision_id: string; task_id: string; task_status: string; task_title: string }>> {
+  const { data, error } = await decisionRpc("list_fraktion_decision_adoptions", {
+    _tenant_id: tenantId,
+    _decision_ids: decisionIds && decisionIds.length > 0 ? decisionIds : undefined,
+  }, tenantId);
+  if (error) throw error;
+  const payload = data as { adoptions?: Array<{ decision_id: string; task_id: string; task_status: string; task_title: string }> } | null;
+  return payload?.adoptions ?? [];
 }

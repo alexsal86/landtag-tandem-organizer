@@ -29,7 +29,6 @@ export const statusOptions = [
   { value: "neu", label: "Neu", dotColor: "bg-palette-blue", badgeClass: "border-palette-blue/40 text-palette-blue bg-palette-blue/10" },
   { value: "in_klaerung", label: "In Klärung", dotColor: "bg-palette-amber", badgeClass: "border-palette-amber/40 text-palette-amber bg-palette-amber/10" },
   { value: "antwort_ausstehend", label: "Antwort ausstehend", dotColor: "bg-palette-violet", badgeClass: "border-palette-violet/40 text-palette-violet bg-palette-violet/10" },
-  { value: "entscheidung_abwartend", label: "Entscheidung abwartend", dotColor: "bg-palette-pink", badgeClass: "border-palette-pink/40 text-palette-pink bg-palette-pink/10" },
   { value: "erledigt", label: "Erledigt", dotColor: "bg-palette-green", badgeClass: "border-palette-green/40 text-palette-green bg-palette-green/10" },
 ] as const;
 
@@ -46,4 +45,4 @@ export const priorityOptions = [
   { value: "medium", label: "Mittel", color: "text-palette-amber" },
   { value: "high", label: "Hoch", color: "text-palette-red" },
   { value: "urgent", label: "Dringend", color: "text-palette-red" },
-];
+] as const;

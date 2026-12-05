@@ -20,11 +20,13 @@ function jsonValue(v: unknown): v is Json {
     (isRecord(v) && Object.values(v).every(jsonValue))
   );
 }
-export function jsonSnapshot(v: unknown): Json {
+export function jsonSnapshot(v: unknown): NonNullable<Json> {
   const encoded = JSON.stringify(v);
   if (!encoded) throw new Error("Szenario ist leer.");
   const decoded: unknown = JSON.parse(encoded);
-  if (!jsonValue(decoded)) throw new Error("Ungültiger Schnappschuss.");
+  if (decoded === null || decoded === undefined || !jsonValue(decoded)) {
+    throw new Error("Ungültiger Schnappschuss.");
+  }
   return decoded;
 }
 export function SaveScenarioAction({

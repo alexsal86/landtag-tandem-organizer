@@ -640,7 +640,7 @@
       "id": "teamrituals.weekly",
       "subarea": "Teamrituale",
       "name": "Wöchentliche Teamfrage",
-      "description": "Stellt wöchentliche Fragen, sammelt Antworten und zeigt Teilnahme sowie Historie.",
+      "description": "Stellt wöchentliche Fragen und sammelt Antworten. Im Dashboard bleibt vor der eigenen Antwort nur das Antwortfeld sichtbar; danach erscheinen Teilnahmestand und Antworten. Die Historie bleibt verfügbar.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "rollenabhaengig",

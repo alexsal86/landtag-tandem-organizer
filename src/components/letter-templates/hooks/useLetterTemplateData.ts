@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import type { Database, Json } from '@/integrations/supabase/types';
+import { toJson } from '@/components/administration/jsonValue';
 import { debugConsole } from '@/utils/debugConsole';
 import { handleAppError } from '@/utils/errorHandler';
 import { useTenant } from '@/hooks/useTenant';
@@ -138,18 +140,17 @@ export function useLetterTemplateData() {
     const cleanedFooterBlocks = stripBlobUrls(formData.footer_blocks);
     const cleanedLayoutSettings = stripBlobUrlsFromLayoutSettings(normalizeLayoutBlockContentImages(formData.layout_settings));
     try {
-      // Supabase JSON columns require flexible types - cast at DB boundary
-      const insertData: Record<string, unknown> = {
+      const insertData: Database['public']['Tables']['letter_templates']['Insert'] = {
         name: formData.name.trim(), letterhead_html: formData.letterhead_html, letterhead_css: formData.letterhead_css,
         response_time_days: formData.response_time_days, tenant_id: currentTenant.id, created_by: user.id,
         is_default: false, is_active: true, default_sender_id: formData.default_sender_id || null,
         default_info_blocks: formData.default_info_blocks.length > 0 ? formData.default_info_blocks : null,
         header_layout_type: Array.isArray(cleanedHeaderElements) && cleanedHeaderElements.length > 0 ? 'structured' : 'html',
-        header_text_elements: Array.isArray(cleanedHeaderElements) && cleanedHeaderElements.length > 0 ? cleanedHeaderElements : null,
-        footer_blocks: Array.isArray(cleanedFooterBlocks) ? (cleanedFooterBlocks.length > 0 ? cleanedFooterBlocks : null) : cleanedFooterBlocks,
-        layout_settings: cleanedLayoutSettings,
+        header_text_elements: Array.isArray(cleanedHeaderElements) && cleanedHeaderElements.length > 0 ? toJson(cleanedHeaderElements) : null,
+        footer_blocks: Array.isArray(cleanedFooterBlocks) && cleanedFooterBlocks.length === 0 ? null : toJson(cleanedFooterBlocks),
+        layout_settings: toJson(cleanedLayoutSettings),
       };
-      const { error } = await supabase.from('letter_templates').insert(insertData as typeof insertData & { name: string; letterhead_html: string; letterhead_css: string; response_time_days: number; tenant_id: string; created_by: string });
+      const { error } = await supabase.from('letter_templates').insert(insertData);
       if (error) throw error;
       notify.success("Template erstellt");
       setShowCreateDialog(false);
@@ -167,16 +168,16 @@ export function useLetterTemplateData() {
     const cleanedFooterBlocks = stripBlobUrls(formData.footer_blocks);
     const cleanedLayoutSettings = stripBlobUrlsFromLayoutSettings(normalizeLayoutBlockContentImages(formData.layout_settings));
     try {
-      const updateData: Record<string, unknown> = {
+      const updateData: Database['public']['Tables']['letter_templates']['Update'] = {
         name: formData.name.trim(), letterhead_html: formData.letterhead_html, letterhead_css: formData.letterhead_css,
         response_time_days: formData.response_time_days, default_sender_id: formData.default_sender_id || null,
         default_info_blocks: formData.default_info_blocks.length > 0 ? formData.default_info_blocks : null,
         header_layout_type: cleanedHeaderElements.length > 0 ? 'structured' : 'html',
-        header_text_elements: cleanedHeaderElements.length > 0 ? cleanedHeaderElements : null,
-        footer_blocks: Array.isArray(cleanedFooterBlocks) ? (cleanedFooterBlocks.length > 0 ? cleanedFooterBlocks : null) : cleanedFooterBlocks,
-        layout_settings: cleanedLayoutSettings, updated_at: new Date().toISOString(),
+        header_text_elements: cleanedHeaderElements.length > 0 ? toJson(cleanedHeaderElements) : null,
+        footer_blocks: Array.isArray(cleanedFooterBlocks) && cleanedFooterBlocks.length === 0 ? null : toJson(cleanedFooterBlocks),
+        layout_settings: toJson(cleanedLayoutSettings), updated_at: new Date().toISOString(),
       };
-      const { error } = await supabase.from('letter_templates').update(updateData as typeof updateData & { name: string }).eq('id', editingTemplate.id);
+      const { error } = await supabase.from('letter_templates').update(updateData).eq('id', editingTemplate.id);
       if (error) throw error;
       notify.success("Template aktualisiert");
       setEditingTemplate(null); resetForm(); fetchTemplates();

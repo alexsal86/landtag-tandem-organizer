@@ -169,9 +169,10 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `legal-corpus` | `import-after-purge-selftest` | Erneuter Import nach endgültigem Löschen | db | — |
 | `legal-corpus` | `global-read` | Globaler Bestand ist für angemeldete Personen lesbar | db | — |
 | `legal-corpus` | `universal-import` | Adapter, Quellensperren und Bestätigungspflicht ohne Netzzugriff | logic | — |
-| `legal-corpus` | `admin-access` | Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht | logic | — |
+| `legal-corpus` | `admin-access` | Verwaltungszugriff: Dateiprüfung und Bestätigungspflicht | logic | — |
+| `legal-corpus` | `admin-access-rpc` | Verwaltungs-RPC liefert Kennzahlen nur an Superadmins | db | — |
 | `legal-corpus` | `import-preview-analysis` | Importvorschau weist Struktur, Fassungsdaten und Abweichungen aus | logic | — |
-| `legal-corpus` | `quality-workflow` | Qualitätsdashboard, Konfliktworkflow und anonyme Nutzungszähler | logic | — |
+| `legal-corpus` | `quality-workflow` | Qualitätsdashboard, Konfliktworkflow und anonyme Nutzungszähler | db | — |
 | `legal-corpus` | `read-contract` | Read-RPC liefert für unbekannte Fassungen kein erfundenes Ergebnis | db | — |
 | `legislative-memory` | `navigation-and-deep-links` | Gesetzesakte und Wissensfrage bleiben direkt verlinkbar | logic | — |
 | `legislative-memory` | `complete-lifecycle` | Zentraler Rechtsakt, Wissen, Antwort, Zuordnung und Verlauf durchlaufen | db | — |

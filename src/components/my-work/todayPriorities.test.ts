@@ -17,7 +17,7 @@ const briefing = { id: "appointment", title: "Briefing", start_time: "2026-11-26
 const appointmentRequest = (id: string, fields: Partial<AppointmentRequest> = {}): AppointmentRequest => ({
   id, tenant_id: "office", created_by: "author", title: "Terminanfrage", requester: null,
   channel: "email", requested_date: "2026-11-26", requested_time: null, duration_minutes: 60,
-  location: null, response_deadline: null, notes: null, recommendation: null, recommendation_note: null,
+  location: null, urgent_override: false, response_deadline: null, notes: null, recommendation: null, recommendation_note: null,
   recommended_by: null, status: "open", appointment_id: null, created_at: now.toISOString(), ...fields,
 });
 const requestContext = { ...context, nextJourFixeDate: "2026-12-01", canDecideAppointmentRequests: true };

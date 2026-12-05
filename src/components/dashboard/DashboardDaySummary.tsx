@@ -1,30 +1,28 @@
-import { needsOwnDecision } from "@/components/my-work/decisions/types";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSharedNow } from "@/lib/clock";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
-import { useAppointmentFeedback } from "@/hooks/useAppointmentFeedback";
 import { useMyWorkDecisionsData } from "@/hooks/useMyWorkDecisionsData";
 import { useDashboardRealtime } from "@/hooks/useDashboardRealtime";
 import { STALE_TIME } from "@/lib/query-cache";
 import { supabase } from "@/integrations/supabase/client";
-import { appointmentSummary, pendingSummary } from "@/utils/dashboard/daySummary";
+import { dayContextLine } from "@/utils/dashboard/dayContextLine";
 import { useAlerts as useAppointmentChangeAlerts } from "@/features/appointments/change-alerts/AppointmentChangeAlerts";
+import { useTodayBriefings } from "@/features/briefings/hooks/useTodayBriefings";
 import { applyReportedStart, summarizeReportedChanges } from "@/features/appointments/change-alerts/changeModel";
 
 export function DashboardDaySummary() {
   const { user } = useAuth();
   const { currentTenant } = useTenant();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const feedback = useAppointmentFeedback();
+  // Geteilter Ticker statt eigenem setInterval (30 s statt 60 s genügt für die Tageszeile).
+  const now = useSharedNow();
+  const briefings = useTodayBriefings();
   const decisions = useMyWorkDecisionsData(user?.id);
-  const { data: changeAlerts = [] } = useAppointmentChangeAlerts();
+  const alerts = useAppointmentChangeAlerts();
+  const changeAlerts = alerts.data ?? [];
   useDashboardRealtime(user?.id, currentTenant?.id);
   const schedule = useQuery({
     queryKey: ["dashboard-day-summary", currentTenant?.id],
@@ -56,29 +54,21 @@ export function DashboardDaySummary() {
     [schedule.data, changeAlerts],
   );
   if (!user || !currentTenant) return null;
-  if (schedule.isPending || decisions.loading || feedback.isLoading) {
-    return <p className="text-xl/7 font-normal text-muted-foreground" role="status">Dein Tagesüberblick wird geladen…</p>;
-  }
-  const pendingDecisions = decisions.decisions.filter(decision => needsOwnDecision(decision)).length;
-  const hasError = schedule.isError || Boolean(decisions.error) || feedback.isError;
+  if (schedule.isPending || decisions.loading || briefings.isPending || alerts.isPending) return null;
+  if (briefings.data?.length) return null;
+  const hasError = schedule.isError || Boolean(decisions.error) || briefings.isError || alerts.isError;
   const retryAll = () => {
     void schedule.refetch();
     void decisions.refetch();
-    feedback.refetch();
+    void briefings.refetch();
+    void alerts.refetch();
   };
-  const emphasize = (text: string) => text.split(/(„[^“]+“|(?:[Ee]ine?|\d+) (?:Termine?|Entscheidung(?:en)?|Rückmeldungen?|Briefings?))/g)
-    .map((part, index) => index % 2 ? <strong key={index} className="font-medium text-foreground">{part}</strong> : part);
-  return (
-    <div className="max-w-5xl text-xl/7 font-normal text-muted-foreground" aria-live="polite">
-      <p>{schedule.isError ? "Termine konnten nicht geladen werden." : emphasize(appointmentSummary(scheduleEvents, now))}</p>
-      <p>{decisions.error || feedback.isError ? "Offene Entscheidungen und Rückmeldungen konnten nicht vollständig geladen werden."
-        : emphasize(pendingSummary(pendingDecisions, feedback.pendingFeedbackCount))}</p>
-      {hasError && (
-        <Button size="sm" variant="outline" onClick={retryAll} className="mt-space-2xs">
-          <RefreshCw className="h-4 w-4 mr-space-2xs" aria-hidden="true" />
-          Erneut versuchen
-        </Button>
-      )}
-    </div>
-  );
+  const line = !hasError ? dayContextLine(scheduleEvents, changeAlerts, decisions.decisions, now) : null;
+  if (!line && !hasError) return null;
+  return <div className="max-w-5xl text-xl/7 font-normal text-muted-foreground" aria-live="polite">
+    {line && <p>{line}</p>}
+    {hasError && <Button size="sm" variant="outline" onClick={retryAll}>
+      <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Erneut versuchen
+    </Button>}
+  </div>;
 }

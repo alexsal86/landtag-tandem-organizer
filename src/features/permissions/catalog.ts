@@ -4,18 +4,28 @@
  * liefert nur Entscheidungen zu diesen Schlüsseln.
  */
 
-import { OFFICE_ROLES, FRAKTION_ROLES, type FraktionRole } from "../../../supabase/functions/_shared/tenant-roles";
+import {
+  OFFICE_ROLES,
+  FRAKTION_ROLES,
+  FRAKTION_DISPLAY_ROLES,
+  type FraktionDisplayRole,
+} from "../../../supabase/functions/_shared/tenant-roles";
 
 export const PERMISSION_ROLES = OFFICE_ROLES;
 
-export const FRAKTION_ACTION_KEYS: Array<{ key: string; label: string; roles: readonly FraktionRole[] }> = [
+/**
+ * Obergenze je Fraktionsaktion. `abgeordneter` erscheint nur bei Lesen und
+ * persönlicher Stimme; die Rolle entsteht ausschließlich aus der aktiven
+ * Büro-Zuordnung und wird nie von Hand vergeben.
+ */
+export const FRAKTION_ACTION_KEYS: Array<{ key: string; label: string; roles: readonly FraktionDisplayRole[] }> = [
   { key: "fraktion.workspace.read", label: "Fraktionsarbeitsbereich öffnen", roles: FRAKTION_ROLES.map(role => role.value) },
   { key: "fraktion.members.read", label: "Fraktionsmitgliedschaften einsehen", roles: ["fraktionsgeschaeftsfuehrer", "fraktionsverwaltung"] },
   { key: "fraktion.members.manage", label: "Bestehende Fraktionsmitgliedschaften verwalten", roles: ["fraktionsgeschaeftsfuehrer"] },
   { key: "fraktion.law-note.write", label: "Fraktions-Fachvermerk an einer Norm pflegen", roles: ["parlamentarischer_berater"] },
-  { key: "fraktion.decisions.read", label: "Fraktionsverfahren lesen", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"] },
+  { key: "fraktion.decisions.read", label: "Fraktionsverfahren lesen", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied", "abgeordneter"] },
   { key: "fraktion.decisions.manage", label: "Fraktionsverfahren vorbereiten", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater"] },
-  { key: "fraktion.decisions.vote", label: "Persönliche Fraktionsstimme abgeben", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied"] },
+  { key: "fraktion.decisions.vote", label: "Persönliche Fraktionsstimme abgeben", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsverwaltung", "fraktionsmitglied", "abgeordneter"] },
   { key: "fraktion.decisions.cosign", label: "Unveränderliche Fassung mitzeichnen", roles: ["fraktionsgeschaeftsfuehrer", "parlamentarischer_berater", "fraktionsmitglied"] },
   { key: "fraktion.decisions.approve", label: "Fassung fachlich freigeben", roles: ["parlamentarischer_berater"] },
   { key: "fraktion.decisions.finalize", label: "Fraktionsbeschluss feststellen", roles: ["fraktionsgeschaeftsfuehrer"] },
@@ -71,7 +81,7 @@ export const ACTION_MODULE: Record<string, string | undefined> = {
 };
 
 export const ROLE_LABELS: Record<string, string> = Object.fromEntries(
-  [...PERMISSION_ROLES, ...FRAKTION_ROLES].map((role) => [role.value, role.label]),
+  [...PERMISSION_ROLES, ...FRAKTION_DISPLAY_ROLES].map((role) => [role.value, role.label]),
 );
 
 export function roleLabel(role: string | null | undefined): string {

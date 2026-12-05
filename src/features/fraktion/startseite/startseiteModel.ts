@@ -266,18 +266,23 @@ export function startseitenKennzahlen(input: {
   decisions: RegisterEintrag[];
   vorgaenge: BeraterVorgang[];
   uebersicht: ArbeitskreisUebersicht | undefined;
+  /** Vollständige serverseitige Zählungen; fehlen sie, gelten die geladenen Zeilen. */
+  entscheidungen?: { mitzeichnungen: number; beschluesse: number; folgeaufgaben: number };
 }) {
   const arbeitskreise = input.uebersicht?.arbeitskreise ?? [];
   return {
-    mitzeichnungen: offeneMitzeichnungen(input.decisions, input.userId, input.heute).length,
-    beschluesse: offeneBeschluesse(input.decisions).length,
+    mitzeichnungen: input.entscheidungen?.mitzeichnungen
+      ?? offeneMitzeichnungen(input.decisions, input.userId, input.heute).length,
+    beschluesse: input.entscheidungen?.beschluesse
+      ?? offeneBeschluesse(input.decisions).length,
     gesetzesvorhaben: laufendeGesetzesvorhaben(input.vorgaenge).length,
     fristen: parlamentarischeFristen(
       arbeitskreise,
       input.role === "mitglied" ? "eigene" : "alle",
       input.userId,
     ).length,
-    folgeaufgaben: folgeaufgaben(input.decisions).length,
+    folgeaufgaben: input.entscheidungen?.folgeaufgaben
+      ?? folgeaufgaben(input.decisions).length,
     zustaendigkeiten: arbeitskreisZustaendigkeiten(arbeitskreise, input.userId).length,
     wiedervorlagen: persoenlicheWiedervorlagen(input.uebersicht).length,
   };

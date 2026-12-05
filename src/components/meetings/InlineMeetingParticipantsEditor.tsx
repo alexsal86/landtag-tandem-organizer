@@ -81,11 +81,15 @@ export function InlineMeetingParticipantsEditor({ meetingId }: InlineMeetingPart
       debugConsole.error('Error loading profiles:', profilesError);
     }
 
-    const enrichedParticipants: Participant[] = participantsData.map((p: Record<string, any>) => ({
-      ...p,
-      role: (p.role as 'organizer' | 'participant' | 'optional') || 'participant',
-      user: profiles?.find((prof: Record<string, any>) => prof.user_id === p.user_id) || undefined
-    }));
+    const enrichedParticipants: Participant[] = participantsData.map((p) => {
+      const profile = profiles?.find((prof) => prof.user_id === p.user_id);
+      return {
+        id: p.id,
+        user_id: p.user_id,
+        role: p.role === 'organizer' || p.role === 'optional' ? p.role : 'participant',
+        user: profile ? { display_name: profile.display_name, avatar_url: profile.avatar_url } : undefined,
+      };
+    });
 
     
     setParticipants(enrichedParticipants);

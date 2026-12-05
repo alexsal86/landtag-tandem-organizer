@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { Trash2, Plus } from 'lucide-react';
 import { notify } from "@/lib/notify";
+import { toStringArray } from "./jsonValue";
 
 interface PartyAssociation {
   id: string;
@@ -39,11 +40,11 @@ export const PartyDistrictMappingManager = () => {
     ]);
 
     if (partyResponse.data) {
-      setPartyAssociations(partyResponse.data.map((party: Record<string, any>) => ({
-        ...party,
-        administrative_boundaries: Array.isArray(party.administrative_boundaries) 
-          ? party.administrative_boundaries as string[] 
-          : []
+      setPartyAssociations(partyResponse.data.map((party) => ({
+        id: party.id,
+        name: party.name,
+        party_name: party.party_name,
+        administrative_boundaries: toStringArray(party.administrative_boundaries),
       })));
     }
     if (districtResponse.data) setElectionDistricts(districtResponse.data);

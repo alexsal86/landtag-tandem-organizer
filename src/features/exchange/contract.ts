@@ -19,7 +19,9 @@ export function exchangeDirectionAllowed(source: ExchangeTenantType, recipient: 
 /**
  * Einzige organisatorische Beziehungsquelle: eine im aktuellen Zeitfenster
  * wirksame Fraktion-Büro-Zuordnung. Eine zusätzliche beidseitig bestätigte
- * Beziehung ist nicht erforderlich.
+ * Beziehung ist nicht erforderlich. Die Zuordnung ist wie
+ * private.active_link_between richtungsunabhängig; die Namen der Argumente legen
+ * nur die erwarteten Mandantenarten fest.
  */
 export type ExchangeAssignment = {
   fraktion_tenant_id: string;
@@ -39,9 +41,12 @@ export function exchangeAssignmentActive(
   return assignments.some((assignment) => {
     const start = Date.parse(assignment.valid_from);
     const end = assignment.valid_until ? Date.parse(assignment.valid_until) : Number.POSITIVE_INFINITY;
-    return assignment.fraktion_tenant_id === fraktionTenantId
-      && assignment.buero_tenant_id === bueroTenantId
-      && start <= now && now < end;
+    const linksPair =
+      (assignment.fraktion_tenant_id === fraktionTenantId
+        && assignment.buero_tenant_id === bueroTenantId)
+      || (assignment.fraktion_tenant_id === bueroTenantId
+        && assignment.buero_tenant_id === fraktionTenantId);
+    return linksPair && start <= now && now < end;
   });
 }
 

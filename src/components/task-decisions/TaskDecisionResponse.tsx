@@ -5,14 +5,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Check, X, MessageCircle, Edit2, Paperclip, Circle, Star, ChevronDown, Info } from "lucide-react";
+import { Edit2, Paperclip, ChevronDown, Info } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { DecisionOptionButton, decisionOptionIcon } from "./DecisionOptionButton";
 import { DecisionFileUpload } from "./DecisionFileUpload";
 import SimpleRichTextEditor from "@/components/ui/SimpleRichTextEditor";
 import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { ResponseOption, getColorClasses, getDefaultOptions } from "@/lib/decisionTemplates";
 import { notify } from "@/lib/notify";
-import { getDecisionRecommendationStyle } from "./recommendationStyle";
+import {
+  getDecisionButtonClasses,
+  getDecisionButtonStyle,
+  getDecisionRecommendationStyle,
+} from "./recommendationStyle";
 import { markDecisionNotificationsRead, respondToDecision, type DecisionRequestContext } from "@/features/decisions/api";
 import { useTenant } from "@/hooks/useTenant";
 
@@ -42,21 +47,6 @@ interface ResponseData {
   creator_response: string | null;
   created_at: string;
 }
-
-const getIcon = (iconName?: string) => {
-  switch (iconName) {
-    case "check":
-      return <Check className="h-3 w-3" />;
-    case "x":
-      return <X className="h-3 w-3" />;
-    case "message-circle":
-      return <MessageCircle className="h-3 w-3" />;
-    case "star":
-      return <Star className="h-3 w-3" />;
-    default:
-      return <Circle className="h-3 w-3" />;
-  }
-};
 
 const getSolidColorClasses = (color: string) => {
   switch (color) {
@@ -261,7 +251,7 @@ export const TaskDecisionResponse = ({
       <div className="space-y-2">
         <div className="flex items-center space-x-2">
           <Badge variant="outline" className={`${solidColorClasses} border`}>
-            {option?.icon && getIcon(option.icon)}
+            {option?.icon && decisionOptionIcon(option.icon)}
             <span className="ml-1">{option?.label || currentResponse.response_type}</span>
             {renderRecommendedHint(option)}
           </Badge>
@@ -396,28 +386,20 @@ export const TaskDecisionResponse = ({
     const solidColorClasses = getSolidColorClasses(option.color);
     const isSelected = selectedResponseKey === option.key;
 
-    const recommendationStyle = option.recommended ? getDecisionRecommendationStyle(option.color) : undefined;
-    const baseButtonClasses = recommendationStyle
-      ? "border-(--recommendation-border) text-(color:--recommendation-text) ring-4 ring-(--recommendation-background) hover:bg-(--recommendation-background) hover:text-(color:--recommendation-text) focus-visible:ring-2 focus-visible:ring-(--recommendation-border)"
-      : isSelected
+    const recommendationStyle = getDecisionButtonStyle(option);
+    const styledButtonClasses = getDecisionButtonClasses(option);
+    const baseButtonClasses = styledButtonClasses
+      ?? (isSelected
         ? `${solidColorClasses} border`
-        : `${colorClasses.textClass} ${colorClasses.borderClass} hover:${colorClasses.bgClass}`;
+        : `${colorClasses.textClass} ${colorClasses.borderClass} hover:${colorClasses.bgClass}`);
 
     const button = option.requires_comment ? (
       <Dialog key={option.key} open={isQuestionDialogOpen} onOpenChange={setIsQuestionDialogOpen}>
         <DialogTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isLoading}
-            style={recommendationStyle}
-            className={baseButtonClasses}
-          >
-            {getIcon(option.icon)}
-            <span className="ml-1">{option.label}</span>
+          <DecisionOptionButton option={option} disabled={isLoading} style={recommendationStyle} className={baseButtonClasses}>
             {renderRecommendedHint(option)}
             {option.description && renderDescriptionInfo(option.description)}
-          </Button>
+          </DecisionOptionButton>
         </DialogTrigger>
         <DialogContent className={`w-[95vw] min-w-[320px] sm:w-[40vw] max-w-[900px] max-h-[90vh] overflow-hidden flex flex-col ${colorClasses.bgClass} ${colorClasses.borderClass}`}>
           <DialogHeader>
@@ -466,10 +448,9 @@ export const TaskDecisionResponse = ({
         </DialogContent>
       </Dialog>
     ) : (
-      <Button
+      <DecisionOptionButton
         key={option.key}
-        variant="outline"
-        size="sm"
+        option={option}
         onPointerDown={() => startLongPressForReason(option.key)}
         onPointerUp={() => clearLongPress()}
         onPointerLeave={() => clearLongPress()}
@@ -486,11 +467,9 @@ export const TaskDecisionResponse = ({
         style={recommendationStyle}
         className={baseButtonClasses}
       >
-        {getIcon(option.icon)}
-        <span className="ml-1">{option.label}</span>
         {renderRecommendedHint(option)}
         {option.description && renderDescriptionInfo(option.description)}
-      </Button>
+      </DecisionOptionButton>
     );
 
     return <div key={option.key}>{button}</div>;
@@ -501,14 +480,19 @@ export const TaskDecisionResponse = ({
   if (isSingleAcknowledgement) {
     const opt = responseOptions[0];
     const colorClasses = getColorClasses(opt.color);
+    const approvalStyle = getDecisionButtonStyle(opt);
+    const styledButtonClasses = getDecisionButtonClasses(opt);
     return (
       <div className="space-y-2">
         <Button
           onClick={() => handleResponse(opt.key)}
           disabled={isLoading}
-          className={`w-full ${colorClasses.bgClass} hover:opacity-90 text-white`}
+          style={approvalStyle}
+          className={styledButtonClasses
+            ? `w-full ${styledButtonClasses}`
+            : `w-full ${colorClasses.bgClass} hover:opacity-90 text-white`}
         >
-          {getIcon(opt.icon)}
+          {decisionOptionIcon(opt.icon)}
           <span className="ml-1">{isLoading ? "Sende..." : opt.label}</span>
         </Button>
         {showEdit && (

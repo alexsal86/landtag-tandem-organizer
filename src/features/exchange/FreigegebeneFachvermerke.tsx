@@ -60,7 +60,7 @@ export function FreigegebeneFachvermerke({ tenantId }: { tenantId: string }) {
       const { data, error: queryError } = await supabase
         .from("letters").select("id, title").eq("tenant_id", tenantId).order("updated_at", { ascending: false }).limit(100);
       if (queryError) throw queryError;
-      return (data ?? []) as Option[];
+      return (data ?? []).map((entry) => ({ id: entry.id, label: entry.title ?? "Ohne Titel" }));
     },
   });
   const reden = useQuery({
@@ -70,7 +70,7 @@ export function FreigegebeneFachvermerke({ tenantId }: { tenantId: string }) {
       const { data, error: queryError } = await supabase
         .from("documents").select("id, title").eq("tenant_id", tenantId).order("updated_at", { ascending: false }).limit(100);
       if (queryError) throw queryError;
-      return (data ?? []) as Option[];
+      return (data ?? []).map((entry) => ({ id: entry.id, label: entry.title ?? "Ohne Titel" }));
     },
   });
   const redaktion = useQuery({

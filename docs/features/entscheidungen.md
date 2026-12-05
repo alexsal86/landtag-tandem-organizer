@@ -6,8 +6,8 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **36** in **18** Unterbereichen
-- implementiert: **35**, teilweise: **0**, deaktiviert: **1**, potenziell verwaist: **0**
+- Funktionen: **37** in **19** Unterbereichen
+- implementiert: **36**, teilweise: **0**, deaktiviert: **1**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **1**
 - ohne Dokumentationsverweis: **5**
 
@@ -27,6 +27,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 | `decisions.lifecycle-audit` Lebenszyklus-Audit für Entscheidungen | Archiv | automatisiert | implementiert | systemseitig | Selbsttest |
 | `decisions.edit-transaction` Entscheidung bearbeiten mit Teilnehmerverwaltung als Transaktion | Bearbeiten | fachlich | implementiert | UI | Selbsttest |
 | `decisions.email` Entscheidungs-E-Mails | Benachrichtigung | integration | implementiert | rollenabhängig | kein Test |
+| `decisions.register` Parlamentarisches Beschlussregister | Beschlussregister | fachlich | implementiert | rollenabhängig | Selbsttest |
 | `decisions.token-security` Antwortlinks absichern | Einladungen | fachlich | implementiert | UI | Selbsttest |
 | `decisions.remind` Offene Entscheidungen anmahnen | Erinnerungen | fachlich | implementiert | UI | teilweise |
 | `decisions.follow-ups` Folgeaktionen für Aufgaben, Briefe und Termine | Folgeaktionen | fachlich | implementiert | UI | Selbsttest |
@@ -72,6 +73,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 - Sicherheit
 - Übersicht
 - Fraktionsverfahren
+- Beschlussregister
 
 ## Rollen
 
@@ -79,7 +81,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Datenbanktabellen
 
-`appointment_requests`, `appointments`, `audit_log_entries`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_follow_up_effects`, `decision_follow_up_jobs`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_deliveries`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
+`appointment_requests`, `appointments`, `audit_log_entries`, `case_items`, `dashboard_decision_nudges`, `decision_archive_settings`, `decision_daily_digest_deliveries`, `decision_deadline_reminders`, `decision_email_templates`, `decision_follow_up_effects`, `decision_follow_up_jobs`, `decision_invitation_dispatches`, `decision_matrix_messages`, `decision_notification_email_dispatches`, `decision_notification_preferences`, `decision_notification_trigger_errors`, `deputy_dashboard_item_nudges`, `email_logs`, `employee_meeting_requests`, `fraktion_arbeitskreis_verknuepfungen`, `fraktion_arbeitskreis_zustaendigkeiten`, `fraktion_berater_runden`, `fraktion_berater_vorgaenge`, `fraktion_decision_task_adoptions`, `fraktion_decision_umsetzung`, `fraktion_exchange_packages`, `leave_requests`, `letters`, `meeting_protocol_details`, `meetings`, `notification_deliveries`, `notification_delivery_health`, `notification_types`, `notifications`, `press_releases`, `profiles`, `social_content_items`, `task_decision_attachments`, `task_decision_comment_reactions`, `task_decision_comments`, `task_decision_participants`, `task_decision_response_history`, `task_decision_responses`, `task_decision_topics`, `task_decision_vote_effects`, `task_decisions`, `tasks`, `tenant_notification_settings`, `user_notification_settings`
 
 ## Selbsttest-Szenarien
 
@@ -87,6 +89,7 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 |---|---|---:|---:|---|
 | `access-boundaries` | Zugriffsschutz (Bürogrenzen und Entscheiderrolle) | 2 | 14 | — |
 | `decision-lifecycle` | Entscheidungs-Lifecycle (active → open → archived) | 17 | 23 | — |
+| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | 5 | 5 | — |
 | `letter-lifecycle` | Brief-Lifecycle (Entwurf → Prüfung → Freigabe → Archiv und Folgeaufgabe) | 6 | 5 | — |
 | `notification-inbox` | Benachrichtigungs-Inbox (Erzeugen, Gelesen-Markieren, Zurücksetzen und Zugriffsgrenze) | 6 | 26 | — |
 | `task-lifecycle` | Aufgaben-Lifecycle (Zuweisung → Frist → Entscheidung → Jour fixe → erledigt) | 6 | 8 | — |
@@ -119,6 +122,7 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `access-boundaries` | `create-request` | Eigene Testanfrage für Rollenprüfung anlegen | db | — |
 | `access-boundaries` | `role-decision` | Entscheidungsfunktion respektiert die aktuelle Rolle | workflow | — |
 | `decision-lifecycle` | `dashboard-nudges` | Anstupsen: zehn Sekunden und 24-Stunden-Sperre | logic | — |
+| `decision-lifecycle` | `dashboard-nudge-visibility` | Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf | logic | — |
 | `decision-lifecycle` | `dashboard-voting` | Dashboard: nur eigene ausstehende Abstimmungen, keine eigenen Anfragen | logic | — |
 | `decision-lifecycle` | `create` | Entscheidung anlegen (active) | db | — |
 | `decision-lifecycle` | `add-participant` | Teilnehmer (sich selbst) hinzufügen | db | — |
@@ -178,6 +182,11 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 | `decision-lifecycle` | `edit-transaction` | Bearbeiten als Transaktion: Teilnehmerwechsel und Votenschutz | workflow | — |
 | `decision-lifecycle` | `typed-references` | Typisierte Verknüpfungen: Brief- und Terminbezug ohne Textmarker | workflow | — |
 | `decision-lifecycle` | `nudge-open-decision` | Offene Entscheidung anmahnen: Eintrag, Meldung und 24-Stunden-Sperre | workflow | — |
+| `fraktion-startseite` | `rollenlayout` | Rollenlayouts | logic | — |
+| `fraktion-startseite` | `registerauswahl` | Mitzeichnungen, Beschlüsse und Folgeaufgaben | logic | — |
+| `fraktion-startseite` | `arbeitskreise-und-wiedervorlagen` | Fristen, Zuständigkeiten und Wiedervorlagen | logic | — |
+| `fraktion-startseite` | `kennzahlen` | Kennzahlen ohne zweite Engine | logic | — |
+| `fraktion-startseite` | `beschlussregister` | Vollständige Registerprojektion und Umsetzung | logic | — |
 | `letter-lifecycle` | `create-letter` | Briefentwurf mit Empfänger anlegen | db | — |
 | `letter-lifecycle` | `invalid-transition` | Direkter Sprung vom Entwurf zu versendet ist verboten | logic | — |
 | `letter-lifecycle` | `db-invalid-transition` | Datenbank weist Entwurf → versendet ab | workflow | — |
@@ -293,6 +302,14 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 21. Die Wirkungsansicht sortiert Abschaltungen nach Quote, erkennt Push-Lücken und stellt Trigger-Alarme nach oben
 22. Der Tagesüberblick nennt offene Rückfragen einer eigenen Entscheidung samt Alter der ältesten
 23. Teilnehmer-Insert stellt genau eine Einladungs-Versandzeile ein, die der Worker übernimmt und verbucht
+
+### `fraktion-startseite`
+
+1. Geschäftsführung, Beratung, Verwaltung und Mitglied erhalten unterschiedliche, stabile Reihenfolgen.
+2. Offene Mitzeichnungen sind eigene, unbeantwortete, laufende Verfahren mit nicht abgelaufener Frist.
+3. Fristen, Zuständigkeiten und Wiedervorlagen respektieren den Rollen- und Personenbezug; Erledigtes entfällt.
+4. Folgeaufgaben stammen aus entschiedenen Beschlüssen des Registers, nicht aus einer zweiten Liste.
+5. Die Startseite kennt keinen Bereich für interne Büroaktivitäten.
 
 ### `letter-lifecycle`
 
@@ -422,7 +439,7 @@ Bestimmt den Teilnehmerkreis, erzeugt eindeutige Antwort-Token und schützt den 
 - Keine.
 
 ### `decisions.vote` — Abstimmen
-Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile exklusiv (FOR UPDATE; die Phase- und Ergebnis-Trigger aktualisieren die Entscheidung in derselben Transaktion), ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent).
+Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgabenfolgen an. Detailansicht, Schnellabstimmung, E-Mail-Link und Matrix nutzen denselben serverseitigen Weg (decision_response_record); Status, Antwortfrist, Option, Kommentarpflicht, Teilnahme und Mitgliedschaft prüft die Datenbank. Der Schreibvorgang sperrt Entscheidung und Teilnehmerzeile exklusiv (FOR UPDATE; die Phase- und Ergebnis-Trigger aktualisieren die Entscheidung in derselben Transaktion), ein partieller Unique-Index erlaubt genau eine Wurzelantwort je Person, und eine identische Wiederholung schreibt nichts (idempotent). Zustimmende Antwortoptionen (Beschlusswert accept) heben in Dashboard, Entscheidungsseite und Details Schrift und Border in der grünen Zusage-Farbe hervor; der Hintergrund füllt sich erst beim Hover, und den Ring erhält ausschließlich die ausdrücklich empfohlene Antwort, während empfohlene Ablehnungen und Rückfragen ihre eigene Antwortfarbe behalten.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -458,6 +475,7 @@ Nimmt die konfigurierte Antwortoption an, protokolliert sie und stößt Aufgaben
 - supabase/migrations/20261202010000_decision_single_vote_write_path.sql
 - supabase/migrations/20261202050000_decision_vote_idempotency.sql
 - supabase/migrations/20261202310000_decision_lock_ordering.sql
+- src/components/task-decisions/recommendationStyle.ts
 
 **Bekannte Einschränkungen**
 
@@ -1356,7 +1374,7 @@ Liefert je Mandant Kanalzustellungen (In-App, Push, E-Mail), Abschaltquoten je E
 - Keine.
 
 ### `decisions.notification-actions` — Meldungen bedienbar machen
-Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respond_to_decision mit den konfigurierten Antwortoptionen; der Ersteller ist serverseitig ausgeschlossen. Kommentar- und Antwortmeldungen öffnen die konkrete Stelle, Anstupser zeigen Person und Anzahl.
+Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respond_to_decision mit den konfigurierten Antwortoptionen; der Ersteller ist serverseitig ausgeschlossen. Kommentar- und Antwortmeldungen öffnen die konkrete Stelle, Anstupser zeigen Person und Anzahl. Anstups-Hinweise im Abgeordneten-Dashboard verwenden relative Berliner Kalendertage und zeigen die Sendeuhrzeit im Tooltip. Das X blendet die konkrete Erinnerung aus. Nach sieben Tagen läuft die Anzeige automatisch ab.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -1388,6 +1406,7 @@ Erlaubt die Abstimmung direkt aus einer Anfrage- oder Digest-Meldung über respo
 
 **Bekannte Einschränkungen**
 
+- Das Ausblenden der Erinnerung ist pro Konto und Büro im jeweiligen Browser gespeichert; ein neuer Anstupser kann wieder erscheinen.
 - Geprüft sind RPC-Verhalten mit eigenen Optionen, Kommentarpflicht und Ersteller-Sperre sowie die Formatierung; echte Klicks, Scrollen und Hervorhebung im Browser sowie Push sind nicht ausgeführt.
 
 **Offene Prüfpunkte**
@@ -1755,14 +1774,14 @@ Die Entscheidungsübersicht sucht Titel und Beschreibung serverseitig über eine
 - Keine.
 
 ### `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
-Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht (fraktionsmitglied) getragen; Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung. Die bestehende Oberfläche lädt persönliche Fraktionsentscheidungen parallel zum Büro, kennzeichnet Herkunft, Verfahrensart und Fassung und antwortet über denselben respond_to_decision-Pfad; parlamentarische Beratung kann Mitzeichnungen über den vorhandenen Erstellerdialog anlegen. Die produktive Freischaltung bleibt gesperrt.
+Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht getragen: der Rolle fraktionsmitglied und der aus der Büro-Zuordnung abgeleiteten Rolle abgeordneter. Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung. Die bestehende Oberfläche lädt persönliche Fraktionsentscheidungen parallel zum Büro, kennzeichnet Herkunft, Verfahrensart und Fassung und antwortet über denselben respond_to_decision-Pfad; parlamentarische Beratung kann Mitzeichnungen über den vorhandenen Erstellerdialog anlegen. Die produktive Freischaltung bleibt gesperrt.
 
 - **Kategorie:** fachlich
 - **Implementierung:** deaktiviert
 - **Einbindung:** UI
 - **Testabdeckung:** Integrationstest
 - **Letztes Testergebnis:** bestanden (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
-- **Rollen:** `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`
+- **Rollen:** `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `abgeordneter`
 - **Routen:** —
 - **Frontend-Komponenten:** —
 - **Services:** —
@@ -1783,6 +1802,8 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 - supabase/migrations/20261204002301_fraktion_decision_completion.sql
 - supabase/migrations/20261204002302_fraktion_decision_vote_rights.sql
 - supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql
+- supabase/migrations/20261204010200_fraktion_abgeordnete_teilnahme.sql
+- supabase/migrations/20261205130000_fraktion_abgeordnete_stimmrecht.sql
 - supabase/migrations/20261202010000_decision_single_vote_write_path.sql
 - supabase/migrations/20261202040000_decision_server_side_rules.sql
 - src/features/decisions/api.ts
@@ -1794,8 +1815,8 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 
 **Bekannte Einschränkungen**
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
-- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die Profil-/Fassungsprojektion, alternative Schreibpfade und zwei getrennte Konten ab: parlamentarische Beratung erstellt, der aus der Büro-Zuordnung abgeleitete Abgeordnete liest und antwortet mit Ja, Nein und Enthaltung. Der Lauf ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen, keinen Browserlauf und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied oder die abgeleitete Rolle abgeordneter; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Bestehende Mandanten erhalten die Rolle abgeordneter in den Entscheidungsaktionen erst durch 20261205130000; Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
 - Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus.
 
 **Offene Prüfpunkte**
@@ -1803,6 +1824,46 @@ Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderl
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
 - Produktive Fraktionsoberfläche und mandantenbezogene Identitätsprojektionen abnehmen.
+
+### `decisions.register` — Parlamentarisches Beschlussregister
+Zeigt laufende und abgeschlossene Beschlüsse mit Ergebnis, verbindlicher Fassung, Rundenhistorie, Zuständigkeiten, Veröffentlichungen und Folgeaufgaben. Suche, Filter und Keyset-Pagination liegen serverseitig; die Fraktionsstartseite nutzt eine vollständige Projektion statt einer 50-Zeilen-Grenze. Eine veröffentlichte Beschlusszusammenfassung kann ausdrücklich und idempotent als lokale Büroaufgabe übernommen werden; der Bearbeitungsstand wird nicht automatisch an die Fraktion zurückgemeldet.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** rollenabhängig
+- **Testabdeckung:** Selbsttest
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `bueroleitung`, `mitarbeiter`
+- **Routen:** —
+- **Frontend-Komponenten:** `src/features/fraktion/Beschlussregister.tsx`, `src/features/exchange/ExchangeWorkspace.tsx`
+- **Services:** —
+- **Hooks:** `src/features/fraktion/startseite/useFraktionStartseite.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** `get_fraktion_decision_register`, `get_fraktion_decision_start_overview`, `fraktion_decision_umsetzung_save`, `adopt_fraktion_decision_task`, `list_fraktion_decision_adoptions`
+- **Tabellen:** `task_decisions`, `fraktion_berater_vorgaenge`, `fraktion_berater_runden`, `fraktion_arbeitskreis_verknuepfungen`, `fraktion_arbeitskreis_zustaendigkeiten`, `fraktion_exchange_packages`, `decision_follow_up_jobs`, `decision_follow_up_effects`, `fraktion_decision_umsetzung`, `fraktion_decision_task_adoptions`, `tasks`
+- **Abhängigkeiten:** —
+- **Selbsttests:** `fraktion-startseite`, `decision-lifecycle`
+- **Unit-Tests:** —
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** `docs/fraktion-beschlussregister.md`, `docs/fraktion-decisions.md`
+
+**Nachweise im Quellcode**
+
+- supabase/migrations/20261204009800_fraktion_beschlussregister.sql
+- scripts/test-fraktion-register.mjs
+- src/features/selftest/scenarios/fraktion-startseite.ts
+- src/features/fraktion/registerModel.ts
+- src/features/fraktion/Beschlussregister.tsx
+- docs/fraktion-beschlussregister.md
+
+**Bekannte Einschränkungen**
+
+- Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
 
 ## Regeln
 

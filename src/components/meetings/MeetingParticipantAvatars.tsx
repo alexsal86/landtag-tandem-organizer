@@ -40,10 +40,13 @@ export function MeetingParticipantAvatars({ meetingId, size = 'default', compact
         .select('user_id, display_name, avatar_url')
         .in('user_id', userIds);
 
-      const enrichedParticipants = participantsData.map((p: Record<string, any>) => ({
-        ...p,
-        user: profiles?.find((prof: Record<string, any>) => prof.user_id === p.user_id) || null
-      }));
+      const enrichedParticipants: Participant[] = participantsData.flatMap((p) => {
+        const profile = profiles?.find((prof) => prof.user_id === p.user_id);
+        return profile ? [{
+          user_id: p.user_id,
+          user: { display_name: profile.display_name, avatar_url: profile.avatar_url },
+        }] : [];
+      });
 
       setParticipants(enrichedParticipants);
     };

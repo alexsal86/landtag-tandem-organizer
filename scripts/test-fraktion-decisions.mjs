@@ -11,7 +11,9 @@
 //  * persönliche Stimme über den vorhandenen respond_to_decision-Pfad,
 //  * Mitzeichnung und fachliche Freigabe als getrennte Aktionspfade,
 //  * politischer Beschluss nur für fraktionsmitglied mit persönlichem Stimmrecht,
-//  * unveränderte Büroentscheidungen und alternative Schreibpfade.
+//  * unveränderte Büroentscheidungen und alternative Schreibpfade,
+//  * zwei getrennte Konten: parlamentarische Beratung erstellt, der aus dem
+//    zugeordneten Büro abgeleitete Abgeordnete liest und antwortet.
 //
 // Die neue Migration ergänzt nur private.fraktion_decision_allowed; die
 // vorhandenen Teilnehmer- und Stimmguards nutzen diese Prüfung bereits.
@@ -39,6 +41,7 @@ const secretary = uuid(12);
 const member = uuid(13);
 const member2 = uuid(15);
 const outsider = uuid(14);
+const deputy = uuid(16);
 
 async function as(user, role = 'authenticated') {
   await db.exec('reset role');
@@ -135,6 +138,35 @@ try {
       allowed_roles public.app_role[] not null, primary key (tenant_id, action_key)
     );
     create table public.superadmin_users (user_id uuid primary key);
+  create table auth.users (id uuid primary key);
+  create table public.audit_log_entries (
+    id bigserial primary key, tenant_id uuid, user_id uuid, action text, payload jsonb
+  );
+  create table public.user_status (
+    user_id uuid primary key, tenant_id uuid not null, status_type text, notifications_enabled boolean
+  );
+  create table public.user_roles (user_id uuid not null, role public.app_role not null);
+  create table public.fraktion_buero_links (
+    id uuid primary key default gen_random_uuid(),
+    fraktion_tenant_id uuid not null references public.tenants(id),
+    buero_tenant_id uuid not null references public.tenants(id),
+    valid_from timestamptz not null default statement_timestamp(),
+    valid_until timestamptz,
+    created_at timestamptz not null default statement_timestamp()
+  );
+  create function public.is_superadmin(_user_id uuid) returns boolean
+  language sql stable security definer set search_path = pg_catalog as $$
+    select exists (select 1 from public.superadmin_users s where s.user_id = _user_id)
+  $$;
+  create function public.is_tenant_action_allowed(_user_id uuid, _tenant_id uuid, _action_key text)
+  returns boolean language sql stable security definer set search_path = pg_catalog as $$
+    select exists (
+      select 1 from public.user_tenant_memberships m
+      join public.action_permissions p on p.tenant_id = m.tenant_id and p.action_key = _action_key
+      where m.user_id = _user_id and m.tenant_id = _tenant_id and m.is_active
+        and m.role::text = any(p.allowed_roles::text[])
+    )
+  $$;
 
     create function public.tenant_role_matches_type(_role text, _type public.tenant_type)
     returns boolean language sql immutable as $$
@@ -347,6 +379,8 @@ try {
   await db.exec(await migration('20261204002301_fraktion_decision_completion.sql'));
   await db.exec(await migration('20261204002302_fraktion_decision_vote_rights.sql'));
   await db.exec(await migration('20261204002900_fraktion_decision_personal_projection.sql'));
+  await db.exec(await migration('20261204010200_fraktion_abgeordnete_teilnahme.sql'));
+  await db.exec(await migration('20261205130000_fraktion_abgeordnete_stimmrecht.sql'));
 
   // Ausgangsdaten: zwei Fraktionen, ein Büro und persönliche Mitgliedschaften.
   await q("insert into public.tenants (id,tenant_type) values ($1,'buero'),($2,'fraktion'),($3,'fraktion')",
@@ -359,6 +393,10 @@ try {
   await q(member_, [managing, factionWithoutRelease, 'fraktionsgeschaeftsfuehrer']);
   await q(member_, [managing, office, 'bueroleitung']);
   await q(member_, [advising, office, 'mitarbeiter']);
+  // Der Abgeordnete des zugeordneten Büros nimmt über die Zuordnung teil.
+  await q(member_, [deputy, office, 'abgeordneter']);
+  await q('insert into auth.users (id) values ($1)', [deputy]);
+  await q("insert into public.profiles (user_id,display_name) values ($1,'Abgeordneter')", [deputy]);
 
   // 1. Default Deny: ohne Freischaltung sind alle sechs Aktionen gesperrt.
   await as(managing);
@@ -381,6 +419,21 @@ try {
   }
   await q('insert into private.fraktion_decision_release (tenant_id,approved_at,evidence) values ($1,now(),$2)',
     [faction, 'isolierter PGlite-Test, keine Sicherheitsabnahme']);
+
+  // Die aktive Zuordnung nimmt die Abgeordneten des Büros in die Fraktion auf.
+  await q('insert into public.fraktion_buero_links (fraktion_tenant_id,buero_tenant_id) values ($1,$2)',
+    [faction, office]);
+  assert.equal(
+    await scalar(
+      "select count(*)::int from public.user_tenant_memberships where user_id=$1 and tenant_id=$2 and role='abgeordneter' and is_active",
+      [deputy, faction],
+    ),
+    1,
+    'Die Büro-Zuordnung nimmt den Abgeordneten in die Fraktion auf',
+  );
+  // Bestehende Mandanten tragen die Aktionsregeln aus der Zeit vor der
+  // Ableitung; die Upgrade-Migration gleicht sie an die Obergrenze an.
+  await db.exec(await migration('20261205130000_fraktion_abgeordnete_stimmrecht.sql'));
 
   // 3. Rollenrechte werden je Aktion und Rolle ausgewertet.
   const capabilities = async user => {
@@ -637,6 +690,44 @@ try {
   await as(managing);
   await request(faction);
   await q("update public.task_decision_responses set creator_response='ja' where id=$1", [memberResponse]);
+
+  // 11b. Zwei getrennte Konten: Die parlamentarische Beratung erstellt die
+  // Entscheidung und nimmt den aus dem zugeordneten Büro abgeleiteten
+  // Abgeordneten als Teilnehmer auf; dieser liest die Fassung und antwortet
+  // mit Ja, Nein oder Enthaltung über den vorhandenen Schreibpfad.
+  await as(advising);
+  await request(faction);
+  const twoAccountId = uuid(114);
+  const threeOptions = {
+    ...draftData('Beschluss zur Fraktionslinie'),
+    response_options: [
+      { key: 'ja', label: 'Ja', outcome: 'accept' },
+      { key: 'nein', label: 'Nein', outcome: 'reject' },
+      { key: 'enthalten', label: 'Enthaltung', outcome: 'neutral' },
+    ],
+  };
+  (await create(twoAccountId, faction, 'beschluss', threeOptions, [deputy])())[0].decision;
+  await as(deputy);
+  await request(faction);
+  assert.deepEqual(
+    await scalar('select public.fraktion_decision_capabilities($1)', [faction]),
+    { read: true, manage: false, vote: true, cosign: false, approve: false, finalize: false },
+    'Der abgeleitete Abgeordnete liest und stimmt persönlich ab',
+  );
+  assert.equal(await scalar('select public.can_access_decision($1,$2)', [twoAccountId, deputy]), true);
+  const deputyVote = (await q('select public.respond_to_decision($1,$2) as result', [twoAccountId, 'ja']))[0].result;
+  assert.equal(deputyVote.response_type, 'ja', 'Der Abgeordnete antwortet mit Ja');
+  for (const option of ['nein', 'enthalten']) {
+    const changed = (await q('select public.respond_to_decision($1,$2) as result', [twoAccountId, option]))[0].result;
+    assert.equal(changed.response_type, option, `Der Abgeordnete ändert seine Antwort auf ${option}`);
+  }
+  // Die erstellende Beratung ist keine Teilnehmerin und stimmt nicht ab.
+  await as(advising);
+  await request(faction);
+  await rejects(
+    q('select public.respond_to_decision($1,$2)', [twoAccountId, 'ja']),
+    '42501', 'Erstellung ohne Teilnehmerzeile stimmt nicht ab',
+  );
 
   // 12. Teilnehmerverwaltung: nur Geschäftsführung/Beratung, nie Übertragung.
   await as(secretary);

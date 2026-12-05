@@ -4,7 +4,7 @@ _Auto-generiert mit `npm run update:selftest-coverage`._
 
 Quelle: `src/integrations/supabase/types.ts`. Die Angaben beschreiben deklarierte Prüfumfänge, keine erfolgreichen Testläufe und keine Code-Coverage.
 
-Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
+Von 434 Tabellen haben 175 ein registriertes Szenario; 0 sind noch nicht eingeordnet. 259 sind befristet ausgenommen, davon 117 als Ausbau offen und 142 als technisch oder fachlich ausgenommen. Ausnahmen zählen nicht als bestanden.
 
 ## Szenarien
 
@@ -14,7 +14,7 @@ Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `admin-controls` | Adminregeln: Feldschutz, Aktionen, Export, Rücknahme und Feeds | Keine (reine Regeln) |
 | `annual-task-stafette` | Jahresaufgabe → Büroaufgabe → Jahresabschluss | annual_tasks, annual_task_completions, tasks |
 | `appointment-briefing-lifecycle` | Briefing-Lifecycle (vergeben → Aufgabe → vorlegen → freigeben) | appointments, tasks, appointment_change_alerts |
-| `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | appointments, appointment_preparations, appointment_feedback |
+| `appointment-lifecycle` | Termin-Lifecycle (Kalender + Briefing + Feedback) | appointments, appointment_preparations, appointment_preparation_history, appointment_feedback |
 | `appointment-request-lifecycle` | Terminanfragen-Lifecycle (Eingang → Sperre → Entscheidung → Termin) | appointment_requests, appointments |
 | `case-file-lifecycle` | Fallakte mit Folgetabellen (Container) im Unterschied zum Vorgang | case_files, case_file_participants, case_file_status_history, case_file_notes, case_file_timeline, case_file_contacts, case_file_documents, documents, case_file_tasks, case_file_appointments, case_file_letters, document_contacts, case_items, contacts, tasks, appointments, letters |
 | `case-item-lifecycle` | Vorgangs-Lifecycle (Am Zug → Schritt → Wiedervorlage → Entscheidung → Tageszettel → Abschluss) | case_items, case_item_timeline, case_item_interactions, case_item_handover_log, task_decisions, task_decision_participants, task_decision_responses, appointment_requests, day_slips, tasks |
@@ -36,7 +36,7 @@ Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `fraktion-arbeitskreise` | Arbeitskreise der Fraktion | fraktion_arbeitskreise, fraktion_arbeitskreis_themen, fraktion_arbeitskreis_mitglieder, fraktion_arbeitskreis_sprecher, fraktion_arbeitskreis_verknuepfungen, fraktion_arbeitskreis_zustaendigkeiten, fraktion_arbeitskreis_fristen, fraktion_arbeitskreis_wiedervorlagen, fraktion_arbeitskreis_audit |
 | `fraktion-berater-werkbank` | Parlamentarische Berater-Werkbank | fraktion_berater_vorgaenge, fraktion_berater_entwuerfe, fraktion_berater_runden, fraktion_berater_veroeffentlichungen, fraktion_berater_audit |
 | `fraktion-fachvermerke` | Strukturierte Fachvermerke der Fraktion | fraktion_fachvermerke, fraktion_fachvermerk_versionen, fraktion_fachvermerk_quellen, fraktion_fachvermerk_pruefungen, fraktion_fachvermerk_freigaben, fraktion_fachvermerk_uebernahmen |
-| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | task_decisions, fraktion_arbeitskreise, task_decision_participants |
+| `fraktion-startseite` | Rollenabhängige operative Fraktionsstartseite | task_decisions, fraktion_arbeitskreise, task_decision_participants, fraktion_decision_umsetzung, fraktion_decision_task_adoptions |
 | `jour-fixe-platform-integration` | Jour Fixe: Plattformquellen & Stafetten-Abschluss | meetings, meeting_agenda_items, tasks, task_decisions |
 | `knowledge-lifecycle` | Wissen: Fragen, Antworten und manuelle Prüfung | knowledge_questions, knowledge_question_events, knowledge_qa_notification_deliveries |
 | `law-proceedings` | Vorgangszuordnungen zu Gesetzen | law_proceedings, law_proceeding_events, legal_acts, parlis_proceedings, knowledge_questions, knowledge_law_links, knowledge_question_events |
@@ -83,6 +83,7 @@ Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `appointment_locations` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_polls` | Szenario vorhanden | poll-lifecycle |
 | `appointment_preparation_documents` | Ausgenommen bis 2027-06-30 | — |
+| `appointment_preparation_history` | Szenario vorhanden | appointment-lifecycle |
 | `appointment_preparation_templates` | Ausgenommen bis 2027-06-30 | — |
 | `appointment_preparations` | Szenario vorhanden | appointment-lifecycle |
 | `appointment_reminder_dispatches` | Ausgenommen bis 2027-06-30 | — |
@@ -261,6 +262,8 @@ Von 431 Tabellen haben 172 ein registriertes Szenario; 0 sind noch nicht eingeor
 | `fraktion_berater_veroeffentlichungen` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_berater_vorgaenge` | Szenario vorhanden | fraktion-berater-werkbank |
 | `fraktion_buero_links` | Szenario vorhanden | access-boundaries |
+| `fraktion_decision_task_adoptions` | Szenario vorhanden | fraktion-startseite |
+| `fraktion_decision_umsetzung` | Szenario vorhanden | fraktion-startseite |
 | `fraktion_exchange_audit` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_exchange_deliveries` | Ausstehend bis 2027-06-30 | — |
 | `fraktion_exchange_packages` | Ausstehend bis 2027-06-30 | — |
@@ -562,7 +565,7 @@ Diese Manifeste sind keine Messung ausgeführter Assertions.
 - appointment-lifecycle: `appointments`: title, description, start_time, end_time, location, category, priority, status, is_all_day, user_id, tenant_id, reminder_minutes
 - appointment-lifecycle: `appointment_preparations`: appointment_id, tenant_id, created_by, title, status, preparation_data, checklist_items, notes
 - appointment-lifecycle: `appointment_feedback`: appointment_id, user_id, tenant_id, feedback_status, notes, event_type, completed_at
-- appointment-request-lifecycle: `appointment_requests`: title, tenant_id, requested_date, requested_time, duration_minutes, channel, requester, location, notes
+- appointment-request-lifecycle: `appointment_requests`: title, tenant_id, requested_date, requested_time, duration_minutes, channel, requester, location, notes, urgent_override
 - case-file-lifecycle: `case_files`: title, description, case_type, case_scale, status, priority, reference_number, start_date, target_date, user_id, tenant_id, visibility, processing_status, current_status_note
 - case-file-lifecycle: `case_file_participants`: case_file_id, user_id, role
 - case-file-lifecycle: `case_file_status_history`: case_file_id, content, user_id, user_display_name

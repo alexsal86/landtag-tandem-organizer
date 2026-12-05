@@ -48,18 +48,25 @@ export function TaskCommentSidebar({
       if (error) throw error;
 
       // Load profiles for all users
-      const userIds = [...new Set(data?.map((c: Record<string, any>) => c.user_id) || [])];
+      const userIds = [...new Set((data ?? []).map((c) => c.user_id))];
       const { data: profiles } = await supabase
         .from('profiles')
         .select('user_id, display_name, badge_color, avatar_url')
         .in('user_id', userIds);
 
-      const profileMap = new Map(profiles?.map((p: Record<string, any>) => [p.user_id, p]) || []);
+      const profileMap = new Map(
+        (profiles ?? []).map((profile) => [profile.user_id, profile] as const),
+      );
 
       // Build nested structure
-      const commentsWithProfiles: CommentData[] = (data || []).map((c: Record<string, any>) => ({
-        ...c,
-        profile: profileMap.get(c.user_id) || undefined,
+      const commentsWithProfiles: CommentData[] = (data ?? []).map((comment) => ({
+        id: comment.id,
+        user_id: comment.user_id,
+        content: comment.content,
+        created_at: comment.created_at,
+        updated_at: comment.updated_at ?? undefined,
+        parent_id: comment.parent_id,
+        profile: profileMap.get(comment.user_id),
         replies: [],
       }));
 

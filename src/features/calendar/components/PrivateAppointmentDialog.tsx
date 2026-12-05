@@ -102,6 +102,7 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
     }
     setBusy(true);
     try {
+      if (!tenantId) throw new Error("Kein Mandant ausgewählt.");
       const result = await supabase.rpc("save_private_calendar_appointment", {
         p_tenant_id: tenantId, p_id: appointment?.id ?? null,
         p_title: title.trim(), p_description: description.trim(), p_location: location.trim(),

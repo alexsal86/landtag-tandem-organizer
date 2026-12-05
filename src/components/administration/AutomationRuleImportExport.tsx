@@ -17,6 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Download, Upload, Loader2, FileJson } from "lucide-react";
 import { notify } from "@/lib/notify";
+import { toJsonObject } from "./jsonValue";
 
 interface ExportableRule {
   id: string;
@@ -200,9 +201,9 @@ export function AutomationRuleImportDialog({ open, onOpenChange, onImported }: I
       description: r.description || null,
       module: r.module,
       trigger_type: r.trigger_type,
-      trigger_config: r.trigger_config || {},
-      conditions: r.conditions || {},
-      actions: r.actions || [],
+      trigger_config: toJsonObject(r.trigger_config),
+      conditions: toJsonObject(r.conditions),
+      actions: toJsonObject(r.actions),
       enabled: r.enabled ?? false,
     }));
 

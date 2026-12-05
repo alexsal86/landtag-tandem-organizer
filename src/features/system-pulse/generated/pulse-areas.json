@@ -392,6 +392,10 @@
               "label": "Fokuszeit: Countdown, Puffer, überfällige Abfahrt und Anschlusskonflikte"
             },
             {
+              "id": "appointment-focus-window",
+              "label": "Große Terminkarte ab sechs Stunden und Anschlusstermin in Dein Tag"
+            },
+            {
               "id": "appointment-focus-precedence-changes",
               "label": "Datenvorrang, Terminänderung, Abfahrtskonflikt und Ladefehler"
             },
@@ -533,6 +537,7 @@
           "tables": [
             "appointments",
             "appointment_preparations",
+            "appointment_preparation_history",
             "appointment_feedback"
           ],
           "features": [
@@ -621,6 +626,10 @@
             "appointments.requests"
           ],
           "steps": [
+            {
+              "id": "request-urgency",
+              "label": "Automatische und manuelle Dringlichkeit"
+            },
             {
               "id": "create",
               "label": "Anfrage anlegen"
@@ -1663,6 +1672,10 @@
             {
               "id": "workbench-boundaries",
               "label": "Werkbank- und Rundengrenzen"
+            },
+            {
+              "id": "deputy-participation",
+              "label": "Abgeordnete aus der Büro-Zuordnung"
             }
           ]
         },
@@ -1714,9 +1727,12 @@
           "tables": [
             "task_decisions",
             "fraktion_arbeitskreise",
-            "task_decision_participants"
+            "task_decision_participants",
+            "fraktion_decision_umsetzung",
+            "fraktion_decision_task_adoptions"
           ],
           "features": [
+            "decisions.register",
             "fraktion.startseite"
           ],
           "steps": [
@@ -1735,6 +1751,10 @@
             {
               "id": "kennzahlen",
               "label": "Kennzahlen ohne zweite Engine"
+            },
+            {
+              "id": "beschlussregister",
+              "label": "Vollständige Registerprojektion und Umsetzung"
             }
           ]
         }
@@ -2026,6 +2046,7 @@
             "decisions.outcome-rules",
             "decisions.participants",
             "decisions.phase-model",
+            "decisions.register",
             "decisions.remind",
             "decisions.result-summary",
             "decisions.search-pagination",
@@ -2043,6 +2064,10 @@
             {
               "id": "dashboard-nudges",
               "label": "Anstupsen: zehn Sekunden und 24-Stunden-Sperre"
+            },
+            {
+              "id": "dashboard-nudge-visibility",
+              "label": "Anstups-Hinweis mit relativen Tagen, Ausblenden und Ablauf"
             },
             {
               "id": "dashboard-voting",
@@ -3325,7 +3350,11 @@
             },
             {
               "id": "admin-access",
-              "label": "Verwaltungszugriff, Dateiprüfung und Bestätigungspflicht"
+              "label": "Verwaltungszugriff: Dateiprüfung und Bestätigungspflicht"
+            },
+            {
+              "id": "admin-access-rpc",
+              "label": "Verwaltungs-RPC liefert Kennzahlen nur an Superadmins"
             },
             {
               "id": "import-preview-analysis",

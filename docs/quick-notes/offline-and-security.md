@@ -1041,7 +1041,7 @@ Der Harness vergleicht zusätzlich die tatsächlich gewährten Update-Spalten
 installierten `update_quick_note`-Fassung und mit den `GRANT UPDATE(...)`-Zeilen
 der Live-Baseline. Alle drei Listen müssen exakt gleich sein; ein Tabellenrecht
 auf `UPDATE` oder `DELETE` darf daneben nicht bestehen, und seit
-`20261205090000_quick_note_revoke_direct_insert.sql` hat `authenticated` (wie
+`20261205140000_quick_note_revoke_direct_insert.sql` hat `authenticated` (wie
 `anon`) auch kein `INSERT` mehr (Audit QN-14): Neuanlagen laufen ausschließlich
 über `save_quick_note`. Beide Harnesses prüfen dieses Recht und legen eine
 Notiz weiterhin regulär über die RPC an. So fallen neue Spalten in der einen
@@ -1049,7 +1049,7 @@ Liste auf, bevor sie in der anderen fehlen.
 
 Beide Datenbank-Harnesses prüfen denselben Schemastand (Audit QN-28):
 `verify-quick-notes-db.mjs` spielt die Migrationskette bis
-`20261205090000_quick_note_revoke_direct_insert.sql` ein, ruft `save_quick_note` mit
+`20261205140000_quick_note_revoke_direct_insert.sql` ein, ruft `save_quick_note` mit
 der vollständigen aktuellen Signatur (inklusive `p_color` und `p_is_pinned`) auf
 und liest die erwarteten RPC-Signaturen aus der Live-Baseline
 (`20261130110000_live_schema_baseline.sql`). Je Funktion darf genau eine Fassung

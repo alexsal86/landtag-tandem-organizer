@@ -95,24 +95,24 @@ const tenantBoundary = await readFile(new URL('../supabase/migrations/2026120400
 await db.exec(tenantBoundary);
 // QN-14: Clients verlieren das direkte INSERT; Neuanlagen laufen nur noch über
 // public.save_quick_note (SECURITY DEFINER).
-const revokeInsert = await readFile(new URL('../supabase/migrations/20261205090000_quick_note_revoke_direct_insert.sql', import.meta.url), 'utf8');
+const revokeInsert = await readFile(new URL('../supabase/migrations/20261205140000_quick_note_revoke_direct_insert.sql', import.meta.url), 'utf8');
 await db.exec(revokeInsert);
 // Auftrag 23 / FG-1: generierter Suchvektor, GIN-Index und serverseitige
 // Volltextsuche. Zweimal, damit die Migration wiederholbar bleibt.
-const fulltextSearch = await readFile(new URL('../supabase/migrations/20261205100000_quick_note_fulltext_search.sql', import.meta.url), 'utf8');
+const fulltextSearch = await readFile(new URL('../supabase/migrations/20261205141000_quick_note_fulltext_search.sql', import.meta.url), 'utf8');
 await db.exec(fulltextSearch); await db.exec(fulltextSearch);
 // Auftrag 25 / QN-17: Zähler und Seitenschritt prüfen die Sichtbarkeit
 // set-basiert statt über quick_note_access je Zeile. Zweimal, damit die
 // Migration wiederholbar bleibt.
-const queryPerformance = await readFile(new URL('../supabase/migrations/20261205110000_quick_note_query_performance.sql', import.meta.url), 'utf8');
+const queryPerformance = await readFile(new URL('../supabase/migrations/20261205142000_quick_note_query_performance.sql', import.meta.url), 'utf8');
 await db.exec(queryPerformance); await db.exec(queryPerformance);
 // Auftrag 27 / QN-19: Archiv und Papierkorb seitenweise, mit Suche und Filter.
 // Zweimal, damit die Migration wiederholbar bleibt.
-const archivePagination = await readFile(new URL('../supabase/migrations/20261205120000_quick_note_archive_pagination.sql', import.meta.url), 'utf8');
+const archivePagination = await readFile(new URL('../supabase/migrations/20261205143000_quick_note_archive_pagination.sql', import.meta.url), 'utf8');
 await db.exec(archivePagination); await db.exec(archivePagination);
 // Auftrag 31 / QN-16: Quoten für Schreibvorgänge, Versionen und Quittungen.
 // Zweimal, damit die Migration wiederholbar bleibt.
-const writeQuotas = await readFile(new URL('../supabase/migrations/20261205130000_quick_note_write_quotas.sql', import.meta.url), 'utf8');
+const writeQuotas = await readFile(new URL('../supabase/migrations/20261205144000_quick_note_write_quotas.sql', import.meta.url), 'utf8');
 await db.exec(writeQuotas); await db.exec(writeQuotas);
 // Vergleichsgrundlage für RPC-Signaturen und Spaltenrechte ist die Live-Baseline.
 const baseline = await readFile(new URL('../supabase/migrations/20261130110000_live_schema_baseline.sql', import.meta.url), 'utf8');

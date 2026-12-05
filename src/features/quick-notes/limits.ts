@@ -21,7 +21,7 @@ export const QUICK_NOTE_RETENTION = {
 
 /**
  * Serverseitige Quoten aus Stufe 1.6 (QN-16). Die Datenbank prüft dieselben
- * Werte in `20261205130000_quick_note_write_quotas.sql`; abweichende Zahlen
+ * Werte in `20261205144000_quick_note_write_quotas.sql`; abweichende Zahlen
  * fallen in `limits.test.ts`, im Selbsttest und im Datenbank-Harness auf.
  *
  * Schreibvorgänge zählen je Konto und Arbeitsbereich in einem festen Fenster;

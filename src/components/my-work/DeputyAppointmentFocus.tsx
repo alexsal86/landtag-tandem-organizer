@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { STALE_TIME } from "@/lib/query-cache";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
 import { useResolvedUserRole } from "@/hooks/useResolvedUserRole";
@@ -14,7 +15,7 @@ import { mergeLegacy } from "@/features/appointments/briefing/briefingModel";
 import { resolveBriefingKeyPoint } from "@/features/appointments/briefingKeyPoints";
 import { applyReportedStart, summarizeReportedChanges, type MinimalChangeAlert } from "@/features/appointments/change-alerts/changeModel";
 import {
-  departureFrom, focusCardState, focusSettingsColumns, pickFocusAppointment, resolveFocusTravel,
+  departureFrom, focusCardState, focusSettingsColumns, isWithinFocusWindow, pickFocusAppointment, resolveFocusTravel,
 } from "@/features/appointments/dashboardFocus";
 import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
 import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
@@ -34,14 +35,15 @@ export function DeputyAppointmentFocus({ data, now, alerts }: {
   const { user } = useAuth();
   const { isAbgeordneter } = useResolvedUserRole();
   const tenant = currentTenant?.id;
-  const candidates = [...data.appointments, ...data.tomorrowAppointments, ...(data.nextTimedAppointment ? [data.nextTimedAppointment] : [])];
+  const candidates = [...(data.nextTimedAppointments ?? []), ...data.appointments, ...data.tomorrowAppointments];
   const ids = [...new Set(candidates.filter(appointment => !appointment.is_all_day).map(appointment => appointment.id))].sort();
   const metadata = useQuery({
     queryKey: ["appointment-briefing", "dashboard-focus-status", tenant, user?.id, ids],
     enabled: !!tenant && ids.length > 0,
-    staleTime: 20_000,
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    // Kein eigenes Polling: "appointment-briefing" wird bereits über
+    // useDashboardRealtime invalidiert; der gemeinsame Ticker (useSharedNow)
+    // sorgt im Fokus-Widget für die zeitgesteuerte Neuberechnung.
+    staleTime: STALE_TIME.LIST_WITH_REALTIME,
     queryFn: async () => {
       const { data, error } = await supabase.from("appointments").select("id,category,status,briefing_status,description,contact_id,location,user_id")
         .eq("tenant_id", tenant!).in("id", ids);
@@ -58,7 +60,7 @@ export function DeputyAppointmentFocus({ data, now, alerts }: {
       ...applyReportedStart(row, changes.newStartTime),
       original: row.start_time,
       location: changes.newLocation || row.location || info?.location || undefined,
-      category: info?.category, status: info?.status,
+      category: info?.category ?? row.category, status: info?.status ?? row.status,
     };
   });
   const focus = pickFocusAppointment(effective, now);
@@ -74,7 +76,7 @@ export function DeputyAppointmentFocus({ data, now, alerts }: {
       return !!data;
     },
   });
-  if (!focus.appointment || !tenant) return null;
+  if (!focus.appointment || !tenant || !isWithinFocusWindow(focus.appointment.start_time, now)) return null;
   const cardState = focusCardState({
     hasAppointment: true, hasTenant: true, pending: metadata.isPending, error: metadata.isError,
   });

@@ -55,6 +55,32 @@ interface ArchivedMeeting {
   is_public?: boolean;
 }
 
+type ArchivedMeetingRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  meeting_date: string;
+  location: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  user_id: string;
+  is_public: boolean | null;
+};
+
+const toArchivedMeeting = (row: ArchivedMeetingRow): ArchivedMeeting => ({
+  id: row.id,
+  title: row.title,
+  description: row.description ?? undefined,
+  meeting_date: row.meeting_date,
+  location: row.location ?? undefined,
+  status: row.status,
+  created_at: row.created_at,
+  updated_at: row.updated_at,
+  user_id: row.user_id,
+  is_public: row.is_public ?? undefined,
+});
+
 interface MeetingArchiveViewProps {
   onBack: () => void;
 }
@@ -181,22 +207,16 @@ export function MeetingArchiveView({ onBack }: MeetingArchiveViewProps) {
         );
       }
 
-      type ParticipantMeeting = { id?: string; status?: string } | null;
-      const participantArchivedMeetings = (participantMeetings || [])
-        .filter(
-          (p: { meetings?: ParticipantMeeting }) =>
-            p.meetings?.status === "archived",
-        )
-        .map((p: { meetings?: ParticipantMeeting }) => p.meetings);
+      const participantArchivedMeetings = (participantMeetings ?? [])
+        .map((p) => (p.meetings && p.meetings.status === "archived" ? toArchivedMeeting(p.meetings) : null))
+        .filter((m): m is ArchivedMeeting => m !== null);
 
       const existingMeetingIds = new Set([
-        ...(ownMeetings || []).map((m: { id: string }) => m.id),
-        ...participantArchivedMeetings
-          .map((m) => m?.id)
-          .filter(Boolean),
+        ...(ownMeetings ?? []).map((m) => m.id),
+        ...participantArchivedMeetings.map((m) => m.id),
       ]);
 
-      let publicMeetings: Array<Record<string, unknown>> = [];
+      let publicMeetings: ArchivedMeeting[] = [];
       if (currentTenant?.id) {
         const { data: publicData, error: publicError } = await supabase
           .from("meetings")
@@ -210,20 +230,18 @@ export function MeetingArchiveView({ onBack }: MeetingArchiveViewProps) {
         if (publicError) {
           debugConsole.error("Error loading public meetings:", publicError);
         } else {
-          publicMeetings = (
-            (publicData || []) as Array<Record<string, unknown>>
-          ).filter((m) => !existingMeetingIds.has(m.id as string));
+          publicMeetings = (publicData ?? [])
+            .map(toArchivedMeeting)
+            .filter((m) => !existingMeetingIds.has(m.id));
         }
       }
 
-      const allMeetingsMap = new Map();
+      const allMeetingsMap = new Map<string, ArchivedMeeting>();
       [
-        ...(ownMeetings || []),
+        ...(ownMeetings ?? []).map(toArchivedMeeting),
         ...participantArchivedMeetings,
         ...publicMeetings,
-      ]
-        .filter(Boolean)
-        .forEach((m) => allMeetingsMap.set(m.id, m));
+      ].forEach((m) => allMeetingsMap.set(m.id, m));
 
       const allMeetings = Array.from(allMeetingsMap.values()).sort(
         (a, b) =>

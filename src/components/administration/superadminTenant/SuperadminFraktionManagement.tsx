@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Landmark, Link2, Plus, Unlink, UserMinus } from "lucide-react";
-import { FRAKTION_ROLES, isFraktionRole } from "../../../../supabase/functions/_shared/tenant-roles";
+import { FRAKTION_DISPLAY_ROLES, FRAKTION_ROLES, isFraktionRole } from "../../../../supabase/functions/_shared/tenant-roles";
 import type { TenantWithStats, UserWithTenants } from "./constants";
 
 interface Props {
@@ -141,11 +141,11 @@ export function SuperadminFraktionManagement({ tenants, allUsers, onChanged, onC
       <Card>
         <CardHeader>
           <CardTitle>Fraktions-Personal & Rollen</CardTitle>
-          <CardDescription>Neue Konten erhalten direkt eine Rolle in dieser Fraktion. Bestehende Konten können unten zugeordnet werden.</CardDescription>
+          <CardDescription>Neue Konten erhalten direkt eine Rolle in dieser Fraktion. Bestehende Konten können unten zugeordnet werden. Abgeordnete entstehen ausschließlich aus der Zuordnung ihres Büros und enden mit ihr; sie werden nie von Hand vergeben.</CardDescription>
           <Button className="w-fit" disabled={!fraktion.is_active} onClick={() => onCreateUser(fraktion.id)}><Plus className="mr-2 h-4 w-4" />Fraktionsbenutzer erstellen</Button>
         </CardHeader>
         <CardContent className="space-y-4">
-          {FRAKTION_ROLES.map((r) => {
+          {FRAKTION_DISPLAY_ROLES.map((r) => {
             const list = members.filter((m) => m.role === r.value);
             return (
               <div key={r.value} className="space-y-1">
@@ -154,6 +154,10 @@ export function SuperadminFraktionManagement({ tenants, allUsers, onChanged, onC
                   <div key={user.id} className="flex items-center justify-between rounded-md border p-2">
                     <span>{user.display_name} <span className="text-caption text-muted-foreground">{user.email}</span></span>
                     <div className="flex items-center gap-2">
+                      {r.value === "abgeordneter" ? (
+                        <Badge variant="outline">aus Büro-Zuordnung</Badge>
+                      ) : (
+                        <>
                       <Select value={r.value} disabled={busy} onValueChange={(role) => run(async () => {
                         if (!isFraktionRole(role)) throw new Error("Ungültige Fraktionsrolle.");
                         const { error } = await supabase.rpc("set_fraktion_membership", { _tenant_id: fraktion.id, _user_id: user.id, _role: role });
@@ -166,6 +170,8 @@ export function SuperadminFraktionManagement({ tenants, allUsers, onChanged, onC
                         const { error } = await supabase.rpc("set_fraktion_membership", { _tenant_id: fraktion.id, _user_id: user.id, _role: r.value, _active: false });
                         if (error) throw error;
                       }, "Aus Fraktion entfernt")}><UserMinus className="h-4 w-4" /></Button>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
