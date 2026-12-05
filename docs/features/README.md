@@ -25,7 +25,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 | Funktionen ohne Dokumentationsverweis | 180 |
 | Funktionen mit bekannten Einschränkungen | 161 |
 | Nicht nachweisbar eingebundene Funktionen | 3 |
-| Technische Zuordnungen | 2221 |
+| Technische Zuordnungen | 2225 |
 
 ## Funktionsbereiche
 
@@ -100,7 +100,7 @@ Der Katalog ist das führende Verzeichnis des tatsächlich implementierten Funkt
 
 ## Konsistenz
 
-Der Generator inventarisiert Routen, Edge Functions, wirksame Datenbankfunktionen, Tabellen, Testszenarien und Testdateien. Aktuell **3** nicht zugeordnete Prüfkandidaten und **3** Review-Hinweise. Eindeutige Inkonsistenzen brechen `npm run check:feature-catalog` ab; Details: [Prüfbericht](./review.md).
+Der Generator inventarisiert Routen, Edge Functions, wirksame Datenbankfunktionen, Tabellen, Testszenarien und Testdateien. Aktuell **0** nicht zugeordnete Prüfkandidaten und **0** Review-Hinweise. Eindeutige Inkonsistenzen brechen `npm run check:feature-catalog` ab; Details: [Prüfbericht](./review.md).
 
 ## Dokumentation
 

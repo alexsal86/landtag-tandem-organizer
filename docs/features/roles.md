@@ -6,7 +6,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 
 ## Funktionen je Rolle
 
-### `abgeordneter` — 238 Funktionen
+### `abgeordneter` — 239 Funktionen
 
 - `mywork.dashboard` — Meine Arbeit – Dashboard
 - `mywork.dashboard.today-priorities` — Heute zuerst
@@ -97,6 +97,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 - `decisions.matrix` — Entscheidungen über Matrix beantworten
 - `decisions.tenant-scope` — Explizite Mandantenauswahl für Entscheidungen
 - `decisions.search-pagination` — Serverseitige Suche und Cursor-Pagination
+- `decisions.fraktion-procedures` — Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe
 - `fraktion.fachvermerke` — Strukturierte parlamentarische Fachvermerke
 - `redaktion.planner` — Social-Media-Planung
 - `redaktion.approval` — Social-Media-Freigabe
@@ -1179,7 +1180,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `decisions.edit-transaction` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.email` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.follow-ups` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
-| `decisions.fraktion-procedures` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied` |
+| `decisions.fraktion-procedures` | `fraktionsgeschaeftsfuehrer`, `parlamentarischer_berater`, `fraktionsverwaltung`, `fraktionsmitglied`, `abgeordneter` |
 | `decisions.inbox-hygiene` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `decisions.lifecycle-audit` | `admin`, `bueroleitung`, `system` |
 | `decisions.matrix` | `system`, `abgeordneter` |

@@ -8,14 +8,8 @@ Dieser Bericht trennt **eindeutig nachweisbare Inkonsistenzen** von **heuristisc
 
 Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie werden hier nicht dupliziert. Dieser Bericht listet die verbleibenden Review-Hinweise und Prüfkandidaten.
 
-- Review-Hinweise: **3**
-- Nicht zugeordnete Objekte: **14**, davon ohne Ausnahme: **3**
-
-### Review-Hinweise
-
-- Prüfkandidat ohne Funktionszuordnung (rpc): private.active_link_between
-- Prüfkandidat ohne Funktionszuordnung (rpc): private.linked_partner_member
-- Prüfkandidat ohne Funktionszuordnung (rpc): task_linked_access
+- Review-Hinweise: **0**
+- Nicht zugeordnete Objekte: **11**, davon ohne Ausnahme: **0**
 
 ## Funktionen ohne zugeordneten Test (82)
 
@@ -727,8 +721,8 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 ### `decisions.fraktion-procedures`
 
-- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.
-- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
+- scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die Profil-/Fassungsprojektion, alternative Schreibpfade und zwei getrennte Konten ab: parlamentarische Beratung erstellt, der aus der Büro-Zuordnung abgeleitete Abgeordnete liest und antwortet mit Ja, Nein und Enthaltung. Der Lauf ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen, keinen Browserlauf und keine Sicherheitsabnahme.
+- Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied oder die abgeleitete Rolle abgeordneter; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Bestehende Mandanten erhalten die Rolle abgeordneter in den Entscheidungsaktionen erst durch 20261205130000; Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.
 - Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus.
 - Vor Freischaltung die Sicherheitsabnahme in docs/fraktion-decisions.md vollständig nachweisen.
 - JWT-Isolation, Fassungsschutz, Stimmen und Folgeaktionen in einer echten isolierten Datenbank mit den späteren Migrationen ausführen.
@@ -1419,13 +1413,11 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 
 - Keine.
 
-### Datenbankfunktionen ohne Zuordnung (3)
+### Datenbankfunktionen ohne Zuordnung (0)
 
 Diese Liste ist heuristisch gefiltert (technische Präfixe gelten als Hilfsfunktionen). Sie ist ein Prüfauftrag, keine automatische Aussage über Verwaistheit.
 
-- `private.active_link_between` (supabase/migrations/20261205090000_fraktion_shared_workflows.sql)
-- `private.linked_partner_member` (supabase/migrations/20261205090000_fraktion_shared_workflows.sql)
-- `task_linked_access` (supabase/migrations/20261205090000_fraktion_shared_workflows.sql)
+- Keine.
 
 ### Registrierte Selbsttests ohne Funktionszuordnung (0)
 

@@ -1886,7 +1886,7 @@
       "id": "decisions.fraktion-procedures",
       "subarea": "Fraktionsverfahren",
       "name": "Fraktionsbeschluss, Mitzeichnung und fachliche Freigabe",
-      "description": "Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht (fraktionsmitglied) getragen; Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung. Die bestehende Oberfläche lädt persönliche Fraktionsentscheidungen parallel zum Büro, kennzeichnet Herkunft, Verfahrensart und Fassung und antwortet über denselben respond_to_decision-Pfad; parlamentarische Beratung kann Mitzeichnungen über den vorhandenen Erstellerdialog anlegen. Die produktive Freischaltung bleibt gesperrt.",
+      "description": "Bereitet gesperrte Fraktionsverfahren in der vorhandenen Engine mit unveränderlicher Fassung, persönlicher Teilnahme und expliziten Aktionen vor. Politische Fraktionsbeschlüsse werden nur von Abgeordneten mit persönlichem Stimmrecht getragen: der Rolle fraktionsmitglied und der aus der Büro-Zuordnung abgeleiteten Rolle abgeordneter. Geschäftsführung, Beratung und Verwaltung können vorbereiten und begleiten, aber nicht abstimmen oder als Stimmberechtigte aufgenommen werden. Mitzeichnung und fachliche Freigabe bleiben getrennte administrative Aktionspfade, Büroentscheidungen bleiben unverändert. Der zentrale Lesepfad folgt erst nach der Freischaltung der Fraktionsmitgliedschaft; eine aufbewahrte Fassung sperrt das endgültige Löschen ihrer Entscheidung. Die bestehende Oberfläche lädt persönliche Fraktionsentscheidungen parallel zum Büro, kennzeichnet Herkunft, Verfahrensart und Fassung und antwortet über denselben respond_to_decision-Pfad; parlamentarische Beratung kann Mitzeichnungen über den vorhandenen Erstellerdialog anlegen. Die produktive Freischaltung bleibt gesperrt.",
       "category": "fachlich",
       "implementationStatus": "deaktiviert",
       "integrationStatus": "ui",
@@ -1897,6 +1897,8 @@
         "supabase/migrations/20261204002301_fraktion_decision_completion.sql",
         "supabase/migrations/20261204002302_fraktion_decision_vote_rights.sql",
         "supabase/migrations/20261204002900_fraktion_decision_personal_projection.sql",
+        "supabase/migrations/20261204010200_fraktion_abgeordnete_teilnahme.sql",
+        "supabase/migrations/20261205130000_fraktion_abgeordnete_stimmrecht.sql",
         "supabase/migrations/20261202010000_decision_single_vote_write_path.sql",
         "supabase/migrations/20261202040000_decision_server_side_rules.sql",
         "src/features/decisions/api.ts",
@@ -1930,7 +1932,8 @@
         "fraktionsgeschaeftsfuehrer",
         "parlamentarischer_berater",
         "fraktionsverwaltung",
-        "fraktionsmitglied"
+        "fraktionsmitglied",
+        "abgeordneter"
       ],
       "scenarios": [
         "access-boundaries"
@@ -1942,8 +1945,8 @@
         "docs/fraktion-decisions.md"
       ],
       "limitations": [
-        "scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die neue Profil-/Fassungsprojektion sowie alternative Schreibpfade ab, ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen und keine Sicherheitsabnahme.",
-        "Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.",
+        "scripts/test-fraktion-decisions.mjs lief in PGlite, lädt zusätzlich die vorhandenen Schreibpfade 20261202010000 und 20261202040000 und antwortet über respond_to_decision. Er deckt Rollenrechte, Fassungsschutz, Teilnehmende, politische und administrative Antworten, die Profil-/Fassungsprojektion, alternative Schreibpfade und zwei getrennte Konten ab: parlamentarische Beratung erstellt, der aus der Büro-Zuordnung abgeleitete Abgeordnete liest und antwortet mit Ja, Nein und Enthaltung. Der Lauf ersetzt aber keine echte Supabase-/PostgreSQL-Instanz, keine realen JWT-Sitzungen, keinen Browserlauf und keine Sicherheitsabnahme.",
+        "Politische Beschlüsse verlangen zusätzlich zur Aktion fraktion.decisions.vote die Rolle fraktionsmitglied oder die abgeleitete Rolle abgeordneter; Mitzeichnung nutzt cosign, fachliche Freigabe nutzt approve. Bestehende Mandanten erhalten die Rolle abgeordneter in den Entscheidungsaktionen erst durch 20261205130000; Echte Matrix-/E-Mail-Zustellung und ein vollständiger Browserlauf mit mehreren Fraktionskontexten sind nicht abgenommen.",
         "Freischaltsperre und Default Deny sind aktiv. Die Oberfläche lädt Fraktionsdaten nur online und nur bei read=true; Sicherheitsabnahme und Fraktions-Folgeaktionen stehen aus."
       ],
       "reviewPoints": [
