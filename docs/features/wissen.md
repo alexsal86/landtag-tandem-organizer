@@ -1920,7 +1920,7 @@ Das Auswahlmenü im Gesetzesreader bietet neben Frage und Aufgabe jetzt Zitat ko
 **Nachweise im Quellcode**
 
 - supabase/migrations/20261204002600_law_notes_highlights.sql
-- supabase/migrations/20261204010000_law_text_highlights_tenant_unique.sql
+- supabase/migrations/20261204010001_law_text_highlights_tenant_unique.sql
 - supabase/migrations/20261204010300_law_annotation_text_contract.sql
 - supabase/migrations/20261205000400_law_text_highlight_inline_offsets.sql
 - scripts/test-law-annotations.mjs
