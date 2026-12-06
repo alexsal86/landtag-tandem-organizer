@@ -49,6 +49,12 @@ export interface CalendarEvent {
   };
   /** Bezeichnung der Terminkategorie aus appointment_categories (z. B. „Ausschuss“). */
   categoryLabel?: string;
+  /** Fahrtzeit in Minuten aus appointments.travel_minutes (nur Vor-Ort-Termine). */
+  travel_minutes?: number | null;
+  /** Abfahrtspuffer in Minuten aus appointments.departure_buffer_minutes. */
+  departure_buffer_minutes?: number | null;
+  /** Verkehrsmittel aus appointments.travel_mode („car“ | „train“). */
+  travel_mode?: string | null;
   _isExternal?: boolean;
   _isRecurring?: boolean;
   _originalId?: string;

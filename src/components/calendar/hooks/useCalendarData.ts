@@ -11,7 +11,8 @@ import type { ExternalCalendarSummary } from "@/components/meetings/types";
 const APPOINTMENT_SELECT = `
   id, title, description, start_time, end_time, category, priority,
   location, status, is_all_day, meeting_id, contact_id, poll_id,
-  reminder_minutes, recurrence_rule, recurrence_end_date
+  reminder_minutes, recurrence_rule, recurrence_end_date,
+  travel_minutes, departure_buffer_minutes, travel_mode
 `;
 
 interface AppointmentRow {
@@ -31,6 +32,9 @@ interface AppointmentRow {
   reminder_minutes: number | null;
   recurrence_rule: string | null;
   recurrence_end_date: string | null;
+  travel_minutes: number | null;
+  departure_buffer_minutes: number | null;
+  travel_mode: string | null;
   _isRecurring?: boolean;
   _originalId?: string;
   _isBirthdayInstance?: boolean;
@@ -339,6 +343,9 @@ export async function fetchCalendarData(currentDate: Date, view: string, tenantI
       _isRecurring: appointment._isRecurring, _originalId: appointment._originalId,
       category_color: appointment.category ? categoryMetadata.get(appointment.category)?.color : undefined,
       is_all_day: appointment.is_all_day || false,
+      travel_minutes: appointment.travel_minutes ?? null,
+      departure_buffer_minutes: appointment.departure_buffer_minutes ?? null,
+      travel_mode: appointment.travel_mode ?? null,
       sourceScope: "internal",
       sourceId: appointment.category ? categoryMetadata.get(appointment.category)?.id : undefined,
     });

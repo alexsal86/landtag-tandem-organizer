@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { STALE_TIME } from "@/lib/query-cache";
 import { useAuth } from "@/hooks/useAuth";
 import { useTenant } from "@/hooks/useTenant";
@@ -21,6 +22,8 @@ import { buildFocusCardModel } from "@/features/appointments/focusCardModel";
 import { useDepartureBuffer } from "@/features/appointments/departureBuffer";
 import { berlinDayKey } from "@/utils/berlinDate";
 import { stripHtml } from "@/utils/textDiff";
+import { useTravelEstimate } from "@/features/appointments/components/useTravelEstimate";
+import { useTransitConnection } from "@/features/appointments/transit/useTransitConnection";
 
 type PreparationData = AppointmentPreparation["preparation_data"];
 const text = (value?: string | null) => typeof value === "string" ? stripHtml(value) : "";
@@ -97,6 +100,8 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
 }) {
   const id = appointment.id;
   const bufferMinutes = useDepartureBuffer();
+  // „🚆 Bahn“ fragt erst auf Klick zwischen Büro und Terminort ab.
+  const [showTransit, setShowTransit] = useState(false);
   const approved = briefingStatus === "approved" || briefingStatus === "completed";
   const details = useQuery({
     queryKey: ["appointment-briefing", "dashboard-focus", tenant, id, approved],
@@ -176,6 +181,15 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
     },
   });
   const route = destination ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address.data || destination)}` : null;
+  // Büro (Wahlkreis-/Landtagsadresse) und Terminort aus derselben Quelle wie die
+  // Fahrtzeit-Schätzung; die Abfrage startet erst mit dem Klick auf „Bahn“.
+  const travelEstimate = useTravelEstimate(destination, { enabled: showTransit });
+  const transit = useTransitConnection({
+    from: travelEstimate.originAddress,
+    to: travelEstimate.destinationAddress,
+    departure: new Date(appointment.start_time),
+    enabled: showTransit,
+  });
   const afterDeparture = running && after && afterTravel.data
     ? departureFrom(after.start_time, resolveFocusTravel(afterTravel.data.calendar?.travel_minutes, afterTravel.data.briefing))
     : null;
@@ -224,7 +238,13 @@ function FocusCard({ appointment, now, running, after, tenant, briefingStatus, i
       contactId={info?.settings?.dashboard_contact_id} contribution={contribution}
       dressCode={model.dressCode ?? undefined} travel={model.travel.value ?? undefined} route={route}
       weatherLocation={address.data || destination} addressPending={!!destination && address.isPending}
-      appointmentStart={appointment.start_time} />}
+      appointmentStart={appointment.start_time}
+      transit={{
+        active: showTransit,
+        loading: transit.loading,
+        connection: transit.connection,
+        onToggle: () => setShowTransit(value => !value),
+      }} />}
     dataIncomplete={dataIncomplete}
   />;
 }

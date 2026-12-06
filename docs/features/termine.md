@@ -6,15 +6,16 @@ _Auto-generiert mit `npm run update:feature-catalog` aus dem zentralen Funktions
 
 ## Kennzahlen
 
-- Funktionen: **21** in **8** Unterbereichen
-- implementiert: **21**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
+- Funktionen: **22** in **8** Unterbereichen
+- implementiert: **22**, teilweise: **0**, deaktiviert: **0**, potenziell verwaist: **0**
 - ohne zugeordneten Test: **4**
-- ohne Dokumentationsverweis: **15**
+- ohne Dokumentationsverweis: **16**
 
 ## Funktionen
 
 | Funktion | Unterbereich | Kategorie | Implementierung | Einbindung | Abdeckung |
 |---|---|---|---|---|---|
+| `appointments.transit-connection` Bahn-/ÖPNV-Verbindung und Fahrtzeit-Brücke | Briefings | fachlich | implementiert | UI | Unit-Test |
 | `appointments.travel-weather-suggestions` Fahrtzeit-Schätzung und Wetterprognose | Briefings | fachlich | implementiert | UI | Selbsttest |
 | `appointments.briefing-live` Live-Briefing und Nachbereitung | Briefings | fachlich | implementiert | UI | Selbsttest |
 | `appointments.feedback-drafts` Private Rückmeldungsentwürfe und verzahnte Nachbereitung | Briefings | fachlich | implementiert | UI | Selbsttest |
@@ -77,6 +78,8 @@ Diese Schritte führen die Szenarien aus; „letzter Lauf“ stammt aus `src/fea
 |---|---|---|---|---|
 | `appointment-briefing-lifecycle` | `personal-sent-changes` | Gemeldete Änderungen nur heute und persönlich ausblendbar | logic | — |
 | `appointment-briefing-lifecycle` | `day-appointment-progress` | Dein Tag: vergangen, laufend und als nächstes | logic | — |
+| `appointment-briefing-lifecycle` | `transit-connection-fallback` | Bahnverbindung: beste Wahl und stiller Rückfall auf die Schätzung | logic | — |
+| `appointment-briefing-lifecycle` | `travel-known-axes` | Bekannte Büro-Achsen: verifizierte Reisezeit ohne Geokodierung | logic | — |
 | `appointment-briefing-lifecycle` | `appointment-change-rules` | Terminänderung: Schnellwahl, eigene Zeit, Ort und Hinweis-Chip | logic | — |
 | `appointment-briefing-lifecycle` | `preparation-after-change` | Terminänderung: Zeit- und Ortsänderung macht die Vorbereitung zur persönlichen Handlung | logic | — |
 | `appointment-briefing-lifecycle` | `dashboard-briefing-status` | Dashboard-Briefing: Auftrag, Entscheidung und Freigabe | logic | — |
@@ -801,7 +804,7 @@ Rückmeldungsentwürfe zum laufenden oder vergangenen Termin liegen privat pro P
 - Keine.
 
 ### `appointments.travel-weather-suggestions` — Fahrtzeit-Schätzung und Wetterprognose
-Schätzt die Fahrtzeit für bekannte Orte (appointment_locations mit Adresse) aus dem Ausgangsort des Büros (Wahlkreis-, sonst Landtagsadresse aus sender_information) und der Zieladresse. Grundlage sind Luftlinie, ein Straßenfaktor und eine Durchschnittsgeschwindigkeit plus Grundzeit; das Ergebnis wird auf fünf Minuten aufgerundet und im Vorschlag ausdrücklich als Schätzung mit Entfernung und Quelle gekennzeichnet. Eine Fahrtzeit am Termin oder im Briefing hat Vorrang, manuelle Korrekturen bleiben jederzeit möglich; ohne Adresse oder Geokodierung entsteht kein Vorschlag. Das Wetter zeigt eine stündliche Prognose von Bright Sky für den Terminbeginn am aufgelösten Terminort; liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint die aktuelle Messung. Die Prognose gilt nur im Prognosehorizont von sieben Tagen und nur für eine Stunde im Abstand von höchstens 90 Minuten zum Terminbeginn; außerhalb dieses Fensters bleibt das Wetter leer, statt die nächstgelegene Stunde eines anderen Tages als Prognose auszugeben.
+Schätzt die Fahrtzeit für bekannte Orte (appointment_locations mit Adresse) aus dem Ausgangsort des Büros (Wahlkreis-, sonst Landtagsadresse aus sender_information) und der Zieladresse. Grundlage sind Luftlinie, ein Straßenfaktor und eine Durchschnittsgeschwindigkeit plus Grundzeit; das Ergebnis wird auf fünf Minuten aufgerundet und im Vorschlag ausdrücklich als Schätzung mit Entfernung und Quelle gekennzeichnet. Eine Fahrtzeit am Termin oder im Briefing hat Vorrang, manuelle Korrekturen bleiben jederzeit möglich; ohne Adresse oder Geokodierung entsteht kein Vorschlag. Das Wetter zeigt eine stündliche Prognose von Bright Sky für den Terminbeginn am aufgelösten Terminort; liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint die aktuelle Messung. Die Prognose gilt nur im Prognosehorizont von sieben Tagen und nur für eine Stunde im Abstand von höchstens 90 Minuten zum Terminbeginn; außerhalb dieses Fensters bleibt das Wetter leer, statt die nächstgelegene Stunde eines anderen Tages als Prognose auszugeben. Für typische Achsen des Mandanten (z. B. Wahlkreisbüro ↔ Landtag Stuttgart bzw. Haus der Abgeordneten) ist die Reisezeit verifiziert hinterlegt (65 Min. PKW / 51 Min. IRE 1); sie gilt sofort in beiden Richtungen, ohne Geokodierungsabruf und ohne Luftlinien-Schätzung. Unbekannte Orte bleiben bei der Schätzung.
 
 - **Kategorie:** fachlich
 - **Implementierung:** implementiert
@@ -828,6 +831,45 @@ Schätzt die Fahrtzeit für bekannte Orte (appointment_locations mit Adresse) au
 - src/features/appointments/travelEstimate.ts
 - src/features/appointments/components/useTravelEstimate.ts
 - src/utils/dashboard/weatherApi.ts
+- src/features/selftest/scenarios/appointment-briefing-lifecycle.ts
+
+**Bekannte Einschränkungen**
+
+- Keine.
+
+**Offene Prüfpunkte**
+
+- Keine.
+
+### `appointments.transit-connection` — Bahn-/ÖPNV-Verbindung und Fahrtzeit-Brücke
+Fragt bei „🚆 Bahn“ kostenfrei die Verbindung über v6.db.transport.rest ab – ohne API-Key, mit 2-Sekunden-Timeout, gebündelten gleichzeitigen Anfragen und kurzem Cache. Wählt die beste Verbindung (pünktlich vor verspätet, wenige Umstiege vor vielen, frühe Ankunft vor später) und zeigt Abfahrt, Ankunft, Zugnummer, Zugtyp, Gleis, Umstiege und die aktuelle Verspätung als Live-Status („Pünktlich“/„+10 Min.“, Ausfälle als „Fällt aus“). Erzeugt einen DB-Navigator-Deeplink für den mobilen Abruf. Bei Netzwerkfehlern, Timeout oder Ausfall der Quelle fällt die Anzeige still auf die Fahrtzeit-Schätzung (PKW/Luftlinie) zurück; es erscheint keine Fehlermeldung.
+
+- **Kategorie:** fachlich
+- **Implementierung:** implementiert
+- **Einbindung:** UI
+- **Testabdeckung:** Unit-Test
+- **Letztes Testergebnis:** nicht-ausgefuehrt (kein Laufnachweis importiert; nicht aus der Existenz einer Testdatei abgeleitet)
+- **Rollen:** Keine besondere Rolle deklariert
+- **Routen:** `/calendar`, `/mywork`
+- **Frontend-Komponenten:** `src/components/calendar/TravelTimeBridge.tsx`, `src/components/my-work/DeputyAppointmentFocus.tsx`, `src/components/my-work/DeputyAppointmentDetails.tsx`
+- **Services:** —
+- **Hooks:** `src/features/appointments/transit/useTransitConnection.ts`
+- **Edge Functions:** —
+- **Datenbankfunktionen:** —
+- **Tabellen:** —
+- **Abhängigkeiten:** `appointments.travel-weather-suggestions`
+- **Selbsttests:** `appointment-briefing-lifecycle`
+- **Unit-Tests:** `src/features/appointments/transit/transportRest.test.ts`
+- **Integrationstests:** —
+- **Browser-Tests:** —
+- **Dokumentation:** —
+
+**Nachweise im Quellcode**
+
+- src/features/appointments/transit/transportRest.ts
+- src/features/appointments/transit/useTransitConnection.ts
+- src/features/appointments/travelMode.ts
+- src/components/calendar/TravelTimeBridge.tsx
 - src/features/selftest/scenarios/appointment-briefing-lifecycle.ts
 
 **Bekannte Einschränkungen**

@@ -561,7 +561,7 @@
       "id": "appointments.travel-weather-suggestions",
       "subarea": "Briefings",
       "name": "Fahrtzeit-Schätzung und Wetterprognose",
-      "description": "Schätzt die Fahrtzeit für bekannte Orte (appointment_locations mit Adresse) aus dem Ausgangsort des Büros (Wahlkreis-, sonst Landtagsadresse aus sender_information) und der Zieladresse. Grundlage sind Luftlinie, ein Straßenfaktor und eine Durchschnittsgeschwindigkeit plus Grundzeit; das Ergebnis wird auf fünf Minuten aufgerundet und im Vorschlag ausdrücklich als Schätzung mit Entfernung und Quelle gekennzeichnet. Eine Fahrtzeit am Termin oder im Briefing hat Vorrang, manuelle Korrekturen bleiben jederzeit möglich; ohne Adresse oder Geokodierung entsteht kein Vorschlag. Das Wetter zeigt eine stündliche Prognose von Bright Sky für den Terminbeginn am aufgelösten Terminort; liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint die aktuelle Messung. Die Prognose gilt nur im Prognosehorizont von sieben Tagen und nur für eine Stunde im Abstand von höchstens 90 Minuten zum Terminbeginn; außerhalb dieses Fensters bleibt das Wetter leer, statt die nächstgelegene Stunde eines anderen Tages als Prognose auszugeben.",
+      "description": "Schätzt die Fahrtzeit für bekannte Orte (appointment_locations mit Adresse) aus dem Ausgangsort des Büros (Wahlkreis-, sonst Landtagsadresse aus sender_information) und der Zieladresse. Grundlage sind Luftlinie, ein Straßenfaktor und eine Durchschnittsgeschwindigkeit plus Grundzeit; das Ergebnis wird auf fünf Minuten aufgerundet und im Vorschlag ausdrücklich als Schätzung mit Entfernung und Quelle gekennzeichnet. Eine Fahrtzeit am Termin oder im Briefing hat Vorrang, manuelle Korrekturen bleiben jederzeit möglich; ohne Adresse oder Geokodierung entsteht kein Vorschlag. Das Wetter zeigt eine stündliche Prognose von Bright Sky für den Terminbeginn am aufgelösten Terminort; liegt der Termin in der Vergangenheit oder unmittelbar bevor, erscheint die aktuelle Messung. Die Prognose gilt nur im Prognosehorizont von sieben Tagen und nur für eine Stunde im Abstand von höchstens 90 Minuten zum Terminbeginn; außerhalb dieses Fensters bleibt das Wetter leer, statt die nächstgelegene Stunde eines anderen Tages als Prognose auszugeben. Für typische Achsen des Mandanten (z. B. Wahlkreisbüro ↔ Landtag Stuttgart bzw. Haus der Abgeordneten) ist die Reisezeit verifiziert hinterlegt (65 Min. PKW / 51 Min. IRE 1); sie gilt sofort in beiden Richtungen, ohne Geokodierungsabruf und ohne Luftlinien-Schätzung. Unbekannte Orte bleiben bei der Schätzung.",
       "category": "fachlich",
       "implementationStatus": "implementiert",
       "integrationStatus": "ui",
@@ -605,6 +605,45 @@
       ],
       "dependsOn": [
         "appointments.briefing"
+      ]
+    },
+    {
+      "id": "appointments.transit-connection",
+      "subarea": "Briefings",
+      "name": "Bahn-/ÖPNV-Verbindung und Fahrtzeit-Brücke",
+      "description": "Fragt bei „🚆 Bahn“ kostenfrei die Verbindung über v6.db.transport.rest ab – ohne API-Key, mit 2-Sekunden-Timeout, gebündelten gleichzeitigen Anfragen und kurzem Cache. Wählt die beste Verbindung (pünktlich vor verspätet, wenige Umstiege vor vielen, frühe Ankunft vor später) und zeigt Abfahrt, Ankunft, Zugnummer, Zugtyp, Gleis, Umstiege und die aktuelle Verspätung als Live-Status („Pünktlich“/„+10 Min.“, Ausfälle als „Fällt aus“). Erzeugt einen DB-Navigator-Deeplink für den mobilen Abruf. Bei Netzwerkfehlern, Timeout oder Ausfall der Quelle fällt die Anzeige still auf die Fahrtzeit-Schätzung (PKW/Luftlinie) zurück; es erscheint keine Fehlermeldung.",
+      "category": "fachlich",
+      "implementationStatus": "implementiert",
+      "integrationStatus": "ui",
+      "coverage": "unit",
+      "testResult": "nicht-ausgefuehrt",
+      "evidence": [
+        "src/features/appointments/transit/transportRest.ts",
+        "src/features/appointments/transit/useTransitConnection.ts",
+        "src/features/appointments/travelMode.ts",
+        "src/components/calendar/TravelTimeBridge.tsx",
+        "src/features/selftest/scenarios/appointment-briefing-lifecycle.ts"
+      ],
+      "routes": [
+        "/calendar",
+        "/mywork"
+      ],
+      "components": [
+        "src/components/calendar/TravelTimeBridge.tsx",
+        "src/components/my-work/DeputyAppointmentFocus.tsx",
+        "src/components/my-work/DeputyAppointmentDetails.tsx"
+      ],
+      "hooks": [
+        "src/features/appointments/transit/useTransitConnection.ts"
+      ],
+      "scenarios": [
+        "appointment-briefing-lifecycle"
+      ],
+      "unitTests": [
+        "src/features/appointments/transit/transportRest.test.ts"
+      ],
+      "dependsOn": [
+        "appointments.travel-weather-suggestions"
       ]
     },
     {

@@ -221,6 +221,7 @@ _Auto-generiert mit `npm run update:feature-catalog`. Nicht von Hand bearbeiten.
 | `appointments.focus-templates` | `appointments.briefing` |
 | `appointments.feedback-drafts` | `appointments.briefing` |
 | `appointments.travel-weather-suggestions` | `appointments.briefing` |
+| `appointments.transit-connection` | `appointments.travel-weather-suggestions` |
 | `appointments.briefing-live` | `appointments.briefing` |
 | `appointments.briefing-live` | `integration.transcription` |
 | `appointments.debrief` | `appointments.briefing` |

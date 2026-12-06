@@ -25,6 +25,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatEventDisplay } from "@/lib/timeUtils";
 import { GuestManager } from "@/features/appointments/components/GuestManager";
 import { TimePickerCombobox } from "@/components/ui/time-picker-combobox";
+import { TravelModeSelect } from "./TravelTimeBridge";
+import { normalizeTravelMode, travelModeLabels } from "@/features/appointments/travelMode";
 import { RichTextDisplay } from "@/components/ui/RichTextDisplay";
 import { notify } from "@/lib/notify";
 import { AppointmentBriefingStatusCard } from "@/features/appointments/briefing/AppointmentBriefingStatusCard";
@@ -77,7 +79,7 @@ export function AppointmentDetailsSidebar({
   const [isEditing, setIsEditing] = useState(false);
   const [focusEdits, setFocusEdits] = useState<DashboardFocusContent & {
     dashboard_contact_id?: string | null; dashboard_focus?: string | null; travel_minutes?: number | null;
-    departure_buffer_minutes?: number | null;
+    departure_buffer_minutes?: number | null; travel_mode?: string | null;
   }>({});
   const focusSettings = useQuery({
     queryKey: ["calendar-focus-settings", currentTenant?.id, appointment?.id],
@@ -687,6 +689,18 @@ export function AppointmentDetailsSidebar({
                       Gilt sofort für Dashboard und Vorschau; die Angabe am Termin oben hat Vorrang.
                     </p>
                   </div>
+                  <div className="mt-3">
+                    <label className="text-xs font-medium text-muted-foreground">Verkehrsmittel</label>
+                    <div className="mt-1">
+                      <TravelModeSelect
+                        value={normalizeTravelMode(focusValues.travel_mode)}
+                        onChange={mode => setFocusEdits(previous => ({ ...previous, travel_mode: mode }))}
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Auto oder Bahn; gilt für die Fahrtzeit-Brücke und den Abfahrtspuffer.
+                    </p>
+                  </div>
                 </> : <p className="text-sm text-muted-foreground">
                   {focusSettings.isLoading ? "Wird geladen…"
                     : focusSettings.isError ? "Abfahrtspuffer konnte nicht geladen werden."
@@ -694,7 +708,9 @@ export function AppointmentDetailsSidebar({
                         ? `${focusValues.departure_buffer_minutes} Minuten zusätzlich zur Fahrtzeit`
                         : `Persönlicher Standard: ${departureBufferDefault} Minuten`}
                 </p>}
-                {!isEditing && <p className="mt-0.5 text-xs text-muted-foreground">In „Bearbeiten“ sind Terminangabe und persönlicher Standard direkt hier änderbar.</p>}
+                {!isEditing && <p className="mt-0.5 text-xs text-muted-foreground">
+                  Verkehrsmittel: {travelModeLabels[normalizeTravelMode(focusValues.travel_mode)]} · In „Bearbeiten“ sind Terminangabe, Verkehrsmittel und persönlicher Standard direkt hier änderbar.
+                </p>}
               </div>
             </div>
           )}

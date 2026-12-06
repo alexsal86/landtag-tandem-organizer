@@ -1113,6 +1113,7 @@ Die Angaben sind deklarierte Mindestrollen. Die tatsächlich wirksame Berechtigu
 | `appointments.jour-fixe` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.preparation` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `appointments.requests` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
+| `appointments.transit-connection` | Keine besondere Rolle deklariert |
 | `appointments.travel-weather-suggestions` | `abgeordneter`, `bueroleitung`, `mitarbeiter` |
 | `automation.annual-routines` | `admin`, `bueroleitung` |
 | `automation.calendar-schedule` | `system` |

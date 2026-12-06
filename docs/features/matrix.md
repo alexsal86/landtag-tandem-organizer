@@ -204,6 +204,7 @@ Die Spalten zählen **zugeordnete** Prüfungen, nicht bestandene Läufe. „Erge
 | `integration.ai-suggestions` | schnittstellen | integration | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `integration.transcription` | schnittstellen | integration | implementiert | rollenabhängig | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
 | `integration.unsplash` | schnittstellen | integration | implementiert | UI | kein Test | nicht-ausgefuehrt | 0 | 0 | 0 | 0 | nein |
+| `appointments.transit-connection` | termine | fachlich | implementiert | UI | Unit-Test | nicht-ausgefuehrt | 1 | 1 | 0 | 0 | nein |
 | `appointments.travel-weather-suggestions` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 3 | 0 | 0 | nein |
 | `appointments.briefing-live` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 0 | 0 | 0 | nein |
 | `appointments.feedback-drafts` | termine | fachlich | implementiert | UI | Selbsttest | nicht-ausgefuehrt | 1 | 4 | 0 | 0 | nein |

@@ -96,7 +96,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `knowledge.collaboration` — Kollaborative Wissensbearbeitung
 - `knowledge.management` — Wissensverwaltung
 
-## Funktionen ohne Dokumentationsverweis (180)
+## Funktionen ohne Dokumentationsverweis (181)
 
 - `mywork.tabs` — Meine Arbeit – Bereichsnavigation und Einstellungen
 - `mywork.quick-access` — Schnellzugriff und zuletzt besuchte Seiten
@@ -212,6 +212,7 @@ Eindeutige Fehler werden im CI-Lauf ausgegeben und brechen die Prüfung ab; sie 
 - `appointments.focus-templates` — Wiederverwendbare Terminvorlagen
 - `appointments.feedback-drafts` — Private Rückmeldungsentwürfe und verzahnte Nachbereitung
 - `appointments.travel-weather-suggestions` — Fahrtzeit-Schätzung und Wetterprognose
+- `appointments.transit-connection` — Bahn-/ÖPNV-Verbindung und Fahrtzeit-Brücke
 - `appointments.briefing-live` — Live-Briefing und Nachbereitung
 - `appointments.debrief` — Nachbereitung und Büro-Feedback
 - `appointments.feedback` — Termin-Feedback erfassen

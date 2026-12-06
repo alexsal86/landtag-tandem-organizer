@@ -1391,6 +1391,7 @@ export type Database = {
           tenant_id: string
           title: string
           travel_minutes: number | null
+          travel_mode: string
           updated_at: string
           user_id: string
           contacts_secured: {
@@ -1541,6 +1542,7 @@ export type Database = {
           tenant_id?: string
           title?: string
           travel_minutes?: number | null
+          travel_mode?: string
           updated_at?: string
           user_id?: string
         }

@@ -333,6 +333,7 @@
             "appointments.debrief",
             "appointments.feedback-drafts",
             "appointments.focus-templates",
+            "appointments.transit-connection",
             "appointments.travel-weather-suggestions",
             "calendar.edit-move",
             "mywork.dashboard",
@@ -346,6 +347,14 @@
             {
               "id": "day-appointment-progress",
               "label": "Dein Tag: vergangen, laufend und als nächstes"
+            },
+            {
+              "id": "transit-connection-fallback",
+              "label": "Bahnverbindung: beste Wahl und stiller Rückfall auf die Schätzung"
+            },
+            {
+              "id": "travel-known-axes",
+              "label": "Bekannte Büro-Achsen: verifizierte Reisezeit ohne Geokodierung"
             },
             {
               "id": "appointment-change-rules",

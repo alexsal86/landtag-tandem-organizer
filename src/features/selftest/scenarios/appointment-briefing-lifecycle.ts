@@ -15,7 +15,10 @@ import {
   focusTemplateNameConflict, focusTemplateNameError, focusTemplatePatch, focusTemplateStoredValues,
   focusTemplateValues,
 } from "@/features/appointments/focusTemplates";
-import { travelEstimateFrom, travelEstimateSource } from "@/features/appointments/travelEstimate";
+import {
+  knownTravelEstimate, matchKnownTravelAxis, travelEstimateFrom, travelEstimateSource,
+} from "@/features/appointments/travelEstimate";
+import { dbNavigatorLink, pickBestTransitConnection } from "@/features/appointments/transit/transportRest";
 import { FORECAST_HORIZON_HOURS, isWithinForecastHorizon, pickForecastEntry } from "@/utils/dashboard/weatherApi";
 import { visibleSentChanges } from "@/features/appointments/change-alerts/sentChangeVisibility";
 import { preparationChangeLabel, preparationChanges } from "@/features/appointments/change-alerts/preparationChanges";
@@ -109,6 +112,61 @@ export const appointmentBriefingLifecycleScenario: TestScenario = {
           !hasAppointmentEnded({ ...past, end_time: undefined, is_all_day: true }, now),
         ];
         return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Tagesstatus bestanden.` };
+      },
+    },
+    {
+      id: "transit-connection-fallback", label: "Bahnverbindung: beste Wahl und stiller Rückfall auf die Schätzung", kind: "logic",
+      run: async () => {
+        const departure = new Date("2026-12-06T07:30:00+01:00");
+        const leg = (line: string, delay: number | null, platform: string | null, cancelled = false) => ({
+          departure: "2026-12-06T07:40:00+01:00", arrival: "2026-12-06T09:20:00+01:00",
+          departurePlatform: platform, departureDelay: delay, cancelled,
+          line: { name: line, product: line.startsWith("IRE") ? "regionalExpress" : null },
+        });
+        const best = pickBestTransitConnection({
+          journeys: [
+            { departure: "2026-12-06T07:40:00+01:00", arrival: "2026-12-06T09:20:00+01:00", transfers: 2, legs: [leg("IRE 1", 600, "3")] },
+            { departure: "2026-12-06T07:35:00+01:00", arrival: "2026-12-06T09:25:00+01:00", transfers: 1, legs: [leg("ICE 12", 1200, "7")] },
+          ],
+        }, "Karlsruhe Hbf", "Mannheim Hbf", departure);
+        const cancelled = pickBestTransitConnection({ journeys: [{ legs: [leg("ICE 12", null, null, true)] }] },
+          "Büro", "Landtag", departure);
+        const checks = [
+          best?.line === "IRE 1",
+          best?.lineType === "IRE",
+          best?.platform === "3",
+          best?.status === "+10 Min.",
+          best?.minutes === 100,
+          cancelled?.status === "Fällt aus",
+          pickBestTransitConnection({ journeys: [] }, "Büro", "Landtag", departure) === null,
+          pickBestTransitConnection("kaputt", "Büro", "Landtag", departure) === null,
+          dbNavigatorLink("Büro", "Landtag", departure).includes("bahn.de/buchung/fahrplan/suche"),
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Bahnverbindung bestanden.` };
+      },
+    },
+    {
+      id: "travel-known-axes", label: "Bekannte Büro-Achsen: verifizierte Reisezeit ohne Geokodierung", kind: "logic",
+      run: async () => {
+        const forward = matchKnownTravelAxis(
+          "Wahlkreisbüro Karlsruhe, Wahlkreisstraße 1",
+          "Landtag Stuttgart, Konrad-Adenauer-Straße 3",
+        );
+        const backward = matchKnownTravelAxis("Haus der Abgeordneten, Stuttgart", "Büro Karlsruhe");
+        const estimate = knownTravelEstimate(forward, { originLabel: "Wahlkreisbüro", destinationLabel: "Landtag Stuttgart" });
+        const checks = [
+          forward?.axis.id === "wahlkreisbuero-landtag-stuttgart",
+          forward?.reverse === false,
+          backward?.axis.id === "wahlkreisbuero-landtag-stuttgart",
+          backward?.reverse === true,
+          estimate?.minutes === 65,
+          estimate?.transitMinutes === 51,
+          estimate?.transitLine === "IRE 1",
+          !!estimate && travelEstimateSource(estimate).includes("ohne Geokodierung"),
+          matchKnownTravelAxis("Büro Karlsruhe", "Stadthalle") === null,
+          knownTravelEstimate(null, { originLabel: "Büro", destinationLabel: "Landtag" }) === null,
+        ];
+        return { ok: checks.every(Boolean), message: `${checks.filter(Boolean).length}/${checks.length} Büro-Achsen bestanden.` };
       },
     },
     {

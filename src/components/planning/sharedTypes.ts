@@ -53,6 +53,7 @@ export interface CreateAppointmentPayload {
   dashboard_dress_code?: string | null;
   dashboard_key_points?: { text: string; visible: boolean }[] | null;
   travel_minutes?: number;
+  travel_mode?: "car" | "train";
   user_id: string;
   tenant_id: string;
   is_all_day: boolean;

@@ -88,7 +88,7 @@ export interface FocusValue<T> {
 }
 
 /** Spalten der ausdrücklichen Fokus-Angaben am Termin; ein Select für alle Leser. */
-export const focusSettingsColumns = "dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points,departure_buffer_minutes";
+export const focusSettingsColumns = "dashboard_focus,travel_minutes,dashboard_contribution,dashboard_contact_id,dashboard_contribution_minutes,dashboard_dress_code,dashboard_key_points,departure_buffer_minutes,travel_mode";
 
 /** Der Briefing-Datensatz, soweit der Fokus ihn liest. */
 export interface FocusPreparationData {
@@ -100,7 +100,7 @@ export interface FocusPreparationData {
 /** Felder des gemeinsamen Editors „Für den Abgeordneten“ – ausschließlich Spalten am Termin. */
 export const deputyFocusFields = [
   "dashboard_focus", "travel_minutes", "dashboard_contribution", "dashboard_contribution_minutes",
-  "dashboard_dress_code", "dashboard_key_points", "dashboard_contact_id", "departure_buffer_minutes",
+  "dashboard_dress_code", "dashboard_key_points", "dashboard_contact_id", "departure_buffer_minutes", "travel_mode",
 ] as const;
 
 export type DeputyFocusData = Partial<{
@@ -112,6 +112,7 @@ export type DeputyFocusData = Partial<{
   dashboard_key_points: DashboardKeyPointEntry[] | null;
   dashboard_contact_id: string | null;
   departure_buffer_minutes: number | null;
+  travel_mode: string | null;
 }>;
 
 /**
@@ -304,6 +305,7 @@ export type DashboardFocusContent = {
   dashboard_contribution_minutes?: number | null;
   dashboard_dress_code?: typeof dressCodeOptions[number] | null;
   dashboard_key_points?: DashboardKeyPointEntry[] | null;
+  travel_mode?: string | null;
 };
 
 export function readDashboardKeyPoints(value: unknown): DashboardKeyPointEntry[] {

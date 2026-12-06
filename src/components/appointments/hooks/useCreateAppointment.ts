@@ -52,6 +52,7 @@ const appointmentSchema = z.object({
   }).optional(),
   travel_minutes: z.number().int().min(1).max(1440).optional(),
   departure_buffer_minutes: z.number().int().min(0).max(60).optional(),
+  travel_mode: z.enum(["car", "train"]).default("car"),
   is_all_day: z.boolean().default(false),
 }).refine((data) => {
   if (data.is_all_day) { return new Date(data.end_date || data.start_date) >= new Date(data.start_date); }
@@ -99,6 +100,7 @@ function mapCreateAppointmentPayload(
     ...values.dashboard_content,
     ...(values.travel_minutes ? { travel_minutes: values.travel_minutes } : {}),
     ...(values.departure_buffer_minutes != null ? { departure_buffer_minutes: values.departure_buffer_minutes } : {}),
+    travel_mode: values.travel_mode,
     user_id: userId,
     tenant_id: tenantId,
     is_all_day: values.is_all_day,
@@ -133,7 +135,7 @@ export function useCreateAppointment(open: boolean, onOpenChange: (open: boolean
       title: "", description: "",
       start_date: formatDateForInput(defaultStart), start_time: formatTimeForInput(defaultStart),
       end_date: formatDateForInput(defaultStart), end_time: formatTimeForInput(addHours(defaultStart, 1)),
-      location: "", priority: "medium" as const, category: "meeting", status: "planned", reminder_minutes: 15, dashboard_focus: "auto", is_all_day: false,
+      location: "", priority: "medium" as const, category: "meeting", status: "planned", reminder_minutes: 15, dashboard_focus: "auto", is_all_day: false, travel_mode: "car",
     },
   });
 
