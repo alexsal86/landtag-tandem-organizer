@@ -32,8 +32,7 @@ function QuestionForm({ tenantId, question, busy, run }: { tenantId: string; que
   const [text, setText] = useState(question?.question ?? '');
   const [active, setActive] = useState(question?.active ?? true);
   return <form className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 py-2 lg:grid-cols-[5rem_minmax(0,1fr)_10rem_10rem]" onSubmit={e => { e.preventDefault(); void run(async () => {
-    // NULL legt eine neue Frage an; der SQL-Parameter ist nullable, die generierten Typen nicht.
-    const result = await supabase.rpc('save_team_question', { p_tenant: tenantId, p_id: (question?.id ?? null) as unknown as string, p_question: text, p_active: active });
+    const result = await supabase.rpc('save_team_question', { p_tenant: tenantId, p_id: question?.id ?? null, p_question: text, p_active: active });
     if (!result.error && !question) setText('');
     return result;
   }); }}>

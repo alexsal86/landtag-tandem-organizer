@@ -29374,9 +29374,9 @@ export type Database = {
           p_description: string
           p_ends_at: string
           p_frequency: string
-          p_id: string
+          p_id: string | null
           p_location: string
-          p_repeat_until: string
+          p_repeat_until: string | null
           p_starts_at: string
           p_tenant_id: string
           p_title: string
@@ -29426,7 +29426,7 @@ export type Database = {
       save_team_question: {
         Args: {
           p_active: boolean
-          p_id: string
+          p_id: string | null
           p_question: string
           p_tenant: string
         }
@@ -29434,9 +29434,9 @@ export type Database = {
       }
       save_team_ritual_profile: {
         Args: {
-          p_birth_year: number
-          p_birthday: string
-          p_joined_on: string
+          p_birth_year: number | null
+          p_birthday: string | null
+          p_joined_on: string | null
           p_opted_in: boolean
           p_show_events: boolean
           p_tenant: string
