@@ -70,12 +70,7 @@ function ProfileForm({ data, tenantId, busy, run }: { data: Snapshot; tenantId: 
   const [birthday, setBirthday] = useState(data.own?.birthday ?? '');
   const [year, setYear] = useState(data.own?.birth_year?.toString() ?? '');
   return <form className="space-y-3 border-t pt-3" onSubmit={e => { e.preventDefault(); void run(() => supabase.rpc('save_team_ritual_profile', {
-    // Leere Angaben werden als NULL gespeichert und löschen das Feld; die SQL-Parameter
-    // sind nullable, die generierten Typen führen sie ohne Nullable.
-    p_tenant: tenantId, p_opted_in: optedIn, p_show_events: visible,
-    p_birthday: (birthday || null) as unknown as string,
-    p_birth_year: (year ? Number(year) : null) as unknown as number,
-    p_joined_on: null as unknown as string,
+    p_tenant: tenantId, p_opted_in: optedIn, p_show_events: visible, p_birthday: birthday || null, p_birth_year: year ? Number(year) : null, p_joined_on: null,
   })); }}>
     <label className="flex gap-2"><input type="checkbox" checked={optedIn} onChange={e => setOptedIn(e.target.checked)} />Ich möchte teilnehmen</label>
     <p className="text-xs text-muted-foreground">Beim Beenden der Teilnahme werden deine Antworten gelöscht. Geburtstagsangaben sind freiwillig und lassen sich durch Leeren der Felder entfernen.</p>

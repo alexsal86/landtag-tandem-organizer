@@ -103,14 +103,11 @@ export function PrivateAppointmentDialog({ tenantId, start, end, appointment, on
     setBusy(true);
     try {
       if (!tenantId) throw new Error("Kein Mandant ausgewählt.");
-      // Die SQL-Parameter akzeptieren NULL (neuer Termin, keine Wiederholung);
-      // die generierten Typen führen sie ohne Nullable, deshalb der explizite Cast.
       const result = await supabase.rpc("save_private_calendar_appointment", {
-        p_tenant_id: tenantId, p_id: (appointment?.id ?? null) as unknown as string,
+        p_tenant_id: tenantId, p_id: appointment?.id ?? null,
         p_title: title.trim(), p_description: description.trim(), p_location: location.trim(),
         p_starts_at: startValue, p_ends_at: endValue, p_all_day: allDay,
-        p_frequency: frequency,
-        p_repeat_until: (frequency === "once" ? null : repeatUntil || null) as unknown as string,
+        p_frequency: frequency, p_repeat_until: frequency === "once" ? null : repeatUntil || null,
       });
       if (result.error?.code === "42501") {
         setError("Private Termine kann nur der Abgeordnete im eigenen Kalender speichern.");
